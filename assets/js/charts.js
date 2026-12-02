@@ -1,0 +1,143 @@
+/* =============================================================================
+   Finote chart defaults (Chart.js 4). Loaded only on pages that call
+   page_end(['charts' => true]).
+
+   Finote.charts.colors()      -> current theme colors read from CSS tokens
+   Finote.charts.bar(el, cfg)  -> income vs expense style bar chart
+   Finote.charts.doughnut(el, labels, values, colors)
+   Finote.charts.line(el, cfg)
+   ============================================================================= */
+(function () {
+    'use strict';
+    if (!window.Chart) return;
+    const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const registry = [];
+
+    function colors() {
+        return {
+            text: css('--text'), text2: css('--text-2'), text3: css('--text-3'),
+            grid: css('--chart-grid'), surface: css('--surface'), border: css('--border'),
+            primary: css('--primary'), income: css('--income'), expense: css('--expense'), warning: css('--warning'),
+        };
+    }
+
+    function applyDefaults() {
+        const c = colors();
+        Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
+        Chart.defaults.font.size = 12;
+        Chart.defaults.color = c.text3;
+        Chart.defaults.borderColor = c.grid;
+        Chart.defaults.plugins.legend.display = false;
+        Chart.defaults.plugins.tooltip.backgroundColor = c.surface;
+        Chart.defaults.plugins.tooltip.titleColor = c.text;
+        Chart.defaults.plugins.tooltip.bodyColor = c.text2;
+        Chart.defaults.plugins.tooltip.borderColor = c.border;
+        Chart.defaults.plugins.tooltip.borderWidth = 1;
+        Chart.defaults.plugins.tooltip.padding = 12;
+        Chart.defaults.plugins.tooltip.cornerRadius = 10;
+        Chart.defaults.plugins.tooltip.boxPadding = 4;
+        Chart.defaults.plugins.tooltip.usePointStyle = true;
+        Chart.defaults.maintainAspectRatio = false;
+        Chart.defaults.animation.duration = 500;
+    }
+    applyDefaults();
+
+    const rpTick = (v) => window.Finote.rpShort(v).replace('Rp ', '');
+    const rpLabel = (ctx) => ' ' + (ctx.dataset.label ? ctx.dataset.label + ': ' : '') + window.Finote.rp(ctx.parsed.y ?? ctx.parsed);
+
+    /** Vertical gradient: full colour at the top, faded (and lightened) at the bottom. */
+    function fade(hex, bottom, top = 1) {
+        const rgba = (a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
+        return (ctx) => {
+            const area = ctx.chart.chartArea;
+            if (!area) return hex;
+            const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+            g.addColorStop(0, rgba(top));
+            g.addColorStop(1, rgba(bottom));
+            return g;
+        };
+    }
+
+    function make(el, build) {
+        const canvas = typeof el === 'string' ? document.getElementById(el) : el;
+        if (!canvas) return null;
+        const entry = { canvas, build, chart: null };
+        entry.chart = new Chart(canvas, build(colors()));
+        registry.push(entry);
+        return entry.chart;
+    }
+
+    /** cfg: { labels, datasets: [{label, data, color: 'income'|'expense'|'primary'|hex}] , stacked } */
+    function bar(el, cfg) {
+        return make(el, (c) => ({
+            type: 'bar',
+            data: {
+                labels: cfg.labels,
+                datasets: cfg.datasets.map((d) => ({
+                    label: d.label, data: d.data,
+                    backgroundColor: fade(c[d.color] || d.color, 0.45), borderRadius: 9, borderSkipped: false,
+                    maxBarThickness: 24, categoryPercentage: 0.62, barPercentage: 0.9,
+                })),
+            },
+            options: {
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false }, stacked: !!cfg.stacked },
+                    y: { grid: { color: c.grid }, border: { display: false }, ticks: { callback: rpTick, maxTicksLimit: 5 }, beginAtZero: true, stacked: !!cfg.stacked },
+                },
+                plugins: { tooltip: { callbacks: { label: rpLabel } } },
+            },
+        }));
+    }
+
+    function doughnut(el, labels, values, colorList) {
+        return make(el, (c) => ({
+            type: 'doughnut',
+            data: { labels, datasets: [{ data: values, backgroundColor: colorList, borderWidth: 0, spacing: 4, borderRadius: 8, hoverOffset: 6 }] },
+            options: {
+                cutout: '72%',
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => {
+                                const total = ctx.dataset.data.reduce((a, b) => a + b, 0) || 1;
+                                return ' ' + window.Finote.rp(ctx.parsed) + ' (' + (ctx.parsed / total * 100).toFixed(1).replace('.', ',') + '%)';
+                            },
+                        },
+                    },
+                },
+            },
+        }));
+    }
+
+    /** cfg: { labels, datasets: [{label, data, color, fill, dashed}] } */
+    function line(el, cfg) {
+        return make(el, (c) => ({
+            type: 'line',
+            data: {
+                labels: cfg.labels,
+                datasets: cfg.datasets.map((d) => {
+                    const col = c[d.color] || d.color;
+                    return {
+                        label: d.label, data: d.data, borderColor: col, borderWidth: 2.5, tension: 0.35,
+                        pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: col, spanGaps: true,
+                        borderDash: d.dashed ? [6, 6] : [],
+                        fill: d.fill ? 'origin' : false, backgroundColor: d.fill ? fade(col, 0, 0.35) : col,
+                    };
+                }),
+            },
+            options: {
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: 8 } },
+                    y: { grid: { color: c.grid }, border: { display: false }, ticks: { callback: rpTick, maxTicksLimit: 5 }, beginAtZero: true },
+                },
+                plugins: { tooltip: { callbacks: { label: rpLabel } } },
+            },
+        }));
+    }
+
+
+    window.Finote = window.Finote || {};
+    window.Finote.charts = { colors, bar, doughnut, line };
+})();

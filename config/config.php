@@ -1,0 +1,61 @@
+<?php
+/**
+ * Finote configuration.
+ *
+ * Every value can come from an environment variable (that is how Render sets them) or,
+ * on this laptop, from config/local.php. local.php is private: it is not uploaded to
+ * GitHub and the web server never serves it. Anything not set uses the Laragon default.
+ *
+ *   DB_DRIVER              mysql (Laragon on this laptop) | pgsql (Supabase)
+ *   SUPABASE_DB_HOST       Supabase -> Connect -> Session pooler -> host
+ *   SUPABASE_DB_USER       ... user (postgres.xxxxxxxx)
+ *   SUPABASE_DB_PASSWORD   the database password you chose for the project
+ *   APP_URL                the public address, e.g. https://finote.onrender.com
+ *   TRUST_PROXY            1 behind Render's proxy (so HTTPS and visitor IPs are seen correctly)
+ *   APP_DEBUG              1 shows the technical message on error pages
+ */
+$local = is_file(__DIR__ . '/local.php') ? (array) require __DIR__ . '/local.php' : [];
+$env = static function (string $key, string $default = '') use ($local): string {
+    $v = getenv($key);
+    if ($v !== false && $v !== '') {
+        return $v;
+    }
+    return isset($local[$key]) && (string) $local[$key] !== '' ? (string) $local[$key] : $default;
+};
+
+return [
+    'app_name' => 'Finote',
+    'timezone' => 'Asia/Jakarta',
+    'app_url'  => rtrim($env('APP_URL', $env('RENDER_EXTERNAL_URL', 'http://127.0.0.1:8090')), '/'),
+
+    // Which database Finote uses: 'mysql' (Laragon) or 'pgsql' (Supabase).
+    'db_driver' => $env('DB_DRIVER', 'mysql'),
+
+    // Local MySQL (Laragon).
+    'db' => [
+        'host'    => $env('MYSQL_HOST', '127.0.0.1'),
+        'port'    => (int) $env('MYSQL_PORT', '3306'),
+        'name'    => $env('MYSQL_DATABASE', 'finote'),
+        'user'    => $env('MYSQL_USER', 'root'),
+        'pass'    => $env('MYSQL_PASSWORD', ''),
+        'charset' => 'utf8mb4',
+    ],
+
+    // Supabase (PostgreSQL), "Session pooler" connection.
+    'supabase' => [
+        'host'    => $env('SUPABASE_DB_HOST'),
+        'port'    => (int) $env('SUPABASE_DB_PORT', '5432'),
+        'name'    => $env('SUPABASE_DB_NAME', 'postgres'),
+        'user'    => $env('SUPABASE_DB_USER'),
+        'pass'    => $env('SUPABASE_DB_PASSWORD'),
+        'sslmode' => $env('SUPABASE_SSLMODE', 'require'),
+        // 1 = keep the connection open between pages (only for the single local server on this laptop)
+        'persistent' => $env('DB_PERSISTENT', '0') === '1',
+    ],
+
+    'trust_proxy' => $env('TRUST_PROXY', '0') === '1',
+    'debug'       => $env('APP_DEBUG', '0') === '1',
+
+    // Forgot password shows the reset link on screen. Never on a public site.
+    'reset_link_on_screen' => false,
+];

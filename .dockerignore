@@ -1,0 +1,15 @@
+.git
+.gitignore
+.gitattributes
+.dockerignore
+.remember
+.claude
+launcher
+*.exe
+config/local.php
+storage/*
+!storage/.htaccess
+router.php
+README.md
+render.yaml
+Dockerfile

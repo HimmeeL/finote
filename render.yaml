@@ -1,0 +1,24 @@
+# Render Blueprint for Finote: Render dashboard -> New -> Blueprint -> pick this repository.
+# Render asks for the three Supabase values marked "sync: false" (they are secrets, not in git).
+services:
+  - type: web
+    name: finote
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /
+    envVars:
+      - key: DB_DRIVER
+        value: pgsql
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SUPABASE_DB_PORT
+        value: "5432"
+      - key: SUPABASE_DB_NAME
+        value: postgres
+      - key: SUPABASE_DB_HOST
+        sync: false
+      - key: SUPABASE_DB_USER
+        sync: false
+      - key: SUPABASE_DB_PASSWORD
+        sync: false

@@ -1,0 +1,14 @@
+# Secrets and machine-specific settings
+config/local.php
+
+# Logs and runtime files
+storage/*
+!storage/.htaccess
+
+# Windows launcher build output (rebuild with launcher/build.ps1)
+*.exe
+launcher/Finote.ico
+
+# Local tool folders
+.remember/
+.claude/

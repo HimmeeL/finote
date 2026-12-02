@@ -1,0 +1,115 @@
+# Finote — personal finance tracker
+
+Team Deadliners · native PHP 8, no framework · PostgreSQL on Supabase (or MySQL 8 on Laragon).
+
+Finote tracks where your money lives (accounts), what comes in and goes out (transactions and
+transfers), what you plan to spend (monthly budgets), what you put aside (savings goals) and who
+owes whom (debts and receivables).
+
+## Design: "Aurora" (2026-11 redesign)
+
+Bright near-white backgrounds with soft green, lime and pink gradients; pine green is the brand
+colour, rose red means spending, yellow means warning. No blue and no orange (old `blue`/`sky`/`orange`
+keys are shown as grape/mint/plum). **Dark mode** is a per-account choice in Settings → Profile →
+Appearance; the landing page and sign-in pages always stay light. Colour tokens live at the top of
+`assets/css/app.css` (light) and in `assets/css/theme.css` (gradients, dark mode).
+
+Features:
+- **Quick add**: the *Add* button (or the `N` key) opens the transaction form on every page,
+  with one-tap amount chips; a budget warning appears right after an expense that pushes a budget over 75%.
+- **Money health** (`pages/health.php`): a 0-100 score from saving rate, budget discipline, emergency
+  cushion and debt load, each with a tip; a 50/30/20 check; an emergency-fund target; a savings simulator.
+- **Dashboard**: money-flow diagram (income splitting into categories), insights (month-end forecast,
+  change vs the same day last month, biggest category and expense), safe to spend per day.
+- **Reports**: monthly/yearly view, spending-pace chart vs last month, spending calendar heatmap with
+  no-spend days, category comparison, biggest expenses, print button, CSV export.
+- **Budgets**: copy last month, suggested budgets from your 3-month average.
+- **Accounts**: 90-day balance chart and running-balance history per account.
+
+## Online: Render + Supabase
+
+The public site runs on **Render** (free web service, Docker, region Singapore) and keeps its data in
+**Supabase** (PostgreSQL, region Singapore). Nothing secret is in this repository: the database
+password is set in Render's dashboard and, on a laptop, in `config/local.php` (git-ignored).
+
+1. **Supabase** → New project (region *Southeast Asia (Singapore)*). Project → *Connect* → *Session
+   pooler* gives the host and user.
+2. **Create the tables and copy existing data** from a Laragon MySQL database:
+   `php -d extension=pdo_pgsql database/migrate-to-supabase.php [--exclude=email1,email2]`
+   (needs the Supabase values in `config/local.php`; copy `config/local.example.php`). For an empty
+   database, paste `database/supabase.sql` into Supabase's SQL editor instead.
+3. **Render** → New → *Blueprint* → this repository. Render reads `render.yaml` and asks for
+   `SUPABASE_DB_HOST`, `SUPABASE_DB_USER` and `SUPABASE_DB_PASSWORD`. Every push to `main` redeploys.
+
+Notes: Render's free service sleeps after 15 minutes without visitors (the first visit then takes
+about a minute). A Supabase free project pauses after a week without activity; open the Supabase
+dashboard to wake it. There is no email sending, so a forgotten password is reset by an admin:
+`php -d extension=pdo_pgsql database/reset-link.php someone@email.com` prints a one-time link.
+
+## Run it on a laptop (Laragon)
+
+1. Copy `config/local.example.php` to `config/local.php`.
+   - **Use Supabase** (same data as the website): fill in the Supabase values, `DB_DRIVER` = `pgsql`.
+   - **Use local MySQL**: set `DB_DRIVER` = `mysql`, start MySQL in Laragon and import
+     `database/schema.sql` (optional demo data: `php database/seed-demo.php`,
+     sign in with `demo@finote.test` / `demo12345`).
+2. Open **Finote** from the Start menu (see *Desktop app*), or run
+   `php -d extension=pdo_pgsql -S 127.0.0.1:8090 router.php` and open http://127.0.0.1:8090.
+
+## Money model (why the numbers always agree)
+
+- **Balances are never stored.** An account balance is always computed from its history:
+  opening balance + income − expense ± transfers ± savings moves ± loan moves ± adjustments.
+  Every page reads the same functions in `app/finance.php`, so the dashboard, accounts,
+  budgets, savings, debts and reports pages cannot disagree.
+- **Only real income and spending count as income and spending.** Transfers between your
+  accounts, money moved into savings, and borrowing or lending are tracked, but they never
+  inflate your income or expense totals, budgets or charts.
+- **Scheduled items:** a transaction dated in the future is shown as *Scheduled* and only
+  affects balances and reports once its date arrives.
+- **Adjustments** (Accounts → Adjust balance) fix a balance to match your real bank/e-wallet
+  balance without counting as income or spending.
+- Amounts go up to Rp 999.999.999.999 per entry.
+
+## Folder layout
+
+```
+index.php                 landing page
+auth/                     sign in, sign up, forgot/reset password, sign out
+pages/                    dashboard, transactions, accounts(+detail), budgets, savings, debts(+detail), reports, health, profile
+api/export.php            CSV export (month, year or everything)
+app/bootstrap.php         config, database (MySQL or PostgreSQL), security, formatting helpers
+app/finance.php           every money calculation (the single source of truth)
+app/insights.php          money health score, insights, spending heatmap (built on finance.php)
+app/visuals.php           money-flow diagram and score gauge
+app/layout.php            page shell (sidebar, topbar) and UI components
+assets/css/app.css        design system: colour tokens and components
+assets/css/theme.css      gradients, glass, pill controls, scrollbars, dark mode
+assets/css/landing.css    landing page
+assets/js/app.js          modals, money inputs, quick-add form, confirmations, toasts
+assets/js/charts.js       Chart.js defaults shared by every chart
+config/config.php         settings (from environment variables or config/local.php)
+database/supabase.sql     PostgreSQL schema (Supabase)       database/schema.sql  MySQL schema
+database/*.php            data migration, demo data, admin password-reset link
+Dockerfile, docker/       the Render container (PHP 8.3 + Apache)
+render.yaml               Render Blueprint
+router.php                rules for PHP's built-in server (keeps private folders private)
+launcher/                 Windows desktop launcher (Finote.exe)
+```
+
+## Security basics
+
+Prepared statements everywhere, CSRF tokens on every form, `password_hash` / `password_verify`,
+session id regenerated on sign-in, secure cookies and HSTS over HTTPS, every record checked for
+ownership before it is read or changed, output escaped with `e()`. Sign-in is limited per email
+and per network, sign-ups per network. Errors are logged, never shown with code details.
+`app/`, `config/`, `database/`, `storage/` and the tool files are blocked from the web by
+`.htaccess` (Apache) and `router.php` (PHP's built-in server). On Supabase, Row Level Security is
+on for every table and the public API keys have no access.
+
+## Desktop app (Windows)
+
+Search **Finote** in the Start menu, or run `Finote.exe`. It starts PHP (and Laragon's MySQL when
+`DB_DRIVER` is `mysql`), opens Finote in its own window and stops what it started when the window
+closes. Opening it again brings the open window to the front instead of opening a second one.
+If you move this folder, run `launcher/build.ps1` again to refresh the Start menu shortcut.
