@@ -258,6 +258,6 @@ page_start('Dashboard', 'dashboard', ['subtitle' => greeting() . ', ' . $firstNa
 
 <?php
 page_end(['charts' => true, 'inline' => '
-Finote.charts.bar("chart-flow", { labels: ' . json_encode(array_column($series, 'label')) . ', datasets: [
-    { label: "Income", data: ' . json_encode(array_column($series, 'income')) . ', color: "income" },
-    { label: "Spending", data: ' . json_encode(array_column($series, 'expense')) . ', color: "expense" } ] });']);
+Finote.charts.bar("chart-flow", { labels: ' . js_json(array_column($series, 'label')) . ', datasets: [
+    { label: "Income", data: ' . js_json(array_column($series, 'income')) . ', color: "income" },
+    { label: "Spending", data: ' . js_json(array_column($series, 'expense')) . ', color: "expense" } ] });']);

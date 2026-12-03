@@ -14,6 +14,10 @@ if (is_post()) {
             flash('error', 'Enter your name.');
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
             flash('error', 'That email address doesn\'t look right.');
+        } elseif ($email !== mb_strtolower((string) $user['email'])
+            && !password_verify((string) ($_POST['current_password'] ?? ''), (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]))) {
+            // Your email is how you sign in, so changing it needs your password (like a password change).
+            flash('error', 'Enter your current password to change your email.');
         } elseif (scalar('SELECT COUNT(*) FROM users WHERE email = ? AND id <> ?', [$email, $uid])) {
             flash('error', 'Another account already uses that email.');
         } else {
@@ -35,8 +39,8 @@ if (is_post()) {
             flash('error', 'The two new passwords don\'t match.');
         } else {
             q('UPDATE users SET password = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $uid]);
-            session_regenerate_id(true);
-            flash('success', 'Password changed.');
+            refresh_session_auth($uid); // this device stays signed in, every other one is signed out
+            flash('success', 'Password changed. Other devices were signed out.');
         }
     } elseif ($action === 'category') {
         $id = (int) input('id');
@@ -112,6 +116,11 @@ page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and s
                 <div class="form-row">
                     <div class="field"><label class="label" for="p-name">Full name</label><input class="input" id="p-name" name="fullname" value="<?= e($user['fullname']) ?>" maxlength="100" required></div>
                     <div class="field"><label class="label" for="p-email">Email</label><input class="input" type="email" id="p-email" name="email" value="<?= e($user['email']) ?>" required></div>
+                </div>
+                <div class="field" data-reveal-for="p-email" hidden>
+                    <label class="label" for="p-cur">Current password</label>
+                    <input class="input" type="password" id="p-cur" name="current_password" autocomplete="current-password">
+                    <span class="hint">Needed because your email is how you sign in.</span>
                 </div>
                 <div><button class="btn btn-primary" type="submit"><?= icon('check') ?> Save profile</button></div>
             </form>

@@ -8,29 +8,33 @@ $email = '';
 
 if (is_post()) {
     verify_csrf();
+    // Every attempt counts (also the ones that fail), so nobody can test thousands of
+    // emails here; 50 an hour per network still leaves room for a whole class signing up.
+    $ip = client_ip();
+    $tries = (int) scalar("SELECT COUNT(*) FROM login_attempts WHERE email = '#signup' AND ip = ? AND attempted_at > ?",
+        [$ip, date('Y-m-d H:i:s', time() - 3600)]);
+    q("INSERT INTO login_attempts (email, ip, attempted_at) VALUES ('#signup', ?, ?)", [$ip, now_dt()]);
+    q("DELETE FROM login_attempts WHERE email = '#signup' AND attempted_at < ?", [date('Y-m-d H:i:s', time() - 86400)]);
     $name = mb_substr(trim((string) ($_POST['fullname'] ?? '')), 0, 100);
     $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
     $password = (string) ($_POST['password'] ?? '');
 
-    if ($name === '') {
-        $errors['fullname'] = 'Enter your name.';
-    }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
-        $errors['email'] = 'Enter a valid email address.';
-    } elseif (scalar('SELECT COUNT(*) FROM users WHERE email = ?', [$email])) {
-        $errors['email'] = 'An account with this email already exists. Sign in instead.';
-    }
-    if (mb_strlen($password) < 8) {
-        $errors['password'] = 'Use at least 8 characters.';
-    } elseif (strlen($password) > 72) {
-        $errors['password'] = 'Use 72 characters or fewer.';
-    } elseif (false) {
-        $errors['password'] = 'Use at least 8 characters.';
-    }
-
-    if (!$errors && (int) scalar("SELECT COUNT(*) FROM login_attempts WHERE email = '#signup' AND ip = ? AND attempted_at > ?",
-            [client_ip(), date('Y-m-d H:i:s', time() - 3600)]) >= 20) {
-        $errors['email'] = 'Too many new accounts from this network. Try again in an hour.';
+    if ($tries >= 50) {
+        $errors['email'] = 'Too many sign-up attempts from this network. Try again in an hour.';
+    } else {
+        if ($name === '') {
+            $errors['fullname'] = 'Enter your name.';
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
+            $errors['email'] = 'Enter a valid email address.';
+        } elseif (scalar('SELECT COUNT(*) FROM users WHERE email = ?', [$email])) {
+            $errors['email'] = 'An account with this email already exists. Sign in instead.';
+        }
+        if (mb_strlen($password) < 8) {
+            $errors['password'] = 'Use at least 8 characters.';
+        } elseif (strlen($password) > 72) {
+            $errors['password'] = 'Use 72 characters or fewer.';
+        }
     }
 
     if (!$errors) {
@@ -39,8 +43,6 @@ if (is_post()) {
             seed_user_defaults($id);
             return $id;
         });
-        q("INSERT INTO login_attempts (email, ip, attempted_at) VALUES ('#signup', ?, ?)", [client_ip(), now_dt()]);
-        q("DELETE FROM login_attempts WHERE email = '#signup' AND attempted_at < ?", [date('Y-m-d H:i:s', time() - 86400)]);
         login_user(['id' => $uid]);
         flash('success', 'Welcome to Finote, ' . explode(' ', $name)[0] . '! Your Cash account and categories are ready.');
         redirect('pages/accounts.php');

@@ -404,6 +404,30 @@ function goal_balances(int $uid, ?string $asOf = null): array
 }
 
 /**
+ * The lowest amount a goal holds on $from or on any later date, counting its whole history
+ * (scheduled, future-dated entries too). A withdrawal on $from, or deleting a deposit made on
+ * $from, may take at most this much without the goal ever dropping below zero.
+ */
+function goal_low_point(int $uid, int $goalId, string $from): float
+{
+    $balance = 0.0;
+    $low = null;
+    foreach (rows("SELECT date, SUM(CASE type WHEN 'deposit' THEN amount ELSE -amount END) AS delta
+                     FROM savings_entries WHERE user_id = ? AND goal_id = ? GROUP BY date ORDER BY date",
+        [$uid, $goalId]) as $r) {
+        $day = substr((string) $r['date'], 0, 10);
+        if ($low === null && $day > $from) {
+            $low = $balance; // what the goal holds on $from itself
+        }
+        $balance += (float) $r['delta'];
+        if ($low !== null) {
+            $low = min($low, $balance);
+        }
+    }
+    return round($low ?? $balance, 2);
+}
+
+/**
  * Goals with: saved, pct, remaining, days_left, months_left and monthly_needed
  * (what to put aside each month to hit the target by target_date).
  */

@@ -84,4 +84,4 @@ page_start($acc['name'], 'accounts', [
         <?php endif; ?>
     </div>
 </div>
-<?php page_end(['charts' => true, 'inline' => 'Finote.charts.line("chart-balance", { labels: ' . json_encode(array_column($points, 'label')) . ', datasets: [{ label: "Balance", data: ' . json_encode(array_column($points, 'value')) . ', color: "primary", fill: true }] });']); ?>
+<?php page_end(['charts' => true, 'inline' => 'Finote.charts.line("chart-balance", { labels: ' . js_json(array_column($points, 'label')) . ', datasets: [{ label: "Balance", data: ' . js_json(array_column($points, 'value')) . ', color: "primary", fill: true }] });']); ?>

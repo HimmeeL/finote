@@ -294,6 +294,27 @@
         if (label) label.textContent = v ? ['Weak', 'Weak', 'Fair', 'Good', 'Strong'][s] : '';
     });
 
+    // ---- Print buttons (no inline onclick: the CSP blocks inline handlers) --------
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-print]')) window.print();
+    });
+
+    // ---- Fields that appear only when another field changes ------------------------
+    //   <div data-reveal-for="p-email" hidden> ... </div>  shows (and requires) its input
+    //   once the input #p-email no longer holds its original value.
+    const syncReveal = (box) => {
+        const src = document.getElementById(box.dataset.revealFor);
+        if (!src) return;
+        const changed = src.value.trim().toLowerCase() !== src.defaultValue.trim().toLowerCase();
+        box.hidden = !changed;
+        box.querySelectorAll('input').forEach((i) => { i.required = changed; });
+    };
+    $$('[data-reveal-for]').forEach(syncReveal);
+    document.addEventListener('input', (e) => {
+        if (!e.target.id) return;
+        $$('[data-reveal-for="' + CSS.escape(e.target.id) + '"]').forEach(syncReveal);
+    });
+
     // ---- Flash messages from PHP ---------------------------------------------
     (window.FINOTE_FLASH || []).forEach((f) => toast(f.type, f.message));
 

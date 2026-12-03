@@ -44,9 +44,9 @@ $top = rows("SELECT t.amount, t.date, COALESCE(NULLIF(t.description,''), c.name,
 $chartJs = '';
 if ($view === 'year') {
     $series = monthly_series($uid, 12, $year, 12);
-    $chartJs = 'Finote.charts.bar("chart-main", { labels: ' . json_encode(array_map(fn($s) => month_name($s['month'], true), $series))
-        . ', datasets: [{ label: "Income", data: ' . json_encode(array_column($series, 'income')) . ', color: "income" },'
-        . '{ label: "Spending", data: ' . json_encode(array_column($series, 'expense')) . ', color: "expense" }] });';
+    $chartJs = 'Finote.charts.bar("chart-main", { labels: ' . js_json(array_map(fn($s) => month_name($s['month'], true), $series))
+        . ', datasets: [{ label: "Income", data: ' . js_json(array_column($series, 'income')) . ', color: "income" },'
+        . '{ label: "Spending", data: ' . js_json(array_column($series, 'expense')) . ', color: "expense" }] });';
 } else {
     // Cumulative spending this month vs last month, day by day
     $cur = daily_expense($uid, $from, $to);
@@ -68,14 +68,14 @@ if ($view === 'year') {
         $sb += $d <= $pn ? ($old[$pk] ?? 0) : 0;
         $b[] = $d <= $pn ? $sb : null;
     }
-    $chartJs = 'Finote.charts.line("chart-main", { labels: ' . json_encode($labels) . ', datasets: ['
-        . '{ label: "' . month_name($month) . '", data: ' . json_encode($a) . ', color: "primary", fill: true },'
-        . '{ label: "' . $prevLabel . '", data: ' . json_encode($b) . ', color: "' . palette_hex('slate') . '", dashed: true }] });';
+    $chartJs = 'Finote.charts.line("chart-main", { labels: ' . js_json($labels) . ', datasets: ['
+        . '{ label: ' . js_json(month_name($month)) . ', data: ' . js_json($a) . ', color: "primary", fill: true },'
+        . '{ label: ' . js_json($prevLabel) . ', data: ' . js_json($b) . ', color: ' . js_json(palette_hex('slate')) . ', dashed: true }] });';
     $hm = month_heatmap($uid, $year, $month);
 }
 if ($expCats) {
-    $chartJs .= 'Finote.charts.doughnut("chart-cats", ' . json_encode(array_column($expCats, 'name')) . ', ' . json_encode(array_column($expCats, 'total'))
-        . ', ' . json_encode(array_map(fn($c) => palette_hex($c['color']), $expCats)) . ');';
+    $chartJs .= 'Finote.charts.doughnut("chart-cats", ' . js_json(array_column($expCats, 'name')) . ', ' . js_json(array_column($expCats, 'total'))
+        . ', ' . js_json(array_map(fn($c) => palette_hex($c['color']), $expCats)) . ');';
 }
 
 $change = fn(float $now, float $before) => $before > 0 ? ($now - $before) / $before * 100 : null;
@@ -95,7 +95,7 @@ $exportQ = $view === 'year' ? ['year' => $year] : ['month' => ym($year, $month)]
 page_start('Reports', 'reports', [
     'subtitle' => 'How your money moved in ' . $periodLabel,
     'actions'  => '<a class="btn btn-secondary" href="' . e(url('api/export.php', $exportQ)) . '">' . icon('download') . ' Export CSV</a>'
-        . '<button type="button" class="btn btn-ghost btn-icon" onclick="window.print()" aria-label="Print" title="Print">' . icon('printer') . '</button>',
+        . '<button type="button" class="btn btn-ghost btn-icon" data-print aria-label="Print" title="Print">' . icon('printer') . '</button>',
 ]);
 ?>
 <div class="row-between wrap">

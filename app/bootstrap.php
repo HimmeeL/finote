@@ -66,7 +66,7 @@ function finote_fatal(Throwable $e): void
         . '<body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#F6F8F5;color:#17211C">'
         . '<div style="max-width:440px;padding:32px;background:#fff;border-radius:24px;box-shadow:0 20px 50px -30px #0f462f80;text-align:center">'
         . '<h1 style="font-size:22px;margin:0 0 8px">' . $title . '</h1><p style="color:#546159;margin:0 0 20px">' . $text . '</p>' . $detail
-        . '<a href="javascript:history.back()" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#1E7F5C;color:#fff;text-decoration:none;font-weight:700">Go back</a></div></body>';
+        . '<a href="' . htmlspecialchars(function_exists('url') ? url('pages/dashboard.php') : '/', ENT_QUOTES) . '" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#1E7F5C;color:#fff;text-decoration:none;font-weight:700">Back to Finote</a></div></body>';
     exit;
 }
 
@@ -104,6 +104,22 @@ function client_ip(): string
     return substr($ip, 0, 45);
 }
 
+// Files Finote loads from the jsDelivr CDN: exact versions, checked with Subresource Integrity
+// (the browser refuses a file whose content changed) and allowed one by one in the CSP below.
+const CDN_FONTS      = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+const CDN_ICONS_DIR  = 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/';
+const CDN_ICONS      = CDN_ICONS_DIR . 'tabler-icons.min.css';
+const CDN_ICONS_SRI  = 'sha384-hs5SINUk7GPohxRis+rS7grpSWEbtOIJ3sRoseBKg3CDPIKpG55RfSenbvA6ALOt';
+const CDN_CHARTS     = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js';
+const CDN_CHARTS_SRI = 'sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t';
+
+/** A fresh random value for this response; only <script> tags that carry it may run (CSP). */
+function csp_nonce(): string
+{
+    static $nonce = null;
+    return $nonce ??= base64_encode(random_bytes(18));
+}
+
 // Security headers for every page.
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
     if (is_https()) {
@@ -112,7 +128,14 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
-    header("Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+    // Scripts: only Finote's own files, Chart.js, and inline blocks carrying this response's nonce,
+    // so injected markup could never run JavaScript.
+    header("Content-Security-Policy: default-src 'self'; "
+        . "script-src 'self' 'nonce-" . csp_nonce() . "' " . CDN_CHARTS . '; '
+        . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com " . CDN_ICONS_DIR . '; '
+        . "font-src 'self' data: https://fonts.gstatic.com " . CDN_ICONS_DIR . '; '
+        . "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; "
+        . "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
 }
 
 // ---------------------------------------------------------------------------
@@ -366,6 +389,16 @@ function attr_json($data): string
     return e(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 
+/**
+ * JSON for an inline <script> block: < > & ' and " are written as \u escapes, so text such as
+ * "</script>" or "<!--" in a user's category name can never end or confuse the script tag.
+ */
+function js_json($data): string
+{
+    return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS
+        | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: 'null';
+}
+
 // ---------------------------------------------------------------------------
 // Money (Indonesian Rupiah, whole rupiah)
 // ---------------------------------------------------------------------------
@@ -600,19 +633,54 @@ function clear_old(): void
 // ---------------------------------------------------------------------------
 // Auth
 // ---------------------------------------------------------------------------
+const SESSION_IDLE = 7200;   // signed out after 2 hours without activity
+const SESSION_MAX  = 43200;  // and 12 hours after signing in, whatever happens
+
+/**
+ * Ties a signed-in session to this database and to the user's current password: changing or
+ * resetting the password signs out every other device, and a session made by another copy of
+ * Finote (e.g. a test server on the same computer) is never accepted here.
+ */
+function session_fingerprint(int $userId, string $passwordHash): string
+{
+    $c = (array) config(db_driver() === 'pgsql' ? 'supabase' : 'db', []);
+    return hash('sha256', implode('|', [db_driver(), $c['host'] ?? '', $c['port'] ?? '', $c['name'] ?? '',
+        $c['user'] ?? '', $userId, $passwordHash]));
+}
+
 function current_user(): ?array
 {
     static $user = false;
     if ($user !== false) {
         return $user;
     }
-    $id = $_SESSION['user_id'] ?? null;
-    $user = $id ? row('SELECT id, fullname, email, theme, created_at, last_login_at FROM users WHERE id = ?', [$id]) : null;
+    $user = null;
+    $id = (int) ($_SESSION['user_id'] ?? 0);
+    if ($id > 0) {
+        $now = time();
+        $row = row('SELECT id, fullname, email, theme, created_at, last_login_at, password FROM users WHERE id = ?', [$id]);
+        $live = $now - (int) ($_SESSION['seen_at'] ?? 0) <= SESSION_IDLE
+             && $now - (int) ($_SESSION['login_at'] ?? 0) <= SESSION_MAX;
+        if ($row && $live && hash_equals(session_fingerprint($id, (string) $row['password']), (string) ($_SESSION['auth_fp'] ?? ''))) {
+            unset($row['password']);
+            $user = $row;
+            if ($now - (int) $_SESSION['seen_at'] >= 60) {
+                $_SESSION['seen_at'] = $now;
+            }
+        }
+    }
     if (!$user) {
-        unset($_SESSION['user_id']);
-        $user = null;
+        unset($_SESSION['user_id'], $_SESSION['auth_fp'], $_SESSION['login_at'], $_SESSION['seen_at']);
     }
     return $user;
+}
+
+/** After a password change: keep this session signed in (every other one is signed out). */
+function refresh_session_auth(int $userId): void
+{
+    session_regenerate_id(true);
+    $_SESSION['auth_fp'] = session_fingerprint($userId, (string) scalar('SELECT password FROM users WHERE id = ?', [$userId]));
+    $_SESSION['seen_at'] = time();
 }
 
 function uid(): int
@@ -640,8 +708,12 @@ function guest_only(): void
 function login_user(array $user): void
 {
     session_regenerate_id(true);
-    $_SESSION['user_id'] = (int) $user['id'];
-    q('UPDATE users SET last_login_at = ? WHERE id = ?', [now_dt(), $user['id']]);
+    $id = (int) $user['id'];
+    unset($_SESSION['csrf']); // a new CSRF token for the signed-in session
+    $_SESSION['user_id'] = $id;
+    $_SESSION['auth_fp'] = session_fingerprint($id, (string) scalar('SELECT password FROM users WHERE id = ?', [$id]));
+    $_SESSION['login_at'] = $_SESSION['seen_at'] = time();
+    q('UPDATE users SET last_login_at = ? WHERE id = ?', [now_dt(), $id]);
 }
 
 function logout_user(): void

@@ -32,7 +32,7 @@ $steps = [
 html_head('Personal finance, made clear', ['styles' => ['css/landing.css']]);
 ?>
 <body class="lp-body">
-<script>document.documentElement.classList.add('lp-js');</script>
+<script nonce="<?= csp_nonce() ?>">document.documentElement.classList.add('lp-js');</script>
 <a class="lp-skip btn btn-primary btn-sm" href="#main">Skip to content</a>
 
 <header class="lp-nav" id="top">

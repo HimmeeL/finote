@@ -38,13 +38,15 @@ if (is_post()) {
         $date = valid_date(input('date')) ? input('date') : today();
         $accId = (int) input('account_id');
         $acc = $accId ? owned('accounts', $accId, $uid) : null;
-        $saved = goal_balances($uid)[$id] ?? 0;
+        // What can leave the goal on that date without it going below zero then or later
+        // (withdrawals already scheduled for later dates count too).
+        $spare = max(0.0, goal_low_point($uid, $id, $date));
         if (!$amount) {
             flash('error', money_error(input('amount')));
         } elseif ($accId && !$acc) {
             flash('error', 'Choose a valid account.');
-        } elseif ($type === 'withdraw' && $amount > $saved) {
-            flash('error', 'This goal only holds ' . money($saved) . '.');
+        } elseif ($type === 'withdraw' && $amount > $spare) {
+            flash('error', 'This goal can only spare ' . money($spare) . ' on that date.');
         } elseif ($type === 'deposit' && $acc && $amount > account_balance($uid, $accId, $date)) {
             flash('error', $acc['name'] . ' only has ' . money(account_balance($uid, $accId, $date)) . ' on that date.');
         } else {
@@ -63,9 +65,10 @@ if (is_post()) {
     } elseif ($action === 'delete_entry') {
         $eid = (int) input('entry_id');
         $en = owned('savings_entries', $eid, $uid);
-        $left = $en ? (float) scalar("SELECT COALESCE(SUM(CASE type WHEN 'deposit' THEN amount ELSE -amount END), 0)
-                                        FROM savings_entries WHERE goal_id = ? AND id <> ?", [$en['goal_id'], $eid]) : 0.0;
-        if ($en && $en['type'] === 'deposit' && $left < 0) {
+        // A deposit can only go if the goal never drops below zero without it (on its date or later).
+        $tooMuch = $en && $en['type'] === 'deposit'
+            && round((float) $en['amount'], 2) > goal_low_point($uid, (int) $en['goal_id'], substr((string) $en['date'], 0, 10));
+        if ($tooMuch) {
             flash('error', 'Part of this deposit was already withdrawn. Delete the withdrawal first.');
             $back = ['goal' => $en['goal_id']];
         } elseif ($en) {

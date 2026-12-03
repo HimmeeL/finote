@@ -4,6 +4,15 @@
  * Serves only the public parts of the app; code, config, database scripts and logs stay private
  * (the same job the .htaccess files do under Apache).
  */
+// Answer only requests addressed to this computer by name, so a web page on another site cannot
+// reach this local server through a "DNS rebinding" trick (its requests carry its own host name).
+$host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+if (!preg_match('/^(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/', $host)) {
+    http_response_code(421);
+    header('Content-Type: text/plain');
+    exit('Misdirected request');
+}
+
 $path = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
 $private = '#^/(app|config|database|launcher|storage|docker|router\.php|Dockerfile|.*\.(sql|md|log|ps1|cs|ini|json|lock|exe|sh|ya?ml)$)|/\.#i';
 if (preg_match($private, $path) || str_contains($path, '..')) {

@@ -13,9 +13,8 @@
 
 declare(strict_types=1);
 
-const CDN_FONTS  = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
-const CDN_ICONS  = 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css';
-const CDN_CHARTS = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+// CDN_FONTS, CDN_ICONS and CDN_CHARTS (with their integrity hashes) live in bootstrap.php,
+// next to the Content-Security-Policy that allows exactly those files.
 
 function nav_items(): array
 {
@@ -65,7 +64,7 @@ function html_head(string $title, array $opts = []): void
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="<?= CDN_FONTS ?>">
-    <link rel="stylesheet" href="<?= CDN_ICONS ?>">
+    <link rel="stylesheet" href="<?= CDN_ICONS ?>" integrity="<?= CDN_ICONS_SRI ?>" crossorigin="anonymous">
     <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/theme.css') ?>">
     <?php foreach ($opts['styles'] ?? [] as $css): ?>
@@ -159,13 +158,13 @@ function page_end(array $opts = []): void
     <?php endif; ?>
     <?php if ($uid) { render_tx_modal($uid); } ?>
     <?php render_shared_overlays(); ?>
-    <?php if (!empty($opts['charts'])): ?><script src="<?= CDN_CHARTS ?>"></script><?php endif; ?>
+    <?php if (!empty($opts['charts'])): ?><script src="<?= CDN_CHARTS ?>" integrity="<?= CDN_CHARTS_SRI ?>" crossorigin="anonymous"></script><?php endif; ?>
 <script src="<?= asset('js/app.js') ?>"></script>
 <?php if (!empty($opts['charts'])): ?><script src="<?= asset('js/charts.js') ?>"></script><?php endif; ?>
 <?php foreach ($opts['scripts'] ?? [] as $js): ?>
 <script src="<?= asset($js) ?>"></script>
 <?php endforeach; ?>
-<?php if (!empty($opts['inline'])): ?><script><?= $opts['inline'] ?></script><?php endif; ?>
+<?php if (!empty($opts['inline'])): ?><script nonce="<?= csp_nonce() ?>"><?= $opts['inline'] ?></script><?php endif; ?>
 </body>
 </html>
     <?php
@@ -267,7 +266,7 @@ function render_shared_overlays(): void
 {
     ?>
 <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
-<script>window.FINOTE_FLASH = <?= json_encode(take_flashes(), JSON_UNESCAPED_UNICODE) ?>;</script>
+<script nonce="<?= csp_nonce() ?>">window.FINOTE_FLASH = <?= js_json(take_flashes()) ?>;</script>
 <div class="modal" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
         <div class="modal__body confirm">

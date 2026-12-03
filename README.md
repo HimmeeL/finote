@@ -105,7 +105,23 @@ ownership before it is read or changed, output escaped with `e()`. Sign-in is li
 and per network, sign-ups per network. Errors are logged, never shown with code details.
 `app/`, `config/`, `database/`, `storage/` and the tool files are blocked from the web by
 `.htaccess` (Apache) and `router.php` (PHP's built-in server). On Supabase, Row Level Security is
-on for every table and the public API keys have no access.
+on for every table and the public API keys have no access (also for tables added later).
+
+Hardening added after the December 2026 security review:
+
+- **Content-Security-Policy with a nonce**: only Finote's own scripts, Chart.js, and inline blocks
+  that carry the response's random nonce may run; data inside inline scripts goes through
+  `js_json()`. Chart.js and the icon font load from jsDelivr with Subresource Integrity hashes
+  (`CDN_*_SRI` in `app/bootstrap.php`). When you upgrade either one, update its hash too.
+- **Sessions** sign out after 2 hours idle or 12 hours in total. They are tied to the database and
+  to the password, so changing or resetting a password signs out every other device.
+- Changing the sign-in **email needs the current password**. Every sign-up attempt counts
+  toward the per-network limit (50 per hour).
+- **Savings withdrawals** are checked against what the goal holds on that date *and every later
+  date*, so scheduled (future) entries can't take out more than was put in.
+- **Server**: Apache's `/server-status` is switched off (behind Render's proxy every request looks
+  "local"), and the version banner is hidden. `router.php` only answers `127.0.0.1` / `localhost`,
+  which blocks DNS-rebinding tricks against the desktop app.
 
 ## Desktop app (Windows)
 
