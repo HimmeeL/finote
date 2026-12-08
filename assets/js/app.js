@@ -222,6 +222,89 @@
         onScroll();
     }
 
+    // ---- Page scrollbar (computers) -------------------------------------------
+    // theme.css hides the browser's page scrollbar on computers, because it sits in
+    // a plain strip ("box") down the right edge. This draws the same green pill
+    // floating over the page instead, and it behaves like the normal bar: drag the
+    // pill, or click above/below it to move one screen. Phones/tablets and Windows
+    // contrast themes keep the browser's own bar. The media query is the one in
+    // theme.css and is watched live, so a laptop switching to tablet mode (or a
+    // contrast theme switched on) never ends up with two bars or with none.
+    (function pageScrollbar() {
+        if (!('ResizeObserver' in window)) return;
+        const mq = window.matchMedia('(hover: hover) and (pointer: fine) and (forced-colors: none)');
+        const root = document.documentElement;
+        let bar = null;
+        let thumb = null;
+        let frame = 0;
+        let drag = null;
+
+        const measure = () => {
+            const view = root.clientHeight;
+            const full = root.scrollHeight;
+            const track = bar.clientHeight;
+            const size = Math.min(track, Math.max(36, Math.round(track * view / Math.max(full, 1))));
+            return { max: full - view, room: track - size, size };
+        };
+        const draw = () => {
+            frame = 0;
+            const m = measure();
+            // Not a mouse/touchpad screen now, nothing to scroll, or a dialog locked the page.
+            const off = !mq.matches || m.max < 2 || document.body.classList.contains('modal-open');
+            bar.classList.toggle('is-off', off);
+            if (off) return;
+            const at = Math.min(1, Math.max(0, window.scrollY / m.max));
+            thumb.style.height = m.size + 'px';
+            thumb.style.transform = 'translateY(' + Math.round(m.room * at) + 'px)';
+        };
+        const queue = () => { if (bar && !frame) frame = requestAnimationFrame(draw); };
+
+        const build = () => {
+            bar = document.createElement('div');
+            thumb = document.createElement('div');
+            bar.className = 'page-scroll is-off';
+            bar.setAttribute('aria-hidden', 'true');
+            thumb.className = 'page-scroll__thumb';
+            bar.append(thumb);
+            document.body.append(bar);
+            window.addEventListener('scroll', queue, { passive: true });
+            window.addEventListener('resize', queue);
+            window.addEventListener('load', queue);
+            window.addEventListener('pageshow', queue);
+            new ResizeObserver(queue).observe(document.body);
+            new MutationObserver(queue).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+            bar.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                if (e.target !== thumb) {
+                    // Track above/below the pill: one screen up or down, like the normal bar.
+                    const up = e.clientY < thumb.getBoundingClientRect().top;
+                    window.scrollBy({ top: (up ? -1 : 1) * Math.max(40, root.clientHeight - 60), behavior: 'smooth' });
+                    return;
+                }
+                const m = measure();
+                drag = { y: e.clientY, top: window.scrollY, per: m.room > 0 ? m.max / m.room : 0 };
+                thumb.setPointerCapture(e.pointerId);
+                bar.classList.add('is-dragging');
+            });
+            thumb.addEventListener('pointermove', (e) => {
+                if (drag) window.scrollTo({ top: drag.top + (e.clientY - drag.y) * drag.per, behavior: 'instant' });
+            });
+            const stop = () => { drag = null; bar.classList.remove('is-dragging'); };
+            thumb.addEventListener('pointerup', stop);
+            thumb.addEventListener('pointercancel', stop);
+            thumb.addEventListener('lostpointercapture', stop);
+            // Using the bar is not a click on the page: open menus stay open.
+            bar.addEventListener('click', (e) => e.stopPropagation());
+            draw();
+        };
+
+        if (mq.matches) build();
+        // Older Safari has no addEventListener on media queries; the pill just stays as built there.
+        if (mq.addEventListener) mq.addEventListener('change', () => { if (!bar && mq.matches) build(); else queue(); });
+    })();
+
     // ---- Transaction form: expense / income / transfer ----------------------
     function syncTxForm(form) {
         const kind = (form.querySelector('input[name="kind"]:checked') || {}).value || 'expense';

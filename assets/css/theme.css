@@ -234,6 +234,29 @@ a.dash-health { display: flex; }
     * { scrollbar-width: thin; scrollbar-color: rgba(30, 127, 92, .45) transparent; }
 }
 
+/* The page's own scrollbar on computers. The browser keeps a plain strip for it down
+   the right edge, which showed as a box beside the gradient. That bar is hidden here
+   and app.js floats the same green pill over the page instead (.page-scroll).
+   Phones and tablets keep their own floating bar; Windows contrast themes keep the
+   browser's bar. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+    html { scrollbar-width: none; }
+    /* Browsers without scrollbar-width take the page bar's style from <body> first. */
+    html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+}
+.page-scroll { position: fixed; top: 6px; right: 2px; bottom: 6px; width: 12px; z-index: 80; user-select: none; }
+.page-scroll.is-off { visibility: hidden; }
+.page-scroll__thumb { position: absolute; top: 0; left: 0; width: 100%; touch-action: none; will-change: transform; }
+.page-scroll__thumb::before {
+    content: ""; position: absolute; inset: 0 3px; border-radius: 999px;
+    background-color: rgba(30, 127, 92, .32);
+    background-image: linear-gradient(180deg, rgba(30, 154, 107, .35), rgba(143, 191, 47, .35));
+    transition: inset .15s ease, background-color .15s ease;
+}
+.page-scroll:hover .page-scroll__thumb::before, .page-scroll.is-dragging .page-scroll__thumb::before { inset: 0 1px; background-color: rgba(30, 127, 92, .55); }
+.page-scroll.is-dragging .page-scroll__thumb::before { background-color: rgba(30, 127, 92, .75); }
+@media print { .page-scroll { display: none; } }
+
 /* Appearance picker (Settings) --------------------------------------------------- */
 .theme-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 230px)); gap: 16px; }
 .theme-pick__opt { position: relative; cursor: pointer; }
@@ -357,6 +380,8 @@ a.dash-health { display: flex; }
 [data-theme="dark"] .flow__spark { opacity: .55; }
 [data-theme="dark"] ::-webkit-scrollbar-thumb { background-color: rgba(132, 226, 185, .22); background-image: linear-gradient(180deg, rgba(61, 190, 139, .3), rgba(143, 191, 47, .25)); }
 [data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background-color: rgba(132, 226, 185, .4); }
+[data-theme="dark"] .page-scroll__thumb::before { background-color: rgba(132, 226, 185, .22); background-image: linear-gradient(180deg, rgba(61, 190, 139, .3), rgba(143, 191, 47, .25)); }
+[data-theme="dark"] .page-scroll:hover .page-scroll__thumb::before, [data-theme="dark"] .page-scroll.is-dragging .page-scroll__thumb::before { background-color: rgba(132, 226, 185, .4); }
 @supports not selector(::-webkit-scrollbar) {
     [data-theme="dark"] * { scrollbar-color: rgba(132, 226, 185, .35) transparent; }
 }
