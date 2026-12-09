@@ -638,6 +638,16 @@ body.modal-open { overflow: hidden; }
 .auth .btn-lg { margin-top: 4px; }
 .auth__switch { color: var(--text-2); text-align: center; }
 .auth__row { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-top: 2px; }
+.auth__note { color: var(--text-3); font-size: 12.5px; text-align: center; margin-top: -6px; }
+/* A button that looks like a link (forms that only post an action) */
+.link-btn { appearance: none; background: none; border: 0; padding: 2px 0; margin: 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--primary); cursor: pointer; border-radius: 6px; }
+.link-btn:hover { color: var(--primary-ink, var(--primary)); text-decoration: underline; text-underline-offset: 3px; }
+.link-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+/* The 6-digit code from the email */
+/* .input.input--code: stays 22px where phones set fields to 16px (22px doesn't zoom either) */
+.input.input--code { font-size: 22px; font-weight: 700; letter-spacing: .32em; text-align: center; font-variant-numeric: tabular-nums; }
+.input--code::placeholder { letter-spacing: .32em; opacity: .35; }
+.nowrap { white-space: nowrap; }
 .strength { display: flex; gap: 4px; margin-top: 4px; }
 .strength i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-3); }
 .strength[data-level="1"] i:nth-child(-n+1) { background: var(--expense); }

@@ -6,7 +6,7 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(app|config|database|launcher|storage|docker)(/|$) - [R=404,L]
+    RewriteRule ^(app|config|database|launcher|mail|storage|docker)(/|$) - [R=404,L]
     RewriteRule (^|/)\. - [R=404,L]
     RewriteRule \.(sql|md|log|ps1|cs|ini|lock|exe|sh|ya?ml|dist)$ - [R=404,L,NC]
     RewriteRule ^(router\.php|Dockerfile)$ - [R=404,L,NC]

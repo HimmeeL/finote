@@ -61,6 +61,17 @@ return [
     'trust_proxy' => $env('TRUST_PROXY', '0') === '1',
     'debug'       => $env('APP_DEBUG', '0') === '1',
 
+    // Email for "Forgot password" (a 6-digit code). Render's free plan blocks the email (SMTP)
+    // ports, so Finote sends over HTTPS through a Google Apps Script web app in a Gmail account
+    // (mail/finote-mailer.gs, steps in README). Without these two, the page explains how an admin
+    // makes a reset link instead. MAIL_DRIVER=log writes the email to MAIL_LOG_FILE (tests only).
+    'mail' => [
+        'script_url' => $env('MAIL_SCRIPT_URL'),
+        'secret'     => $env('MAIL_SCRIPT_SECRET'),
+        'driver'     => $env('MAIL_DRIVER'),
+        'log_file'   => $env('MAIL_LOG_FILE'),
+    ],
+
     // Forgot password shows the reset link on screen. Never on a public site.
     'reset_link_on_screen' => false,
 ];

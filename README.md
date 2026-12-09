@@ -48,8 +48,36 @@ Google project, so it cannot be used.)
 
 Notes: Render's free service sleeps after 15 minutes without visitors (the first visit then takes
 about a minute). A Supabase free project pauses after a week without activity; open the Supabase
-dashboard to wake it. There is no email sending, so a forgotten password is reset by an admin:
-`php -d extension=pdo_pgsql database/reset-link.php someone@email.com` prints a one-time link.
+dashboard to wake it. An admin can always make a one-time password reset link:
+`php -d extension=pdo_pgsql database/reset-link.php someone@email.com`.
+
+## Password reset email (free, through Gmail)
+
+"Forgot password" emails a **6-digit code**; the code and a new password are then entered on the
+same page. Render's free plan blocks the email (SMTP) ports, so Finote sends over HTTPS through a
+small **Google Apps Script** that runs in a Gmail account (free, about 100 emails a day). Until it is
+set up, the page explains how an admin makes a reset link instead.
+
+1. Choose the Gmail account the emails come from. Its address is what people see as the sender, so
+   a separate Gmail just for Finote is a good idea.
+2. **script.google.com** → *New project* → paste `mail/finote-mailer.gs`. Put a long random secret
+   in `SECRET` (at least 24 characters; the same value goes into `MAIL_SCRIPT_SECRET`). Save.
+3. *Deploy* → *New deployment* → *Web app*. Execute as: **Me**. Who has access: **Anyone**. →
+   *Deploy* → *Authorize access* → your Gmail → *Advanced* → *Go to … (unsafe)* → *Allow* ("unsafe"
+   only means Google hasn't reviewed your own script). Copy the *Web app URL* (it ends in `/exec`).
+4. **Render** → finote → *Environment*: `MAIL_SCRIPT_URL` = that URL, `MAIL_SCRIPT_SECRET` = the
+   secret → *Save* (Render redeploys). For the desktop app, put the same two in `config/local.php`.
+
+After editing the script: *Deploy* → *Manage deployments* → pencil → *Version: New version* → *Deploy*
+(the URL stays the same).
+
+How it is kept safe: codes are stored only as bcrypt hashes and work for 10 minutes, once; a new
+code ends the older ones. Each code allows 5 guesses, counted before the check, so guesses sent at
+the same moment can't get past the limit. At most 3 codes per account per 15 minutes, 10 code
+requests and 30 wrong codes per network per hour, and 90 emails a day in total. The page answers the
+same whether or not an email has an account. The script writes the email itself and takes nothing
+but an address and 6 digits, so a leaked secret can't be used to send anything else. A new password
+ends every session and "Remember me" of the account.
 
 ## Run it on a laptop (Laragon)
 
@@ -83,7 +111,9 @@ index.php                 landing page
 auth/                     sign in, sign up, forgot/reset password, sign out
 pages/                    dashboard, transactions, accounts(+detail), budgets, savings, debts(+detail), reports, health, profile
 api/export.php            CSV export (month, year or everything)
-app/bootstrap.php         config, database (MySQL or PostgreSQL), security, formatting helpers
+app/bootstrap.php         config, database (MySQL or PostgreSQL), security, Remember me, formatting helpers
+app/mail.php              email through the Apps Script web app (HTTPS)
+app/reset_codes.php       6-digit password reset codes
 app/finance.php           every money calculation (the single source of truth)
 app/insights.php          money health score, insights, spending heatmap (built on finance.php)
 app/visuals.php           money-flow diagram and score gauge
@@ -99,6 +129,7 @@ database/*.php            data migration, demo data, admin password-reset link
 Dockerfile, docker/       the Render container (PHP 8.3 + Apache)
 render.yaml               Render Blueprint
 firebase-link/            short link finote-web.web.app (a Firebase Hosting redirect, not part of the app)
+mail/finote-mailer.gs     Google Apps Script that sends the reset-code email (see "Password reset email")
 router.php                rules for PHP's built-in server (keeps private folders private)
 launcher/                 Windows desktop launcher (Finote.exe)
 ```

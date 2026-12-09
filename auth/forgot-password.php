@@ -1,58 +1,179 @@
 <?php
 /**
- * Forgot password. Finote has no mail server, so it cannot email a reset link, and showing
- * the link on screen would let anyone who knows an email take over that account.
- * The page explains how to get a link; an admin makes one with database/reset-link.php.
- * (Set 'reset_link_on_screen' => true in config.php only for a private single-user demo.)
+ * Forgot password. Finote emails a 6-digit code (app/reset_codes.php, app/mail.php); the code and
+ * a new password are then entered on this same page. The page never tells whether an email has an
+ * account: it answers the same way, it just doesn't send anything.
+ *
+ * Without mail settings (config.php 'mail') the page explains how an admin makes a reset link
+ * instead (php database/reset-link.php someone@email.com). 'reset_link_on_screen' => true shows
+ * that link on screen, only for a private single-user demo.
  */
 require __DIR__ . '/../app/bootstrap.php';
+require __DIR__ . '/../app/mail.php';
+require __DIR__ . '/../app/reset_codes.php';
 guest_only();
 
-$email = '';
+const RESET_WAIT = 60;   // seconds between two codes asked for from the same browser
+
+$canMail = mail_ready();
+$email = (string) ($_SESSION['reset_email'] ?? '');
+$step = $canMail && $email !== '' ? 'code' : 'email';
+$error = null;
+$noMail = false;
 $link = null;
-$sent = false;
+$ip = client_ip();
+$tries = static fn (string $kind): int => (int) scalar('SELECT COUNT(*) FROM login_attempts WHERE email = ? AND ip = ? AND attempted_at > ?',
+    [$kind, $ip, date('Y-m-d H:i:s', time() - 3600)]);
+$note = static function (string $kind) use ($ip): void {   // counts toward this network's hourly limit
+    q('INSERT INTO login_attempts (email, ip, attempted_at) VALUES (?, ?, ?)', [$kind, $ip, now_dt()]);
+    q("DELETE FROM login_attempts WHERE email IN ('#reset', '#code') AND attempted_at < ?", [date('Y-m-d H:i:s', time() - 86400)]);
+};
 
 if (is_post()) {
     verify_csrf();
-    $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
-    if (config('reset_link_on_screen') === true) {
-        $user = filter_var($email, FILTER_VALIDATE_EMAIL) ? row('SELECT id FROM users WHERE email = ?', [$email]) : null;
-        if ($user) {
-            $token = bin2hex(random_bytes(32));
-            q('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL', [$user['id']]);
-            q('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
-                [$user['id'], hash('sha256', $token), date('Y-m-d H:i:s', time() + 1800)]);
-            $link = 'http://' . ($_SERVER['HTTP_HOST'] ?? '127.0.0.1:8090') . url('auth/reset-password.php', ['token' => $token]);
+    $action = (string) ($_POST['action'] ?? 'send');
+
+    if ($action === 'other') {   // "Use another email"
+        unset($_SESSION['reset_email'], $_SESSION['reset_sent_at']);
+        redirect('auth/forgot-password.php');
+    }
+
+    if (!$canMail) {
+        $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
+        if (config('reset_link_on_screen') === true) {
+            $user = filter_var($email, FILTER_VALIDATE_EMAIL) ? row('SELECT id FROM users WHERE email = ?', [$email]) : null;
+            if ($user) {
+                $token = bin2hex(random_bytes(32));
+                q('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL', [$user['id']]);
+                q('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
+                    [$user['id'], hash('sha256', $token), date('Y-m-d H:i:s', time() + 1800)]);
+                $link = 'http://' . ($_SERVER['HTTP_HOST'] ?? '127.0.0.1:8090') . url('auth/reset-password.php', ['token' => $token]);
+            }
+        }
+        $noMail = true;
+    } elseif ($action === 'send' || $action === 'resend') {
+        if ($action === 'send') {
+            $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
+        }
+        $wait = RESET_WAIT - (time() - (int) ($_SESSION['reset_sent_at'] ?? 0));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 150) {
+            $error = 'Enter the email address of your Finote account.';
+            $step = 'email';
+        } elseif ($wait > 0) {
+            $error = 'Wait ' . $wait . ' seconds before asking for another code.';
+        } elseif ($tries('#reset') >= 10) {
+            $error = 'Too many codes were asked for from this network. Try again in an hour.';
+        } elseif (reset_codes_today() >= RESET_CODES_PER_DAY) {
+            $error = 'Finote can\'t send more emails today. Try again tomorrow.';
+        } else {
+            $note('#reset');
+            $user = row('SELECT id FROM users WHERE email = ?', [$email]);
+            $sent = true;
+            if ($user) {
+                $issued = reset_code_issue((int) $user['id']);   // null: this account asked too often, say nothing
+                if ($issued) {
+                    $sent = mail_reset_code($email, $issued[1], RESET_CODE_MINUTES);
+                    if (!$sent) {
+                        q('DELETE FROM reset_codes WHERE id = ?', [$issued[0]]);
+                    }
+                }
+            }
+            if ($sent) {
+                $_SESSION['reset_email'] = $email;
+                $_SESSION['reset_sent_at'] = time();
+                redirect('auth/forgot-password.php');
+            }
+            $error = 'The email couldn\'t be sent just now. Try again in a few minutes.';
+        }
+    } elseif ($action === 'reset') {
+        $code = (string) preg_replace('/\D+/', '', (string) ($_POST['code'] ?? ''));   // "123 456" is fine too
+        $pw = (string) ($_POST['password'] ?? '');
+        if ($email === '') {
+            $error = 'Enter your email again to get a new code.';
+        } elseif ($tries('#code') >= 30) {
+            $error = 'Too many wrong codes from this network. Try again in an hour.';
+        } elseif (strlen($code) !== 6) {
+            $error = 'Enter the 6-digit code from the email.';
+        } elseif (mb_strlen($pw) < 8) {
+            $error = 'Use at least 8 characters for the new password.';
+        } elseif (strlen($pw) > 72) {
+            $error = 'Use 72 characters or fewer for the new password.';
+        } elseif ($pw !== ($_POST['confirm'] ?? '')) {
+            $error = 'The two passwords don\'t match.';
+        } else {
+            $user = row('SELECT id FROM users WHERE email = ?', [$email]);
+            if ($user ? reset_code_use((int) $user['id'], $code, $pw) : reset_code_dummy()) {
+                unset($_SESSION['reset_email'], $_SESSION['reset_sent_at']);
+                flash('success', 'Password changed. Sign in with your new password.');
+                redirect('auth/login.php');
+            }
+            $note('#code');
+            $error = 'That code is wrong or has expired. Use the code from the newest email, or send a new one.';
         }
     }
-    $sent = true;
 }
 
 auth_start('Forgot password');
 ?>
+<?php if ($step === 'code'): ?>
         <div>
-            <h1 class="auth__title">Forgot your password?</h1>
-            <p class="auth__sub">Enter your email and we'll make a reset link for you.</p>
+            <h1 class="auth__title">Check your email</h1>
+            <p class="auth__sub">If <strong><?= e($email) ?></strong> has a Finote account, a <span class="nowrap">6-digit</span> code is on its way. It works for <?= RESET_CODE_MINUTES ?> minutes.</p>
         </div>
 
-        <?php if ($sent): ?>
-            <?php if ($link): ?>
-                <div class="callout callout--income"><i class="ti ti-link"></i>
-                    <span>Here is your reset link (valid for 30 minutes):<br><a href="<?= e($link) ?>"><?= e($link) ?></a>
-</span></div>
-            <?php else: ?>
-                <div class="callout"><i class="ti ti-info-circle"></i><span>Finote can't send email yet. Ask the person who runs this Finote to make a reset link for you (<code>php database/reset-link.php your@email</code>).</span></div>
-            <?php endif; ?>
+        <?php if ($error): ?>
+            <div class="callout callout--expense" role="alert"><i class="ti ti-alert-circle"></i><span><?= e($error) ?></span></div>
         <?php endif; ?>
 
         <form method="post" class="form" novalidate>
-            <?= csrf_field() ?>
+            <?= csrf_field() ?><input type="hidden" name="action" value="reset">
+            <div class="field">
+                <label class="label" for="code">Code from the email</label>
+                <input class="input input--code" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required autofocus>
+            </div>
+            <div class="field">
+                <label class="label" for="password">New password</label>
+                <div class="password-field">
+                    <input class="input" type="password" id="password" name="password" autocomplete="new-password" data-strength="meter" required>
+                    <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="Show password"><i class="ti ti-eye"></i></button>
+                </div>
+                <div class="strength" id="meter"><i></i><i></i><i></i><i></i></div><span class="hint" data-strength-label></span>
+            </div>
+            <div class="field">
+                <label class="label" for="confirm">Repeat new password</label>
+                <input class="input" type="password" id="confirm" name="confirm" autocomplete="new-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg btn-block">Change password</button>
+        </form>
+        <div class="auth__row">
+            <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="resend"><button type="submit" class="link-btn">Send a new code</button></form>
+            <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="other"><button type="submit" class="link-btn">Use another email</button></form>
+        </div>
+        <p class="auth__note">No email after a minute? Look in Spam or Promotions.</p>
+<?php else: ?>
+        <div>
+            <h1 class="auth__title">Forgot your password?</h1>
+            <p class="auth__sub"><?= $canMail ? 'Enter your email and we\'ll send you a <span class="nowrap">6-digit</span> code.' :'Enter your email and we\'ll make a reset link for you.' ?></p>
+        </div>
+
+        <?php if ($error): ?>
+            <div class="callout callout--expense" role="alert"><i class="ti ti-alert-circle"></i><span><?= e($error) ?></span></div>
+        <?php elseif ($link): ?>
+            <div class="callout callout--income"><i class="ti ti-link"></i>
+                <span>Here is your reset link (valid for 30 minutes):<br><a href="<?= e($link) ?>"><?= e($link) ?></a></span></div>
+        <?php elseif ($noMail): ?>
+            <div class="callout"><i class="ti ti-info-circle"></i><span>Finote can't send email yet. Ask the person who runs this Finote to make a reset link for you (<code>php database/reset-link.php your@email</code>).</span></div>
+        <?php endif; ?>
+
+        <form method="post" class="form" novalidate>
+            <?= csrf_field() ?><input type="hidden" name="action" value="send">
             <div class="field">
                 <label class="label" for="email">Email</label>
                 <div>
-                    <input class="input" type="email" id="email" name="email" value="<?= e($email) ?>" placeholder="you@email.com" required autofocus></div>
+                    <input class="input" type="email" id="email" name="email" value="<?= e($email) ?>" placeholder="you@email.com" autocomplete="email" required autofocus></div>
             </div>
-            <button type="submit" class="btn btn-primary btn-lg btn-block">Create reset link</button>
+            <button type="submit" class="btn btn-primary btn-lg btn-block"><?= $canMail ? 'Send code' : 'Create reset link' ?></button>
         </form>
+<?php endif; ?>
         <p class="auth__switch"><a class="fw-700" href="<?= url('auth/login.php') ?>"><i class="ti ti-arrow-left"></i> Back to sign in</a></p>
 <?php auth_end(); ?>

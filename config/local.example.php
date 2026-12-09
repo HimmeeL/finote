@@ -12,4 +12,7 @@ return [
     'SUPABASE_DB_PASSWORD' => '',
     'DB_PERSISTENT'        => '1',              // keep the Supabase connection open between pages (faster here)
     'APP_URL'              => '',               // after Render: https://your-app.onrender.com
+    // Forgot-password email through Gmail (README: Password reset email)
+    'MAIL_SCRIPT_URL'      => '',               // the Apps Script web app URL (ends in /exec)
+    'MAIL_SCRIPT_SECRET'   => '',               // same long random text as SECRET in the script
 ];

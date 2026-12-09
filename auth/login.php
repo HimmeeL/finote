@@ -15,7 +15,7 @@ if (is_post()) {
     $ip = client_ip();
     $since = date('Y-m-d H:i:s', time() - 900);
     $byEmail = (int) scalar('SELECT COUNT(*) FROM login_attempts WHERE email = ? AND attempted_at > ?', [$email, $since]);
-    $byIp = (int) scalar("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND email <> '#signup' AND attempted_at > ?", [$ip, $since]);
+    $byIp = (int) scalar("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND email NOT IN ('#signup', '#reset', '#code') AND attempted_at > ?", [$ip, $since]);
     if ($byEmail >= 8 || $byIp >= 30) {
         $error = 'Too many attempts. Wait 15 minutes and try again.';
     } elseif ($email === '' || $password === '') {

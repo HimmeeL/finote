@@ -14,7 +14,7 @@ if (!preg_match('/^(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/', $host)) {
 }
 
 $path = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
-$private = '#^/(app|config|database|launcher|storage|docker|router\.php|Dockerfile|.*\.(sql|md|log|ps1|cs|ini|json|lock|exe|sh|ya?ml)$)|/\.#i';
+$private = '#^/(app|config|database|launcher|mail|storage|docker|router\.php|Dockerfile|.*\.(sql|md|log|ps1|cs|ini|json|lock|exe|sh|ya?ml)$)|/\.#i';
 if (preg_match($private, $path) || str_contains($path, '..')) {
     http_response_code(404);
     header('Content-Type: text/plain');

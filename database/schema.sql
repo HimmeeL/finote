@@ -25,7 +25,7 @@ CREATE DATABASE IF NOT EXISTS finote CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 USE finote;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries, savings_goals, budgets,
+DROP TABLE IF EXISTS reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries, savings_goals, budgets,
                      transactions, transfers, categories, accounts, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -71,6 +71,20 @@ CREATE TABLE remember_tokens (
     KEY idx_rt_user (user_id),
     KEY idx_rt_expires (expires_at),
     CONSTRAINT fk_rt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- "Forgot password" codes (6 digits, emailed): only a bcrypt hash is stored; attempts counts guesses.
+CREATE TABLE reset_codes (
+    id          INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id     INT UNSIGNED NOT NULL,
+    code_hash   VARCHAR(255) NOT NULL,
+    attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    expires_at  DATETIME NOT NULL,
+    used_at     DATETIME NULL,
+    created_at  DATETIME NOT NULL,
+    KEY idx_rc_user (user_id, created_at),
+    KEY idx_rc_created (created_at),
+    CONSTRAINT fk_rc_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 # Render Blueprint for Finote: Render dashboard -> New -> Blueprint -> pick this repository.
-# Render asks for the three Supabase values marked "sync: false" (they are secrets, not in git).
+# Render asks for the values marked "sync: false" (secrets, not in git). The two MAIL_ ones are for
+# "Forgot password" emails (README: Password reset email); leave them empty to skip email.
 services:
   - type: web
     name: finote
@@ -21,4 +22,8 @@ services:
       - key: SUPABASE_DB_USER
         sync: false
       - key: SUPABASE_DB_PASSWORD
+        sync: false
+      - key: MAIL_SCRIPT_URL
+        sync: false
+      - key: MAIL_SCRIPT_SECRET
         sync: false
