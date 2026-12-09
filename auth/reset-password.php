@@ -18,12 +18,22 @@ if ($reset && is_post()) {
     } elseif ($pw !== ($_POST['confirm'] ?? '')) {
         $error = 'The passwords don\'t match.';
     } else {
-        db_transaction(function () use ($reset, $pw) {
+        // Claim the link first: of several requests sent at once, only one can turn used_at
+        // from empty into a time, so a link really works once.
+        $done = db_transaction(function () use ($reset, $pw) {
+            $now = now_dt();
+            $claim = q('UPDATE password_resets SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?', [$now, $reset['id'], $now]);
+            if ($claim->rowCount() !== 1) {
+                return false;
+            }
             q('UPDATE users SET password = ? WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), $reset['user_id']]);
-            q('UPDATE password_resets SET used_at = ? WHERE id = ?', [now_dt(), $reset['id']]);
+            return true;
         });
-        flash('success', 'Password changed. Sign in with your new password.');
-        redirect('auth/login.php');
+        if ($done) {
+            flash('success', 'Password changed. Sign in with your new password.');
+            redirect('auth/login.php');
+        }
+        $reset = null;   // already used a moment ago: show "invalid or expired"
     }
 }
 

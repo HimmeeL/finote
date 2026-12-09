@@ -48,7 +48,12 @@ return [
         'name'    => $env('SUPABASE_DB_NAME', 'postgres'),
         'user'    => $env('SUPABASE_DB_USER'),
         'pass'    => $env('SUPABASE_DB_PASSWORD'),
-        'sslmode' => $env('SUPABASE_SSLMODE', 'require'),
+        // verify-full: the connection is encrypted AND the server must prove it is Supabase, using
+        // the certificate authority in config/supabase-ca.crt. Without that check, someone on the
+        // same Wi-Fi could pose as the database and catch its password. Emergency switch if Supabase
+        // ever changes its certificates: set SUPABASE_SSLMODE=require (Render -> Environment).
+        'sslmode' => $env('SUPABASE_SSLMODE', is_file(__DIR__ . '/supabase-ca.crt') ? 'verify-full' : 'require'),
+        'sslrootcert' => $env('SUPABASE_SSLROOTCERT', __DIR__ . '/supabase-ca.crt'),
         // 1 = keep the connection open between pages (only for the single local server on this laptop)
         'persistent' => $env('DB_PERSISTENT', '0') === '1',
     ],

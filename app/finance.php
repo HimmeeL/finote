@@ -495,9 +495,9 @@ function refresh_goal_status(int $uid, int $goalId): void
     $saved = goal_balances($uid)[$goalId] ?? 0.0;
     $reached = $saved >= (float) $g['target_amount'];
     if ($reached && $g['status'] !== 'completed') {
-        q("UPDATE savings_goals SET status = 'completed', completed_at = ? WHERE id = ?", [now_dt(), $goalId]);
+        q("UPDATE savings_goals SET status = 'completed', completed_at = ? WHERE id = ? AND user_id = ?", [now_dt(), $goalId, $uid]);
     } elseif (!$reached && $g['status'] === 'completed') {
-        q("UPDATE savings_goals SET status = 'active', completed_at = NULL WHERE id = ?", [$goalId]);
+        q("UPDATE savings_goals SET status = 'active', completed_at = NULL WHERE id = ? AND user_id = ?", [$goalId, $uid]);
     }
 }
 
@@ -517,7 +517,7 @@ function debts_with_balance(int $uid, ?string $type = null, ?string $status = nu
                    MAX(CASE WHEN e.kind = 'payment' THEN e.date END) AS last_payment,
                    MIN(CASE WHEN e.kind = 'principal' THEN e.date END) AS start_date
               FROM debts d
-              LEFT JOIN debt_entries e ON e.debt_id = d.id
+              LEFT JOIN debt_entries e ON e.debt_id = d.id AND e.user_id = d.user_id
              WHERE d.user_id = ?";
     $params = [$uid];
     if ($type) {
@@ -547,6 +547,9 @@ function debts_with_balance(int $uid, ?string $type = null, ?string $status = nu
 
 function debt_with_balance(int $uid, int $debtId): ?array
 {
+    if ($debtId <= 0) {
+        return null;
+    }
     return debts_with_balance($uid, null, null, $debtId)[0] ?? null;
 }
 
@@ -573,10 +576,10 @@ function refresh_debt_status(int $uid, int $debtId): void
     }
     if ($d['remaining'] <= 0 && $d['total'] > 0) {
         if ($d['status'] !== 'settled') {
-            q("UPDATE debts SET status = 'settled', settled_at = ? WHERE id = ?", [$d['last_payment'] ?? today(), $debtId]);
+            q("UPDATE debts SET status = 'settled', settled_at = ? WHERE id = ? AND user_id = ?", [$d['last_payment'] ?? today(), $debtId, $uid]);
         }
     } elseif ($d['status'] === 'settled') {
-        q("UPDATE debts SET status = 'active', settled_at = NULL WHERE id = ?", [$debtId]);
+        q("UPDATE debts SET status = 'active', settled_at = NULL WHERE id = ? AND user_id = ?", [$debtId, $uid]);
     }
 }
 
@@ -635,7 +638,7 @@ function owned(string $table, int $id, int $uid): ?array
 {
     $allowed = ['accounts', 'categories', 'transactions', 'transfers', 'budgets',
                 'savings_goals', 'savings_entries', 'debts', 'debt_entries'];
-    if (!in_array($table, $allowed, true) || $id <= 0) {
+    if (!in_array($table, $allowed, true) || $id <= 0 || $id > DB_INT_MAX) {
         return null;
     }
     return row("SELECT * FROM $table WHERE id = ? AND user_id = ?", [$id, $uid]);

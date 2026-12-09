@@ -11,8 +11,8 @@ if (is_post()) {
     $action = input('action');
 
     if ($action === 'delete') {
-        $id = (int) input('id');
-        $tid = (int) input('transfer_id');
+        $id = input_id('id');
+        $tid = input_id('transfer_id');
         if ($tid && owned('transfers', $tid, $uid)) {
             q('DELETE FROM transfers WHERE id = ? AND user_id = ?', [$tid, $uid]); // fee row cascades
             flash('success', 'Transfer deleted.');
@@ -34,9 +34,9 @@ if (is_post()) {
         $amount = parse_money(input('amount'));
         $date = input('date');
         $desc = mb_substr((string) input('description'), 0, 255);
-        $accountId = (int) input('account_id');
-        $id = (int) input('id');
-        $tid = (int) input('transfer_id');
+        $accountId = input_id('account_id');
+        $id = input_id('id');
+        $tid = input_id('transfer_id');
         $err = null;
 
         if (!in_array($kind, ['expense', 'income', 'transfer'], true)) {
@@ -53,7 +53,7 @@ if (is_post()) {
         $toId = 0;
         $fee = 0;
         if (!$err && $kind === 'transfer') {
-            $toId = (int) input('to_account_id');
+            $toId = input_id('to_account_id');
             $fee = parse_money(input('fee'));
             if ($fee === null && trim((string) input('fee')) !== '') {
                 $err = money_error(input('fee'), 'a fee');
@@ -65,7 +65,7 @@ if (is_post()) {
                 $err = 'Pick two different accounts for a transfer.';
             }
         } elseif (!$err) {
-            $catId = (int) input('category_id') ?: null;
+            $catId = input_id('category_id') ?: null;
             if ($catId) {
                 $cat = owned('categories', $catId, $uid);
                 if (!$cat || $cat['type'] !== $kind) {
@@ -149,8 +149,8 @@ if (is_post()) {
 [$from, $to] = month_bounds($year, $month);
 $type = input('type');
 $type = in_array($type, ['income', 'expense', 'transfer', 'other'], true) ? $type : '';
-$accountF = (int) input('account');
-$categoryF = (int) input('category');
+$accountF = input_id('account');
+$categoryF = input_id('category');
 $search = mb_substr((string) input('q'), 0, 80);
 
 $accounts = accounts_with_balance($uid, true);

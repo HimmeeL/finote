@@ -6,7 +6,7 @@ $uid = (int) $user['id'];
 if (is_post()) {
     verify_csrf();
     $action = input('action');
-    $id = (int) input('id');
+    $id = input_id('id');
     $acc = $id ? owned('accounts', $id, $uid) : null;
 
     if ($action === 'save') {
@@ -56,7 +56,7 @@ if (is_post()) {
         }
     } elseif ($action === 'archive' && $acc) {
         $to = $acc['is_archived'] ? 0 : 1;
-        q('UPDATE accounts SET is_archived = ? WHERE id = ?', [$to, $id]);
+        q('UPDATE accounts SET is_archived = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]);
         flash('success', $acc['name'] . ($to ? ' archived. Its history is kept.' : ' is active again.'));
     } elseif ($action === 'delete' && $acc) {
         if (account_has_history($id)) {

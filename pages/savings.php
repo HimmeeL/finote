@@ -6,7 +6,7 @@ $uid = (int) $user['id'];
 if (is_post()) {
     verify_csrf();
     $action = input('action');
-    $id = (int) input('id');
+    $id = input_id('id');
     $goal = $id ? owned('savings_goals', $id, $uid) : null;
     $back = [];
 
@@ -22,7 +22,9 @@ if (is_post()) {
             flash('error', 'Give the goal a name.');
         } elseif ($target === null && trim((string) input('target_amount')) !== '') {
             flash('error', money_error(input('target_amount'), 'a target'));
-        } elseif ($id && $goal) {
+        } elseif ($id && !$goal) {
+            flash('error', 'That goal no longer exists.');
+        } elseif ($goal) {
             q('UPDATE savings_goals SET name = ?, target_amount = ?, target_date = ?, kept_in = ?, icon = ?, color = ?, note = ? WHERE id = ? AND user_id = ?',
                 array_merge($fields, [$id, $uid]));
             refresh_goal_status($uid, $id);
@@ -36,7 +38,7 @@ if (is_post()) {
         $type = input('type') === 'withdraw' ? 'withdraw' : 'deposit';
         $amount = parse_money(input('amount'));
         $date = valid_date(input('date')) ? input('date') : today();
-        $accId = (int) input('account_id');
+        $accId = input_id('account_id');
         $acc = $accId ? owned('accounts', $accId, $uid) : null;
         // What can leave the goal on that date without it going below zero then or later
         // (withdrawals already scheduled for later dates count too).
@@ -63,7 +65,7 @@ if (is_post()) {
         }
         $back = ['goal' => $id];
     } elseif ($action === 'delete_entry') {
-        $eid = (int) input('entry_id');
+        $eid = input_id('entry_id');
         $en = owned('savings_entries', $eid, $uid);
         // A deposit can only go if the goal never drops below zero without it (on its date or later).
         $tooMuch = $en && $en['type'] === 'deposit'
@@ -79,7 +81,7 @@ if (is_post()) {
         }
     } elseif ($action === 'archive' && $goal) {
         $to = $goal['status'] === 'archived' ? 'active' : 'archived';
-        q('UPDATE savings_goals SET status = ? WHERE id = ?', [$to, $id]);
+        q('UPDATE savings_goals SET status = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]);
         if ($to === 'active') {
             refresh_goal_status($uid, $id);
         }
@@ -108,7 +110,7 @@ $accounts = accounts_with_balance($uid);
 
 $focus = null;
 $entries = [];
-if ($gid = (int) input('goal')) {
+if ($gid = input_id('goal')) {
     foreach ($goals as $g) {
         if ((int) $g['id'] === $gid) {
             $focus = $g;

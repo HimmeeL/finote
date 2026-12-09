@@ -3,7 +3,7 @@ require __DIR__ . '/../app/bootstrap.php';
 $user = require_login();
 $uid = (int) $user['id'];
 
-$id = (int) input('id');
+$id = input_id('id');
 $acc = owned('accounts', $id, $uid);
 if (!$acc) {
     flash('error', 'That account does not exist.');

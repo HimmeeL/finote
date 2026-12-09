@@ -2,7 +2,7 @@
 require __DIR__ . '/../app/bootstrap.php';
 $user = require_login();
 $uid = (int) $user['id'];
-$id = (int) input('id');
+$id = input_id('id');
 $d = debt_with_balance($uid, $id);
 if (!$d) {
     flash('error', 'That record does not exist.');
@@ -17,7 +17,7 @@ if (is_post()) {
         $kind = input('kind') === 'addition' ? 'addition' : 'payment';
         $amount = parse_money(input('amount'));
         $date = valid_date(input('date')) ? input('date') : today();
-        $accId = (int) input('account_id');
+        $accId = input_id('account_id');
         $acc = $accId ? owned('accounts', $accId, $uid) : null;
         if ($d['status'] !== 'active') {
             flash('error', 'Only an active record can get new entries. Reactivate it first.');
@@ -35,14 +35,14 @@ if (is_post()) {
             flash('success', $after['status'] === 'settled' ? 'All settled! 🎉' : money($amount) . ' recorded. ' . money($after['remaining']) . ' left.');
         }
     } elseif ($action === 'delete_entry') {
-        $en = owned('debt_entries', (int) input('entry_id'), $uid);
+        $en = owned('debt_entries', input_id('entry_id'), $uid);
         if ($en && (int) $en['debt_id'] === $id) {
-            if ($en['kind'] === 'principal' && (int) scalar("SELECT COUNT(*) FROM debt_entries WHERE debt_id = ? AND kind = 'principal'", [$id]) <= 1) {
+            if ($en['kind'] === 'principal' && (int) scalar("SELECT COUNT(*) FROM debt_entries WHERE debt_id = ? AND user_id = ? AND kind = 'principal'", [$id, $uid]) <= 1) {
                 flash('error', 'The original amount cannot be deleted. Delete the whole record instead.');
             } elseif ($en['kind'] !== 'payment' && $d['total'] - (float) $en['amount'] < $d['paid']) {
                 flash('error', 'More than that has already been paid. Delete the payment first.');
             } else {
-                q('DELETE FROM debt_entries WHERE id = ?', [$en['id']]);
+                q('DELETE FROM debt_entries WHERE id = ? AND user_id = ?', [$en['id'], $uid]);
                 refresh_debt_status($uid, $id);
                 flash('success', 'Entry deleted.');
             }
@@ -58,7 +58,7 @@ if (is_post()) {
         }
     } elseif ($action === 'cancel') {
         $to = $d['status'] === 'cancelled' ? 'active' : 'cancelled';
-        q('UPDATE debts SET status = ? WHERE id = ?', [$to, $id]);
+        q('UPDATE debts SET status = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]);
         if ($to === 'active') {
             refresh_debt_status($uid, $id);
         }
@@ -71,8 +71,8 @@ if (is_post()) {
     redirect('pages/debt-detail.php', ['id' => $id]);
 }
 
-$entries = rows('SELECT e.*, a.name AS account_name FROM debt_entries e LEFT JOIN accounts a ON a.id = e.account_id
-                  WHERE e.debt_id = ? ORDER BY e.date DESC, e.id DESC', [$id]);
+$entries = rows('SELECT e.*, a.name AS account_name FROM debt_entries e LEFT JOIN accounts a ON a.id = e.account_id AND a.user_id = e.user_id
+                  WHERE e.debt_id = ? AND e.user_id = ? ORDER BY e.date DESC, e.id DESC', [$id, $uid]);
 $accounts = accounts_with_balance($uid);
 $days = $d['days_to_due'];
 $statusBadge = $d['status'] === 'settled' ? badge('Settled', 'income', 'check') : ($d['status'] === 'cancelled' ? badge('Cancelled', 'neutral') : ($d['overdue'] ? badge(abs($days) . ' days overdue', 'expense', 'alarm') : badge('Active', 'primary')));

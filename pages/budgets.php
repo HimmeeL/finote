@@ -10,8 +10,8 @@ if (is_post()) {
     $back = ['month' => ym($year, $month)];
 
     if ($action === 'save') {
-        $id = (int) input('id');
-        $catId = (int) input('category_id');
+        $id = input_id('id');
+        $catId = input_id('category_id');
         $amount = parse_money(input('amount'));
         $cat = owned('categories', $catId, $uid);
         if (!$cat || $cat['type'] !== 'expense') {
@@ -32,14 +32,14 @@ if (is_post()) {
         } else {
             $have = scalar('SELECT id FROM budgets WHERE user_id = ? AND category_id = ? AND year = ? AND month = ?', [$uid, $catId, $year, $month]);
             if ($have) {
-                q('UPDATE budgets SET amount = ? WHERE id = ?', [$amount, $have]);
+                q('UPDATE budgets SET amount = ? WHERE id = ? AND user_id = ?', [$amount, $have, $uid]);
             } else {
                 q('INSERT INTO budgets (user_id, category_id, amount, year, month) VALUES (?, ?, ?, ?, ?)', [$uid, $catId, $amount, $year, $month]);
             }
             flash('success', $cat['name'] . ' budget set to ' . money($amount) . '.');
         }
     } elseif ($action === 'delete') {
-        $id = (int) input('id');
+        $id = input_id('id');
         if (owned('budgets', $id, $uid)) {
             q('DELETE FROM budgets WHERE id = ? AND user_id = ?', [$id, $uid]);
             flash('success', 'Budget removed.');

@@ -43,7 +43,7 @@ if (is_post()) {
             flash('success', 'Password changed. Other devices were signed out.');
         }
     } elseif ($action === 'category') {
-        $id = (int) input('id');
+        $id = input_id('id');
         $name = mb_substr(trim((string) input('name')), 0, 50);
         $type = input('type') === 'income' ? 'income' : 'expense';
         $icon = in_array(input('icon'), CATEGORY_ICONS, true) ? input('icon') : 'tag';
@@ -57,14 +57,14 @@ if (is_post()) {
             flash('error', 'You already have a category called "' . $name . '".');
         } elseif ($cat) {
             // the type of an existing category is kept so old transactions stay consistent
-            q('UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ?', [$name, $icon, $color, $id]);
+            q('UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ? AND user_id = ?', [$name, $icon, $color, $id, $uid]);
             flash('success', 'Category updated.');
         } else {
             q('INSERT INTO categories (user_id, name, type, icon, color) VALUES (?, ?, ?, ?, ?)', [$uid, $name, $type, $icon, $color]);
             flash('success', 'Category "' . $name . '" added.');
         }
     } elseif ($action === 'delete_category') {
-        $cat = owned('categories', (int) input('id'), $uid);
+        $cat = owned('categories', input_id('id'), $uid);
         if ($cat && $cat['is_system']) {
             flash('error', 'This category is used by transfer fees and cannot be deleted.');
         } elseif ($cat) {

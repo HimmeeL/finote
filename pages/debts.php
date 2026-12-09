@@ -10,7 +10,7 @@ if (is_post()) {
     $amount = parse_money(input('amount'));
     $date = valid_date(input('date')) ? input('date') : today();
     $due = valid_date(input('due_date')) ? input('due_date') : null;
-    $accId = (int) input('account_id');
+    $accId = input_id('account_id');
     $acc = $accId ? owned('accounts', $accId, $uid) : null;
     if ($person === '') {
         flash('error', 'Who is it with? Enter a name.');

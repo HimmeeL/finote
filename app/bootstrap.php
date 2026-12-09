@@ -141,7 +141,8 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
 // ---------------------------------------------------------------------------
 // Session
 // ---------------------------------------------------------------------------
-if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli') {
+// FINOTE_NO_SESSION: pages that never need a login (health.php) skip the session and its cookie.
+if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli' && !defined('FINOTE_NO_SESSION')) {
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     session_name('finote_session');
@@ -177,8 +178,15 @@ function db(): PDO
             if (!extension_loaded('pdo_pgsql')) {
                 throw new PDOException("PHP's pdo_pgsql extension is off. Run PHP with: php -d extension=pdo_pgsql ...");
             }
-            // Supabase / PostgreSQL. sslmode=require: the password and data travel encrypted.
-            $dsn = sprintf('pgsql:host=%s;port=%d;dbname=%s;sslmode=%s', $c['host'], $c['port'], $c['name'], $c['sslmode'] ?? 'require');
+            // Supabase / PostgreSQL. The password and data travel encrypted, and with verify-full
+            // (the default, see config.php) the server must also prove it really is Supabase.
+            $mode = (string) ($c['sslmode'] ?? 'require');
+            $dsn = sprintf('pgsql:host=%s;port=%d;dbname=%s;sslmode=%s', $c['host'], $c['port'], $c['name'], $mode);
+            if (in_array($mode, ['verify-ca', 'verify-full'], true) && !empty($c['sslrootcert'])) {
+                // quoted for libpq, so a folder name with spaces still works
+                $ca = str_replace(chr(92), '/', (string) $c['sslrootcert']);
+                $dsn .= ";sslrootcert='" . addcslashes($ca, "'" . chr(92)) . "'";
+            }
             // One round trip per query (no separate prepare step): matters when the database is far away.
             $noPrepare = defined('Pdo\Pgsql::ATTR_DISABLE_PREPARES') ? constant('Pdo\Pgsql::ATTR_DISABLE_PREPARES') : constant('PDO::PGSQL_ATTR_DISABLE_PREPARES');
             $pdo = new PDO($dsn, $c['user'], $c['pass'], $opts + [$noPrepare => true]);
@@ -575,6 +583,24 @@ function input(string $key, $default = '')
 {
     $v = $_POST[$key] ?? $_GET[$key] ?? $default;
     return is_string($v) ? trim($v) : (is_array($v) ? $default : $v);
+}
+
+/** Largest id the database can hold: INTEGER on Postgres (Supabase), so the same limit is used everywhere. */
+const DB_INT_MAX = 2147483647;
+
+/**
+ * A row id from the request: a whole number from 1 to DB_INT_MAX, otherwise 0 (meaning none / not found).
+ * A plain (int) cast would read "5abc" as 5 and pass numbers too big for Postgres, which then errors.
+ */
+function input_id(string $key): int
+{
+    $v = input($key, '');
+    $v = is_int($v) ? (string) $v : $v;
+    if (!is_string($v) || !preg_match('/^[0-9]{1,10}$/', $v)) {
+        return 0;
+    }
+    $n = (int) $v;
+    return $n <= DB_INT_MAX ? $n : 0;
 }
 
 function csrf_token(): string
