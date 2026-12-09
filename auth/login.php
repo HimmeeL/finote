@@ -60,14 +60,13 @@ auth_start('Sign in');
                 </div>
             </div>
             <div class="field">
-                <div class="row-between">
-                    <label class="label" for="password">Password</label>
-                    <a class="text-sm fw-600" href="<?= url('auth/forgot-password.php') ?>">Forgot password?</a>
-                </div>
+                <label class="label" for="password">Password</label>
                 <div class="password-field">
                     <input class="input" type="password" id="password" name="password" placeholder="Your password" autocomplete="current-password" required>
                     <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="Show password"><i class="ti ti-eye"></i></button>
                 </div>
+                <?php /* below the box, so Tab goes from Email straight to Password */ ?>
+                <a class="auth__forgot text-sm fw-600" href="<?= url('auth/forgot-password.php') ?>">Forgot password?</a>
             </div>
             <button type="submit" class="btn btn-primary btn-lg btn-block">Sign in</button>
         </form>

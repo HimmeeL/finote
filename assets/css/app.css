@@ -617,6 +617,7 @@ body.modal-open { overflow: hidden; }
 .auth .input { height: 48px; }
 .auth .btn-lg { margin-top: 4px; }
 .auth__switch { color: var(--text-2); text-align: center; }
+.auth__forgot { align-self: flex-end; margin-top: 2px; }
 .strength { display: flex; gap: 4px; margin-top: 4px; }
 .strength i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-3); }
 .strength[data-level="1"] i:nth-child(-n+1) { background: var(--expense); }
