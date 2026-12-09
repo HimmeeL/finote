@@ -203,7 +203,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-.grid-auto { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.grid-auto { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .stack-sm { display: flex; flex-direction: column; gap: 8px; }
 .stack-lg { display: flex; flex-direction: column; gap: 24px; }
@@ -394,7 +394,7 @@ a.card { color: inherit; display: block; }
 
 /* Segmented control */
 .seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--surface-3); border-radius: 14px; width: 100%; }
-.seg label { flex: 1; }
+.seg label { flex: 1; min-width: 0; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 .seg span {
     display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -645,6 +645,7 @@ body.modal-open { overflow: hidden; }
     .sidebar.is-open { transform: none; }
     .sidebar-scrim { display: block; position: fixed; inset: 0; background: var(--scrim); z-index: 35; opacity: 0; pointer-events: none; transition: opacity .2s; }
     .sidebar.is-open + .sidebar-scrim { opacity: 1; pointer-events: auto; }
+    .fab { z-index: 34; } /* under the backdrop (35) while the menu drawer is open */
     .topbar .topbar__menu { display: inline-flex; }
     .topbar { padding: 14px 20px; }
     .page { padding: 4px 20px 96px; }
@@ -710,4 +711,14 @@ body.modal-open { overflow: hidden; }
     .tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
     .tab { flex-shrink: 0; padding: 0 12px; }
     .auth__panel { padding: 28px 20px; }
+}
+
+/* Touch screens of any width (phones in landscape, tablets): fields at 16px so iPhone does not zoom in. */
+@media (pointer: coarse) {
+    .input, .select, .textarea, .input-sm, .select-sm { font-size: 16px; }
+}
+/* Very narrow phones (or large display size): the Expense/Income/Transfer switch drops its icons. */
+@media (max-width: 380px) {
+    .seg span { padding: 0 6px; gap: 4px; }
+    .seg span .ti { display: none; }
 }

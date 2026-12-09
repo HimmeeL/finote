@@ -200,7 +200,9 @@
             t.setAttribute('aria-expanded', dd.classList.contains('is-open'));
             return;
         }
-        if (!e.target.closest('.dropdown__menu')) closeDropdowns();
+        // A click outside closes every menu; so does choosing an item inside one
+        // (e.g. the landing page menu on phones, which used to stay open over the section).
+        if (!e.target.closest('.dropdown__menu') || e.target.closest('.dropdown__item')) closeDropdowns();
     });
 
     // ---- Auto-submit filters -------------------------------------------------
