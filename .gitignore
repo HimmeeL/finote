@@ -12,3 +12,7 @@ launcher/Finote.ico
 # Local tool folders
 .remember/
 .claude/
+
+# Firebase CLI cache and logs (firebase-link/)
+.firebase/
+firebase-debug.log

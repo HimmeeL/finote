@@ -1,0 +1,11 @@
+{
+  "hosting": {
+    "site": "finote-web",
+    "public": "public",
+    "ignore": ["firebase.json", "**/.*"],
+    "redirects": [
+      { "source": "/", "destination": "https://finote-uvwf.onrender.com/", "type": 302 },
+      { "source": "/:path*", "destination": "https://finote-uvwf.onrender.com/:path*", "type": 302 }
+    ]
+  }
+}

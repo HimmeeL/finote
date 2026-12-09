@@ -41,6 +41,11 @@ password is set in Render's dashboard and, on a laptop, in `config/local.php` (g
 3. **Render** → New → *Blueprint* → this repository. Render reads `render.yaml` and asks for
    `SUPABASE_DB_HOST`, `SUPABASE_DB_USER` and `SUPABASE_DB_PASSWORD`. Every push to `main` redeploys.
 
+Short link: **https://finote-web.web.app** (Firebase Hosting, project `finote-web`) only redirects to
+the Render address, keeping the path. Its settings are in `firebase-link/`; after changing them, run
+`npx firebase-tools deploy --only hosting` in that folder. (`finote.web.app` is reserved by another
+Google project, so it cannot be used.)
+
 Notes: Render's free service sleeps after 15 minutes without visitors (the first visit then takes
 about a minute). A Supabase free project pauses after a week without activity; open the Supabase
 dashboard to wake it. There is no email sending, so a forgotten password is reset by an admin:
@@ -93,6 +98,7 @@ database/supabase.sql     PostgreSQL schema (Supabase)       database/schema.sql
 database/*.php            data migration, demo data, admin password-reset link
 Dockerfile, docker/       the Render container (PHP 8.3 + Apache)
 render.yaml               Render Blueprint
+firebase-link/            short link finote-web.web.app (a Firebase Hosting redirect, not part of the app)
 router.php                rules for PHP's built-in server (keeps private folders private)
 launcher/                 Windows desktop launcher (Finote.exe)
 ```
@@ -122,6 +128,16 @@ Hardening added after the December 2026 security review:
 - **Server**: Apache's `/server-status` is switched off (behind Render's proxy every request looks
   "local"), and the version banner is hidden. `router.php` only answers `127.0.0.1` / `localhost`,
   which blocks DNS-rebinding tricks against the desktop app.
+- **Database connection** uses `sslmode=verify-full` with Supabase's root certificate
+  (`config/supabase-ca.crt`, valid until 2031): the server must prove it is Supabase before the
+  password is sent. If Supabase ever changes certificates and the site shows "database unavailable",
+  set `SUPABASE_SSLMODE=require` in Render → Environment (still encrypted, just not checked).
+- **Every UPDATE/DELETE also names the owner** (`AND user_id = ?`), even after the ownership check,
+  and ids from the request go through `input_id()` (whole numbers up to 2147483647, else 0).
+- **Reset links work once**, even if the form is sent several times at the same moment: the link
+  is claimed (used_at set) before the password changes.
+- **`/health.php`** answers `ok` when the database can be reached (503 otherwise), without a cookie;
+  handy for an uptime monitor.
 
 ## Desktop app (Windows)
 
