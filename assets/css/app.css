@@ -383,8 +383,28 @@ a.card { color: inherit; display: block; }
 .input-money > .input { padding-left: 42px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .input-money--lg > .input { height: 60px; font-size: 24px; }
 .input-money--lg > span { font-size: 16px; }
-.checkbox { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; }
-.checkbox input { width: 18px; height: 18px; accent-color: var(--primary); }
+.checkbox { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; user-select: none; }
+/* Finote's own tick box instead of the browser's */
+.checkbox input {
+    appearance: none; -webkit-appearance: none; margin: 0; flex-shrink: 0;
+    width: 20px; height: 20px; border-radius: 7px; cursor: pointer;
+    border: 1.5px solid var(--border-strong); background: var(--surface);
+    display: grid; place-content: center;
+    transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+.checkbox input::before {
+    content: ""; width: 12px; height: 12px; background: #fff;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    transform: scale(0); transition: transform .12s ease;
+}
+.checkbox:hover input:not(:checked) { border-color: var(--primary); }
+.checkbox input:checked { background: var(--g-brand, var(--primary)); border-color: transparent; }
+.checkbox input:checked::before { transform: scale(1); }
+.checkbox input:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (forced-colors: active) {
+    .checkbox input { appearance: auto; -webkit-appearance: auto; }
+    .checkbox input::before { display: none; }
+}
 .password-field { position: relative; }
 .password-field .input { padding-right: 44px; }
 .password-field button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
@@ -617,7 +637,7 @@ body.modal-open { overflow: hidden; }
 .auth .input { height: 48px; }
 .auth .btn-lg { margin-top: 4px; }
 .auth__switch { color: var(--text-2); text-align: center; }
-.auth__forgot { align-self: flex-end; margin-top: 2px; }
+.auth__row { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-top: 2px; }
 .strength { display: flex; gap: 4px; margin-top: 4px; }
 .strength i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-3); }
 .strength[data-level="1"] i:nth-child(-n+1) { background: var(--expense); }

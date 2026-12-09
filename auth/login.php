@@ -4,11 +4,13 @@ guest_only();
 
 $error = null;
 $email = '';
+$remember = false;
 
 if (is_post()) {
     verify_csrf();
     $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
     $password = (string) ($_POST['password'] ?? '');
+    $remember = !empty($_POST['remember']);
 
     $ip = client_ip();
     $since = date('Y-m-d H:i:s', time() - 900);
@@ -29,7 +31,7 @@ if (is_post()) {
             if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
                 q('UPDATE users SET password = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
             }
-            login_user($user);
+            login_user($user, $remember);   // Remember me: signed in on this device until Sign out
             flash('success', 'Welcome back, ' . explode(' ', $user['fullname'])[0] . '.');
             redirect('pages/dashboard.php');
         }
@@ -66,7 +68,10 @@ auth_start('Sign in');
                     <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="Show password"><i class="ti ti-eye"></i></button>
                 </div>
                 <?php /* below the box, so Tab goes from Email straight to Password */ ?>
-                <a class="auth__forgot text-sm fw-600" href="<?= url('auth/forgot-password.php') ?>">Forgot password?</a>
+                <div class="auth__row">
+                    <label class="checkbox text-sm"><input type="checkbox" name="remember" value="1"<?= $remember ? ' checked' : '' ?>> Remember me</label>
+                    <a class="text-sm fw-600" href="<?= url('auth/forgot-password.php') ?>">Forgot password?</a>
+                </div>
             </div>
             <button type="submit" class="btn btn-primary btn-lg btn-block">Sign in</button>
         </form>

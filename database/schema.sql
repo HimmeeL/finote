@@ -25,7 +25,7 @@ CREATE DATABASE IF NOT EXISTS finote CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 USE finote;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS login_attempts, password_resets, debt_entries, debts, savings_entries, savings_goals, budgets,
+DROP TABLE IF EXISTS remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries, savings_goals, budgets,
                      transactions, transfers, categories, accounts, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -54,6 +54,23 @@ CREATE TABLE password_resets (
     created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_reset_token (token_hash),
     CONSTRAINT fk_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- "Remember me" sign-ins: the cookie holds selector.validator; only the SHA-256 hash of the
+-- validator is stored. fp ties a token to the password (a password change ends it).
+CREATE TABLE remember_tokens (
+    id              INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id         INT UNSIGNED NOT NULL,
+    selector        CHAR(24) NOT NULL,
+    validator_hash  CHAR(64) NOT NULL,
+    fp              CHAR(64) NOT NULL,
+    expires_at      DATETIME NOT NULL,
+    last_used_at    DATETIME NULL,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_rt_selector (selector),
+    KEY idx_rt_user (user_id),
+    KEY idx_rt_expires (expires_at),
+    CONSTRAINT fk_rt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------

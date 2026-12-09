@@ -121,6 +121,12 @@ Hardening added after the December 2026 security review:
   (`CDN_*_SRI` in `app/bootstrap.php`). When you upgrade either one, update its hash too.
 - **Sessions** sign out after 2 hours idle or 12 hours in total. They are tied to the database and
   to the password, so changing or resetting a password signs out every other device.
+- **Remember me** (tick box on Sign in) keeps that device signed in until **Sign out**, or 30 days
+  without a visit. The browser holds a random `selector.validator` in an HttpOnly, SameSite=Lax
+  cookie (`__Host-finote_remember` over HTTPS); the `remember_tokens` table stores only the SHA-256
+  of the validator, compared in constant time. Tokens are tied to the password like sessions:
+  changing or resetting it ends every token (the device that changed it gets a new one). The table
+  creates itself on first use, with Row Level Security on Supabase.
 - Changing the sign-in **email needs the current password**. Every sign-up attempt counts
   toward the per-network limit (50 per hour).
 - **Savings withdrawals** are checked against what the goal holds on that date *and every later

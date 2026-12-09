@@ -659,8 +659,10 @@ function clear_old(): void
 // ---------------------------------------------------------------------------
 // Auth
 // ---------------------------------------------------------------------------
-const SESSION_IDLE = 7200;   // signed out after 2 hours without activity
-const SESSION_MAX  = 43200;  // and 12 hours after signing in, whatever happens
+const SESSION_IDLE = 7200;   // a session ends after 2 hours without activity
+const SESSION_MAX  = 43200;  // and 12 hours after it began, whatever happens
+                             // (with "Remember me" a new one then starts by itself, see below)
+const REMEMBER_DAYS = 30;    // "Remember me" lasts until Sign out, or 30 days without a visit
 
 /**
  * Ties a signed-in session to this database and to the user's current password: changing or
@@ -696,7 +698,8 @@ function current_user(): ?array
         }
     }
     if (!$user) {
-        unset($_SESSION['user_id'], $_SESSION['auth_fp'], $_SESSION['login_at'], $_SESSION['seen_at']);
+        unset($_SESSION['user_id'], $_SESSION['auth_fp'], $_SESSION['login_at'], $_SESSION['seen_at'], $_SESSION['remember']);
+        $user = remember_try('remember_resume');   // "Remember me": sign this browser in again
     }
     return $user;
 }
@@ -704,9 +707,17 @@ function current_user(): ?array
 /** After a password change: keep this session signed in (every other one is signed out). */
 function refresh_session_auth(int $userId): void
 {
+    $remembered = !empty($_SESSION['remember']);
     session_regenerate_id(true);
     $_SESSION['auth_fp'] = session_fingerprint($userId, (string) scalar('SELECT password FROM users WHERE id = ?', [$userId]));
     $_SESSION['seen_at'] = time();
+    // "Remember me" tokens made with the old password stop working everywhere; this device gets a new one.
+    remember_try(fn () => remember_forget_all($userId));
+    if ($remembered) {
+        remember_try(fn () => remember_issue($userId));
+    } else {
+        remember_drop_cookie();
+    }
 }
 
 function uid(): int
@@ -731,8 +742,9 @@ function guest_only(): void
     }
 }
 
-function login_user(array $user): void
+function login_user(array $user, bool $remember = false): void
 {
+    remember_try('remember_forget');   // a token this browser kept from an earlier sign-in stops working
     session_regenerate_id(true);
     $id = (int) $user['id'];
     unset($_SESSION['csrf']); // a new CSRF token for the signed-in session
@@ -740,16 +752,241 @@ function login_user(array $user): void
     $_SESSION['auth_fp'] = session_fingerprint($id, (string) scalar('SELECT password FROM users WHERE id = ?', [$id]));
     $_SESSION['login_at'] = $_SESSION['seen_at'] = time();
     q('UPDATE users SET last_login_at = ? WHERE id = ?', [now_dt(), $id]);
+    if ($remember) {
+        remember_try(fn () => remember_issue($id));
+    }
 }
 
 function logout_user(): void
 {
+    remember_try('remember_forget');   // Sign out also ends "Remember me" on this device
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $p = session_get_cookie_params();
         setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'] ?? '', $p['secure'], $p['httponly']);
     }
     session_destroy();
+}
+
+// ---------------------------------------------------------------------------
+// "Remember me": stay signed in on this device until Sign out
+// ---------------------------------------------------------------------------
+// The browser keeps a random "selector.validator" in an HttpOnly cookie. The database keeps the
+// selector and only the SHA-256 hash of the validator, so a copy of the table cannot sign anyone
+// in. A token stops working on Sign out, when the password is changed or reset (it is tied to
+// the password like a session), and after REMEMBER_DAYS days without a visit.
+
+/**
+ * Remember me is a convenience: if its database work fails, signing in and out still work (the
+ * error is logged). Failing is safe: a token that can't be checked signs nobody in, and tokens
+ * of an old password never pass the password check even if they couldn't be deleted.
+ */
+function remember_try(callable $fn)
+{
+    try {
+        return $fn();
+    } catch (Throwable $e) {
+        error_log('Finote remember-me: ' . $e->getMessage());
+        return null;
+    }
+}
+
+function remember_cookie_name(): string
+{
+    // __Host-: over HTTPS the browser accepts this cookie only from this exact site, for path /
+    return is_https() ? '__Host-finote_remember' : 'finote_remember';
+}
+
+/** [selector, validator] from this browser's cookie, or null. */
+function remember_cookie(): ?array
+{
+    $v = $_COOKIE[remember_cookie_name()] ?? '';
+    return is_string($v) && preg_match('/^([a-f0-9]{24})\.([a-f0-9]{64})$/', $v, $m) ? [$m[1], $m[2]] : null;
+}
+
+function remember_set_cookie(string $value, int $expires): void
+{
+    if (!headers_sent()) {
+        setcookie(remember_cookie_name(), $value, ['expires' => $expires, 'path' => '/', 'secure' => is_https(),
+            'httponly' => true, 'samesite' => 'Lax']);
+    }
+    $_COOKIE[remember_cookie_name()] = $value;
+}
+
+function remember_drop_cookie(): void
+{
+    if (isset($_COOKIE[remember_cookie_name()]) && !headers_sent()) {
+        setcookie(remember_cookie_name(), '', ['expires' => 1, 'path' => '/', 'secure' => is_https(),
+            'httponly' => true, 'samesite' => 'Lax']);
+    }
+    unset($_COOKIE[remember_cookie_name()]);
+}
+
+/** True when the error only says the remember_tokens table isn't there yet. */
+function remember_no_table(PDOException $e): bool
+{
+    return in_array((string) $e->getCode(), ['42P01', '42S02'], true); // PostgreSQL, MySQL
+}
+
+/** q() for remember_tokens: a database made before this feature gets the table the first time. */
+function remember_q(string $sql, array $params = []): PDOStatement
+{
+    try {
+        return q($sql, $params);
+    } catch (PDOException $e) {
+        if (!remember_no_table($e) || db()->inTransaction()) {
+            throw $e;
+        }
+    }
+    try {
+        remember_create_table();
+    } catch (PDOException $e) {
+        error_log('Finote: could not create remember_tokens: ' . $e->getMessage()); // or another request just did
+    }
+    return q($sql, $params);
+}
+
+/** The same table as in database/schema.sql and database/supabase.sql. */
+function remember_create_table(): void
+{
+    if (db_driver() === 'pgsql') {
+        db_transaction(function (PDO $pdo): void {
+            $pdo->exec(<<<'SQL'
+                CREATE TABLE IF NOT EXISTS remember_tokens (
+                    id              INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    selector        CHAR(24) NOT NULL UNIQUE,
+                    validator_hash  CHAR(64) NOT NULL,
+                    fp              CHAR(64) NOT NULL,
+                    expires_at      TIMESTAMP NOT NULL,
+                    last_used_at    TIMESTAMP NULL,
+                    created_at      TIMESTAMP NOT NULL DEFAULT now()
+                )
+                SQL);
+            $pdo->exec('CREATE INDEX IF NOT EXISTS idx_rt_user ON remember_tokens (user_id)');
+            $pdo->exec('CREATE INDEX IF NOT EXISTS idx_rt_expires ON remember_tokens (expires_at)');
+            // Supabase: closed to the public REST API (anon keys), like every other Finote table.
+            $pdo->exec('ALTER TABLE remember_tokens ENABLE ROW LEVEL SECURITY');
+            $pdo->exec(<<<'SQL'
+                DO $$ BEGIN
+                    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
+                       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+                        REVOKE ALL ON TABLE remember_tokens FROM anon, authenticated;
+                        REVOKE ALL ON SEQUENCE remember_tokens_id_seq FROM anon, authenticated;
+                    END IF;
+                END $$
+                SQL);
+        });
+        return;
+    }
+    db()->exec(<<<'SQL'
+        CREATE TABLE IF NOT EXISTS remember_tokens (
+            id              INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+            user_id         INT UNSIGNED NOT NULL,
+            selector        CHAR(24) NOT NULL,
+            validator_hash  CHAR(64) NOT NULL,
+            fp              CHAR(64) NOT NULL,
+            expires_at      DATETIME NOT NULL,
+            last_used_at    DATETIME NULL,
+            created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_rt_selector (selector),
+            KEY idx_rt_user (user_id),
+            KEY idx_rt_expires (expires_at),
+            CONSTRAINT fk_rt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        SQL);
+}
+
+/** Give this browser a "Remember me" token for the signed-in user. */
+function remember_issue(int $userId): void
+{
+    $selector = bin2hex(random_bytes(12));
+    $validator = bin2hex(random_bytes(32));
+    $expires = time() + REMEMBER_DAYS * 86400;
+    $fp = session_fingerprint($userId, (string) scalar('SELECT password FROM users WHERE id = ?', [$userId]));
+    remember_q('INSERT INTO remember_tokens (user_id, selector, validator_hash, fp, expires_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [$userId, $selector, hash('sha256', $validator), $fp, date('Y-m-d H:i:s', $expires), now_dt()]);
+    remember_set_cookie($selector . '.' . $validator, $expires);
+    $_SESSION['remember'] = 1;
+    // Tidy up: tokens past their date, and any beyond the 10 newest of this account.
+    q('DELETE FROM remember_tokens WHERE expires_at < ?', [now_dt()]);
+    $cut = scalar('SELECT id FROM remember_tokens WHERE user_id = ? ORDER BY id DESC LIMIT 1 OFFSET 9', [$userId]);
+    if ($cut) {
+        q('DELETE FROM remember_tokens WHERE user_id = ? AND id < ?', [$userId, $cut]);
+    }
+}
+
+/**
+ * No signed-in session, but maybe a "Remember me" cookie: when its token is good, this browser
+ * is signed in again with a new session. Returns the user, or null.
+ */
+function remember_resume(): ?array
+{
+    $tok = remember_cookie();
+    if (!$tok) {
+        remember_drop_cookie();   // a cookie that isn't a token at all
+        return null;
+    }
+    if (session_status() !== PHP_SESSION_ACTIVE || headers_sent()) {
+        return null;
+    }
+    [$selector, $validator] = $tok;
+    $t = remember_q('SELECT t.id AS token_id, t.user_id, t.validator_hash, t.fp, t.expires_at, u.password,
+                            u.id, u.fullname, u.email, u.theme, u.created_at, u.last_login_at
+                     FROM remember_tokens t JOIN users u ON u.id = t.user_id WHERE t.selector = ?', [$selector])->fetch();
+    $now = time();
+    $good = $t
+        && hash_equals((string) $t['validator_hash'], hash('sha256', $validator))
+        && strtotime((string) $t['expires_at']) > $now
+        && hash_equals((string) $t['fp'], session_fingerprint((int) $t['user_id'], (string) $t['password']));
+    if (!$good) {
+        remember_drop_cookie();
+        if ($t) {
+            q('DELETE FROM remember_tokens WHERE id = ?', [$t['token_id']]);   // wrong, too old, or an old password
+        }
+        return null;
+    }
+    // Every visit moves the end date to 30 days from now (written at most once a day).
+    $expires = $now + REMEMBER_DAYS * 86400;
+    if (strtotime((string) $t['expires_at']) < $expires - 86400) {
+        q('UPDATE remember_tokens SET expires_at = ?, last_used_at = ? WHERE id = ?', [date('Y-m-d H:i:s', $expires), now_dt(), $t['token_id']]);
+        remember_set_cookie($selector . '.' . $validator, $expires);
+    }
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = (int) $t['user_id'];
+    $_SESSION['auth_fp'] = (string) $t['fp'];
+    $_SESSION['login_at'] = $_SESSION['seen_at'] = $now;
+    $_SESSION['remember'] = 1;
+    return array_intersect_key($t, array_flip(['id', 'fullname', 'email', 'theme', 'created_at', 'last_login_at']));
+}
+
+/** This browser's "Remember me" token stops working and its cookie goes (Sign out, a new sign-in). */
+function remember_forget(): void
+{
+    $tok = remember_cookie();
+    remember_drop_cookie();   // first, so the cookie goes even if the database can't be reached
+    unset($_SESSION['remember']);
+    if ($tok) {
+        try {
+            q('DELETE FROM remember_tokens WHERE selector = ? AND validator_hash = ?', [$tok[0], hash('sha256', $tok[1])]);
+        } catch (PDOException $e) {
+            if (!remember_no_table($e)) {
+                throw $e;
+            }
+        }
+    }
+}
+
+/** Every "Remember me" token of this account stops working (password changed or reset). */
+function remember_forget_all(int $userId): void
+{
+    try {
+        q('DELETE FROM remember_tokens WHERE user_id = ?', [$userId]);
+    } catch (PDOException $e) {
+        if (!remember_no_table($e)) {
+            throw $e;
+        }
+    }
 }
 
 function initials(string $name): string

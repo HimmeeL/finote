@@ -30,6 +30,7 @@ if ($reset && is_post()) {
             return true;
         });
         if ($done) {
+            remember_try(fn () => remember_forget_all((int) $reset['user_id']));   // "Remember me" ends on every device
             flash('success', 'Password changed. Sign in with your new password.');
             redirect('auth/login.php');
         }
