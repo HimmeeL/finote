@@ -257,6 +257,32 @@ a.dash-health { display: flex; }
 .page-scroll.is-dragging .page-scroll__thumb::before { background-color: rgba(30, 127, 92, .75); }
 @media print { .page-scroll { display: none; } }
 
+/* Sidebar: no scrollbar of its own (a very short window can still scroll it with the wheel
+   or a finger). On shorter screens it gets more compact, so everything fits without
+   scrolling. Content height: about 793px normally, 737px at 860px tall or less, 671px at
+   766px or less, and 568px (without the tip card) at 700px or less. */
+.sidebar { scrollbar-width: none; }
+.sidebar::-webkit-scrollbar { display: none; }
+@media (min-width: 1025px) and (max-height: 860px) {
+    .sidebar .nav__item { padding-top: 8px; padding-bottom: 8px; }
+    .sidebar .nav__label { padding-top: 8px; }
+    .sidebar .brand { padding-bottom: 16px; }
+    .sidebar__tip { margin-top: 12px; }
+}
+@media (min-width: 1025px) and (max-height: 766px) {
+    .sidebar { padding-top: 14px; padding-bottom: 10px; }
+    .sidebar .nav__item { padding-top: 6px; padding-bottom: 6px; }
+    .sidebar .nav__label { padding-top: 4px; }
+    .sidebar .brand { padding-bottom: 10px; }
+}
+@media (min-width: 1025px) and (max-height: 700px) {
+    .sidebar__tip { display: none; }
+}
+/* Phone and tablet menu drawer: on a short screen the tip card goes first. */
+@media (max-width: 1024px) and (max-height: 800px) {
+    .sidebar__tip { display: none; }
+}
+
 /* Appearance picker (Settings) --------------------------------------------------- */
 .theme-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 230px)); gap: 16px; }
 .theme-pick__opt { position: relative; cursor: pointer; }
