@@ -1,0 +1,36 @@
+# Expo day, 19 Dec 2026: ping Finote every 5 minutes from 06:00 to 21:00 WIB, so Render's free
+# instance never falls asleep (after 15 idle minutes the next visitor would wait about a minute).
+# In any other year it does nothing. Delete this file after the expo.
+name: Expo keep-awake
+
+on:
+  schedule:   # GitHub runs cron in UTC; WIB = UTC+7. Odd minutes avoid GitHub's busy :00.
+    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 23 18 12 *"     # 19 Dec 06:02-06:57 WIB
+    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 0-13 19 12 *"   # 19 Dec 07:02-20:57 WIB
+  workflow_dispatch:   # "Run workflow" button on the Actions tab, for a manual test
+  push:                # one test run whenever this file changes
+    branches: [main]
+    paths: [".github/workflows/expo-keep-awake.yml"]
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Ping /health.php
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%Y)" != 2026 ]; then
+            echo "The expo is over; nothing to do."
+            exit 0
+          fi
+          for i in 1 2 3; do
+            r=$(curl -sS -m 70 https://finote-uvwf.onrender.com/health.php || true)
+            echo "try $i: ${r:-no answer}"
+            if [ "$r" = ok ]; then exit 0; fi
+            sleep 15
+          done
+          echo "::warning::Finote did not answer ok (Render or Supabase may be down)"

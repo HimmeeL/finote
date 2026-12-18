@@ -51,6 +51,10 @@ about a minute). A Supabase free project pauses after a week without activity; o
 dashboard to wake it. An admin can always make a one-time password reset link:
 `php -d extension=pdo_pgsql database/reset-link.php someone@email.com`.
 
+Expo day (19 Dec 2026): `.github/workflows/expo-keep-awake.yml` pings `/health.php` every 5 minutes
+from 06:00 to 21:00 WIB, so no visitor meets a sleeping site. It does nothing in other years; delete
+it after the expo.
+
 ## Password reset email (free, through Gmail)
 
 "Forgot password" emails a **6-digit code**; the code and a new password are then entered on the

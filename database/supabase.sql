@@ -16,7 +16,7 @@ DROP TABLE IF EXISTS google_accounts, reset_codes, remember_tokens, login_attemp
 -- Dates and times are Indonesian (WIB) for every connection.
 ALTER DATABASE postgres SET timezone TO 'Asia/Jakarta';
 
-CREATE OR REPLACE FUNCTION finote_touch() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION finote_touch() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN NEW.updated_at := now(); RETURN NEW; END $$;
 
 CREATE TABLE users (
