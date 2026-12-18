@@ -163,6 +163,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 .lp-footer { border-top: 1px solid var(--border); padding: 26px 0; }
 .lp-footer__inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .lp-footer p { color: var(--text-2); font-size: 13px; }
+.lp-footer__link { color: inherit; font-weight: 600; }
+.lp-footer__link:hover { color: var(--text); }
 
 /* Reveal */
 .lp-js [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }

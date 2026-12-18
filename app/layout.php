@@ -294,14 +294,17 @@ function auth_start(string $title, array $opts = []): void
 <body class="auth-body">
 <main class="auth">
     <?= brand_html(url('index.php'), 'brand brand--lg') ?>
-    <section class="auth__panel">
+    <section class="auth__panel<?= !empty($opts['wide']) ? ' auth__panel--wide' : '' ?>">
     <?php
 }
 
-function auth_end(): void
+function auth_end(bool $privacyLink = true): void
 {
     ?>
     </section>
+    <?php if ($privacyLink): ?>
+    <p class="auth__legal"><a href="<?= url('privacy.php') ?>">Privacy</a></p>
+    <?php endif; ?>
 </main>
     <?php render_shared_overlays(); ?>
 <script src="<?= asset('js/app.js') ?>"></script>

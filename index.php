@@ -208,7 +208,7 @@ html_head('Personal finance, made clear', ['styles' => ['css/landing.css']]);
 <footer class="lp-footer">
     <div class="lp-container lp-footer__inner">
         <?= brand_html('#top', 'brand lp-brand') ?>
-        <p>© <?= e(date('Y')) ?> Finote · Team Deadliners</p>
+        <p>© <?= e(date('Y')) ?> Finote · Team Deadliners · <a class="lp-footer__link" href="<?= url('privacy.php') ?>">Privacy</a></p>
     </div>
 </footer>
 

@@ -660,6 +660,17 @@ body.modal-open { overflow: hidden; }
 .google-g { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 1px var(--border); vertical-align: middle; }
 .auth__row > a { margin-left: auto; }   /* on a narrow phone "Forgot password?" wraps to the right */
 .hint.text-income { color: var(--income-ink); }
+/* Privacy policy: long text on the sign-in layout */
+.auth__panel--wide { max-width: 720px; }
+.auth__legal { margin-top: -8px; font-size: 12.5px; }
+.auth__legal a { color: var(--text-3); font-weight: 600; }
+.auth__legal a:hover { color: var(--text); }
+.legal { display: flex; flex-direction: column; gap: 12px; color: var(--text-2); line-height: 1.65; }
+.legal h2 { color: var(--text); font-size: 17px; font-weight: 800; letter-spacing: -0.02em; margin-top: 10px; }
+.legal ul { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; }
+.legal li { list-style: disc; }
+.legal li::marker { color: var(--primary); }
+.legal strong { color: var(--text); }
 .auth__or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 12.5px; font-weight: 600; }
 .auth__or::before, .auth__or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 @media (forced-colors: active) { .btn-google { border-color: ButtonText; } }
