@@ -88,6 +88,7 @@ function page_start(string $title, string $active = '', array $opts = []): void
 {
     $user = current_user();
     $GLOBALS['__finote_page_opts'] = $opts;
+    $GLOBALS['__finote_active'] = $active;
     $overdue = $user ? (int) scalar("SELECT COUNT(*) FROM debts WHERE user_id = ? AND status = 'active' AND due_date < ?", [$user['id'], today()]) : 0;
     $tip = MONEY_TIPS[(int) date('z') % count(MONEY_TIPS)];
     html_head($title, $opts + ['theme' => $user['theme'] ?? 'light']);
@@ -159,6 +160,7 @@ function page_end(array $opts = []): void
     <?php if ($uid && empty($startOpts['no_fab'])): ?>
         <button type="button" class="fab" data-open="tx-modal" data-title="New transaction" aria-label="Add a transaction"><i class="ti ti-plus"></i><span>Add</span></button>
     <?php endif; ?>
+    <?php if ($uid) { echo tabbar_html((string) ($GLOBALS['__finote_active'] ?? '')); } ?>
     <?php if ($uid) { render_tx_modal($uid); } ?>
     <?php render_shared_overlays(); ?>
     <?php if (!empty($opts['charts'])): ?><script src="<?= CDN_CHARTS ?>" integrity="<?= CDN_CHARTS_SRI ?>" crossorigin="anonymous"></script><?php endif; ?>
@@ -171,6 +173,28 @@ function page_end(array $opts = []): void
 </body>
 </html>
     <?php
+}
+
+/**
+ * Phone tab bar (CSS shows it only on narrow screens, where it replaces the floating Add
+ * button and the topbar menu button): three places, Add in the middle, and Menu, which
+ * opens the drawer with every page. Menu is lit on pages that are not in the bar.
+ */
+function tabbar_html(string $active): string
+{
+    $item = static function (string $key, string $label, string $icon, string $href) use ($active): string {
+        $on = $key === $active;
+        return '<a class="tabbar__item' . ($on ? ' is-active' : '') . '" href="' . url($href) . '"' . ($on ? ' aria-current="page"' : '') . '>'
+            . '<i class="ti ti-' . $icon . '" aria-hidden="true"></i><span>' . $label . '</span></a>';
+    };
+    $inBar = in_array($active, ['dashboard', 'transactions', 'budgets'], true);
+    return '<nav class="tabbar" aria-label="Quick menu">'
+        . $item('dashboard', 'Home', 'smart-home', 'pages/dashboard.php')
+        . $item('transactions', 'Activity', 'arrows-exchange', 'pages/transactions.php')
+        . '<button type="button" class="tabbar__add" data-open="tx-modal" data-title="New transaction" aria-label="Add a transaction"><i class="ti ti-plus" aria-hidden="true"></i></button>'
+        . $item('budgets', 'Budgets', 'chart-donut', 'pages/budgets.php')
+        . '<button type="button" class="tabbar__item' . ($inBar ? '' : ' is-active') . '" data-sidebar-open aria-label="Open menu"><i class="ti ti-menu-2" aria-hidden="true"></i><span>Menu</span></button>'
+        . '</nav>';
 }
 
 /**

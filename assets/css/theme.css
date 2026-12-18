@@ -213,7 +213,7 @@ a.dash-health { display: flex; }
 @media (max-width: 1024px) { .sidebar { background: linear-gradient(180deg, #E9F7EF, #fff 40%); } }
 
 @media print {
-    .sidebar, .topbar__actions, .fab, .tabs, .month-switch, .toast-stack, .app-body::before { display: none !important; }
+    .sidebar, .topbar__actions, .fab, .tabbar, .tabs, .month-switch, .toast-stack, .app-body::before { display: none !important; }
     .page > * { animation: none !important; }
     .card { break-inside: avoid; box-shadow: none; }
     .grid-main { grid-template-columns: 1fr; }
@@ -420,4 +420,119 @@ a.dash-health { display: flex; }
 @media print {
     :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --text: #17211C; --text-2: #546159; --text-3: #6B786F; color-scheme: light; }
     [data-theme="dark"] .card, [data-theme="dark"] .grid > .stat { background: #fff !important; }
+}
+
+/* =============================================================================
+   PHONE LAYOUT (720px wide or less): a tab bar at the bottom, a one-line topbar,
+   and cards, lists, tabs and filters that keep their shape down to 320px.
+   ============================================================================= */
+.tabbar { display: none; }
+
+@media (max-width: 720px) {
+    /* Tab bar: Home, Activity, Add, Budgets, Menu. It replaces the floating Add
+       button and the topbar menu button. Under open dropdowns (z-index 5), the menu
+       drawer and its backdrop, and dialogs. */
+    .tabbar {
+        position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 4;
+        display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
+        height: 66px; padding: 0 4px;
+        background: color-mix(in srgb, var(--surface) 88%, transparent);
+        -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+        border: 1px solid color-mix(in srgb, var(--border) 55%, transparent); border-radius: 24px;
+        box-shadow: 0 20px 40px -22px rgba(15, 70, 48, .55), 0 4px 14px -8px rgba(15, 70, 48, .18);
+    }
+    .tabbar__item {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        min-width: 0; height: 58px; padding: 0; border: 0; border-radius: 18px; background: none; cursor: pointer;
+        font: inherit; font-size: 11px; font-weight: 700; color: var(--text-3); -webkit-tap-highlight-color: transparent;
+    }
+    .tabbar__item .ti { font-size: 22px; line-height: 1; padding: 4px 14px; border-radius: 999px; transition: background .15s, transform .15s; }
+    .tabbar__item span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tabbar__item.is-active { color: var(--primary-ink); }
+    .tabbar__item.is-active .ti { background: var(--primary-soft); color: var(--primary); }
+    .tabbar__item:active .ti { transform: scale(.92); }
+    .tabbar__add {
+        justify-self: center; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 18px; cursor: pointer;
+        background: linear-gradient(135deg, var(--hero-from), var(--hero-mid)); color: #fff;
+        box-shadow: 0 12px 22px -10px rgba(30, 127, 92, .95); -webkit-tap-highlight-color: transparent; transition: transform .15s;
+    }
+    .tabbar__add .ti { font-size: 26px; }
+    .tabbar__add:active { transform: scale(.94); }
+    .tabbar__item:focus-visible, .tabbar__add:focus-visible { outline: none; box-shadow: var(--ring); }
+    .fab, .topbar .topbar__menu { display: none; }
+    .page { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+
+    /* Topbar: one line. Back goes before the title; secondary buttons show only their icon. */
+    .topbar { flex-wrap: nowrap; gap: 10px; padding: 12px 16px; min-height: 64px; }
+    .topbar__title h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar__actions { width: auto; flex: none; flex-wrap: nowrap; gap: 6px; }
+    .topbar__actions:has(.ti-arrow-left) { order: -1; }
+    .topbar__actions .btn { height: 40px; padding: 0 14px; font-size: 13.5px; border-radius: 13px; }
+    .topbar__actions .btn-secondary, .topbar__actions .btn-ghost { width: 40px; padding: 0; gap: 0; font-size: 0; }
+    .topbar__actions .btn-secondary .ti, .topbar__actions .btn-ghost .ti { font-size: 20px; }
+    .topbar__actions [data-open="tx-modal"] { display: none; }   /* the tab bar has Add */
+
+    /* Card heads: the title and its link (or badge) stay on one line. */
+    .card__head:has(> .btn:last-child), .card__head:has(> .badge:last-child) { flex-wrap: nowrap; align-items: flex-start; }
+    .card__head > * { min-width: 0; }
+    .card__head > .btn, .card__head > .badge { flex: none; }
+    .card__head > .btn-ghost.btn-sm { margin: -4px -8px 0 0; padding: 0 8px; }
+
+    /* Lists: a title of up to two lines over one line of details. */
+    .list-row__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
+    .list-row__meta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .list-row__meta .sep { margin: 0 5px; }
+    .list-row__meta:has(> .list-row__due) { display: flex; flex-wrap: wrap; white-space: normal; column-gap: 0; }
+    .list-row__meta > .sep:has(+ .list-row__due) { display: none; }
+    .list-row__due { flex-basis: 100%; }
+    .list-row__actions .btn-icon.btn-sm { width: 30px; height: 30px; }
+    .list-row__actions .btn-sm:not(.btn-icon) { height: 30px; padding: 0 8px; font-size: 12.5px; }
+    .list-row__end .amount { white-space: nowrap; }
+
+    /* Tabs: a full-width segmented control. */
+    .tabs { display: flex; width: 100%; }
+    .tab { flex: 1 0 auto; justify-content: center; padding: 0 10px; gap: 5px; }
+
+    /* Transaction filters: search on top, then two per row. */
+    .toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .toolbar > .input-icon, .toolbar > .btn-ghost { grid-column: 1 / -1; }
+    .toolbar .select { min-width: 0; padding-left: 12px; padding-right: 30px; background-position: right 9px center; text-overflow: ellipsis; }
+    .toolbar > .btn { width: 100%; }
+
+    /* Figures: two per row; a hero card or the odd one out takes the whole row. */
+    .page > .grid-3:has(> .stat) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .page > .grid-3 > .card-hero, .page > .grid-3:not(:has(> .card-hero)) > .stat:nth-child(3):last-child { grid-column: 1 / -1; }
+    .page > .grid-3 > .stat:not(.card-hero) { padding: 14px; }
+    .page > .grid-3 > .stat:not(.card-hero) .stat__value { font-size: 19px; }
+    .page > .grid-3 > .stat:not(.card-hero) .stat__label { font-size: 12px; flex-direction: column; align-items: flex-start; gap: 8px; }
+
+    /* Debt page: the main action on its own, the rest in a tidy grid. */
+    .detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .detail-actions > .btn-primary { grid-column: 1 / -1; }
+    .detail-actions .btn { width: 100%; justify-content: center; }
+    .detail-actions .btn-ghost, .detail-actions .btn-danger-ghost { background: var(--surface); border-color: var(--border); }
+
+    /* Savings goal panel: Deposit and Withdraw side by side, Close as an icon. */
+    .goal-focus__actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; width: 100%; }
+    .goal-focus__actions .btn { width: 100%; height: 40px; justify-content: center; }
+    .goal-focus__actions > a.btn-ghost { padding: 0; gap: 0; font-size: 0; }
+    .goal-focus__actions > a.btn-ghost .ti { font-size: 18px; }
+    .card__head:has(.goal-focus__actions) { flex-wrap: wrap; }
+
+    /* Tables: room on both edges. */
+    .table th:last-child, .table td:last-child { padding-right: 14px; }
+
+    /* Dashboard: a lower stack of account cards. */
+    .dash-cards { height: 192px; }
+    .dash-cards a { height: 104px; }
+    .dash-cards a:nth-last-child(2) { top: 42px; }
+    .dash-cards a:nth-last-child(1) { top: 88px; }
+}
+
+/* The narrowest phones (or a large text setting). */
+@media (max-width: 380px) {
+    .topbar__title h1 { font-size: 18px; }
+    .topbar__actions .btn-primary { padding: 0 12px; }
+    .tab .ti { display: none; }
+    .tab { padding: 0 8px; }
 }

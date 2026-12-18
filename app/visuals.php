@@ -17,7 +17,7 @@ function flow_html(array $flows, string $sourceLabel = 'Income', string $id = 'f
     $text = implode(', ', array_map(fn($f) => $f[0] . ' ' . money($f[1]), $flows));
     return '<div class="flow">'
         . flow_svg($flows, $sourceLabel, $id . 'w', 'flow__svg--wide', 1080, 300.0, 200, 780, 24, false)
-        . flow_svg($flows, $sourceLabel, $id . 'n', 'flow__svg--narrow', 330, 240.0, 10, 172, 30, true)
+        . flow_svg($flows, $sourceLabel, $id . 'n', 'flow__svg--narrow', 330, 240.0, 10, 172, 42, true)   // gap 42: every name + amount keeps clear of the next
         . '<span class="sr-only">' . e($sourceLabel . ' ' . money(array_sum(array_column($flows, 1))) . ' splits into ' . $text) . '</span></div>';
 }
 

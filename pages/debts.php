@@ -93,7 +93,7 @@ page_start('Debts & receivables', 'debts', [
                         <span class="list-row__meta">
                             <?= e($d['description'] ?: ($tab === 'debt' ? 'Debt' : 'Receivable')) ?>
                             <?php if ($d['status'] === 'active' && $days !== null): ?>
-                                <span class="sep"></span><?= $days < 0 ? '<span class="text-expense fw-700">' . abs($days) . ' days overdue</span>' : ($days === 0 ? '<span class="text-warning fw-700">Due today</span>' : 'Due in ' . $days . ' days') ?>
+                                <span class="sep"></span><span class="list-row__due"><?= $days < 0 ? '<span class="text-expense fw-700">' . abs($days) . ' days overdue</span>' : ($days === 0 ? '<span class="text-warning fw-700">Due today</span>' : 'Due in ' . $days . ' days') ?></span>
                             <?php endif; ?>
                         </span>
                         <div style="max-width:320px;margin-top:6px"><?= progress_bar($d['pct_paid'], $d['status'] === 'settled' ? 'done' : 'primary') ?></div>

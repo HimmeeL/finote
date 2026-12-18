@@ -99,7 +99,7 @@ page_start($d['person_name'], 'debts', [
     </div>
 </section>
 
-<div class="row wrap">
+<div class="row wrap detail-actions">
     <?php if ($d['status'] === 'active'): ?>
         <button type="button" class="btn btn-primary" data-open="entry-modal" data-fill='<?= attr_json(['kind' => 'payment', 'amount' => $d['remaining']]) ?>'><?= icon('cash') ?> <?= $isDebt ? 'Record a repayment' : 'Record money received' ?></button>
         <button type="button" class="btn btn-secondary" data-open="entry-modal" data-fill='<?= attr_json(['kind' => 'addition']) ?>'><?= icon('plus') ?> <?= $isDebt ? 'Borrowed more' : 'Lent more' ?></button>

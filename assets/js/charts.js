@@ -82,7 +82,7 @@
             options: {
                 interaction: { mode: 'index', intersect: false },
                 scales: {
-                    x: { grid: { display: false }, border: { display: false }, stacked: !!cfg.stacked },
+                    x: { grid: { display: false }, border: { display: false }, stacked: !!cfg.stacked, ticks: { maxRotation: 0, autoSkipPadding: 10 } },
                     y: { grid: { color: c.grid }, border: { display: false }, ticks: { callback: rpTick, maxTicksLimit: 5 }, beginAtZero: true, stacked: !!cfg.stacked },
                 },
                 plugins: { tooltip: { callbacks: { label: rpLabel } } },
@@ -129,7 +129,8 @@
             options: {
                 interaction: { mode: 'index', intersect: false },
                 scales: {
-                    x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: 8 } },
+                    // flat labels; a phone shows fewer of them instead of tilting them
+                    x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: window.innerWidth < 720 ? 5 : 8, maxRotation: 0, autoSkipPadding: 14 } },
                     y: { grid: { color: c.grid }, border: { display: false }, ticks: { callback: rpTick, maxTicksLimit: 5 }, beginAtZero: true },
                 },
                 plugins: { tooltip: { callbacks: { label: rpLabel } } },

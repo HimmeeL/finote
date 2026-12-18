@@ -155,7 +155,7 @@ page_start('Savings goals', 'savings', [
                     <p class="card__sub"><?= e(money($focus['saved'])) ?><?= $focus['target'] ? ' of ' . e(money($focus['target'])) : '' ?><?= $focus['kept_in'] ? ' · kept in ' . e($focus['kept_in']) : '' ?></p>
                 </div>
             </div>
-            <div class="row wrap">
+            <div class="row wrap goal-focus__actions">
                 <button type="button" class="btn btn-income btn-sm" data-open="entry-modal" data-fill='<?= attr_json(['id' => $focus['id'], 'type' => 'deposit', 'goal_name' => $focus['name']]) ?>'><?= icon('plus') ?> Deposit</button>
                 <button type="button" class="btn btn-secondary btn-sm" data-open="entry-modal" data-fill='<?= attr_json(['id' => $focus['id'], 'type' => 'withdraw', 'goal_name' => $focus['name']]) ?>'><?= icon('minus') ?> Withdraw</button>
                 <a class="btn btn-ghost btn-sm" href="<?= url('pages/savings.php') ?>"><?= icon('x') ?> Close</a>
