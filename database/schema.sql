@@ -25,7 +25,7 @@ CREATE DATABASE IF NOT EXISTS finote CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 USE finote;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries, savings_goals, budgets,
+DROP TABLE IF EXISTS google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries, savings_goals, budgets,
                      transactions, transfers, categories, accounts, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -85,6 +85,19 @@ CREATE TABLE reset_codes (
     KEY idx_rc_user (user_id, created_at),
     KEY idx_rc_created (created_at),
     CONSTRAINT fk_rc_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- "Sign in with Google": a Google account (its "sub", an ID that never changes) connected to one user.
+CREATE TABLE google_accounts (
+    id             INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id        INT UNSIGNED NOT NULL,
+    google_sub     VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    email          VARCHAR(150) NOT NULL,
+    created_at     DATETIME NOT NULL,
+    last_login_at  DATETIME NULL,
+    UNIQUE KEY uq_ga_sub (google_sub),
+    UNIQUE KEY uq_ga_user (user_id),
+    CONSTRAINT fk_ga_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------

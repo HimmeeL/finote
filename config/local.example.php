@@ -15,4 +15,7 @@ return [
     // Forgot-password email through Gmail (README: Password reset email)
     'MAIL_SCRIPT_URL'      => '',               // the Apps Script web app URL (ends in /exec)
     'MAIL_SCRIPT_SECRET'   => '',               // same long random text as SECRET in the script
+    // Sign in with Google (README: Sign in with Google): the OAuth client from Google Cloud
+    'GOOGLE_CLIENT_ID'     => '',               // ends in .apps.googleusercontent.com
+    'GOOGLE_CLIENT_SECRET' => '',
 ];

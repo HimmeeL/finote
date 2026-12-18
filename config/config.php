@@ -72,6 +72,14 @@ return [
         'log_file'   => $env('MAIL_LOG_FILE'),
     ],
 
+    // "Sign in with Google" (README: Sign in with Google): an OAuth client from Google Cloud.
+    // Without these two, no Google button is shown. GOOGLE_TEST_SERVER: Finote's test suite only.
+    'google' => [
+        'client_id'     => $env('GOOGLE_CLIENT_ID'),
+        'client_secret' => $env('GOOGLE_CLIENT_SECRET'),
+        'test_server'   => $env('GOOGLE_TEST_SERVER'),
+    ],
+
     // Forgot password shows the reset link on screen. Never on a public site.
     'reset_link_on_screen' => false,
 ];

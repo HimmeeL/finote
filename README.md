@@ -79,6 +79,48 @@ same whether or not an email has an account. The script writes the email itself 
 but an address and 6 digits, so a leaked secret can't be used to send anything else. A new password
 ends every session and "Remember me" of the account.
 
+## Sign in with Google
+
+*Continue with Google* (Sign in) and *Sign up with Google* (Create account) appear once the two
+settings below exist; until then the buttons stay hidden. Setting it up is free.
+
+1. **console.cloud.google.com** → choose a project (the Firebase project `finote-web` works) →
+   *Google Auth Platform* → *Get started*: app name **Finote**, a support email, audience
+   **External**. Then *Audience* → **Publish app** (status *In production*). Finote asks only for
+   `openid email profile`, which needs no review by Google; while the app is in *Testing*, only the
+   test users listed there can sign in.
+2. *Clients* → *Create client* → **Web application**, name `Finote`. *Authorized redirect URIs*
+   (exactly like this):
+   - `https://finote-uvwf.onrender.com/auth/google.php` (the website; the short link only redirects
+     here, so it needs no entry of its own)
+   - `http://127.0.0.1:8090/auth/google.php` (the desktop app)
+
+   → *Create*, and copy the **Client ID** and **Client secret**.
+3. **Render** → finote → *Environment*: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` → *Save*
+   (Render redeploys). For the desktop app, put the same two in `config/local.php`.
+
+How it is kept safe:
+
+- Authorization code flow with **PKCE** (S256), a `state` that works once (10 minutes, at most 3
+  open per browser) and a `nonce`. The client secret never leaves the server. The ID token comes
+  straight from Google over HTTPS, and Finote still checks its issuer, audience, expiry, nonce, and
+  that Google verified the email address.
+- People are matched by **Google's account ID** (`sub`), not by email, in `google_accounts` (one
+  Google account per Finote account; the table creates itself on first use, with Row Level
+  Security on Supabase).
+- **A new email** gets a new Finote account (with its Cash account and categories) and no password.
+  A password can be added later in *Settings → Security*.
+- **An email that already has a Finote account is never opened by Google alone.** Sign in asks for
+  that account's password once and then connects Google, so nobody can prepare an account in
+  someone else's name and wait. Password accounts can also connect Google in *Settings → Security*.
+- An account without a password confirms with Google again (within 10 minutes) before setting a
+  password, changing its email or being deleted. Google can be disconnected only once the account
+  has a password.
+- Google sign-ups count toward the same sign-up limit per network (50 per hour). *Remember me*
+  works the same way (7 days).
+- Automated tests point Finote at a fake Google with `GOOGLE_TEST_SERVER` (only accepted as
+  `http://127.0.0.1:port`). Never set it on Render.
+
 ## Run it on a laptop (Laragon)
 
 1. Copy `config/local.example.php` to `config/local.php`.
@@ -108,11 +150,13 @@ ends every session and "Remember me" of the account.
 
 ```
 index.php                 landing page
-auth/                     sign in, sign up, forgot/reset password, sign out
+auth/                     sign in, sign up, forgot/reset password, sign out, google.php (back from Google)
 pages/                    dashboard, transactions, accounts(+detail), budgets, savings, debts(+detail), reports, health, profile
 api/export.php            CSV export (month, year or everything)
 app/bootstrap.php         config, database (MySQL or PostgreSQL), security, Remember me, formatting helpers
 app/mail.php              email through the Apps Script web app (HTTPS)
+app/google.php            Sign in with Google (OpenID Connect + PKCE) and its buttons
+app/http.php              HTTPS POST helper (uses the Windows certificate store on Windows)
 app/reset_codes.php       6-digit password reset codes
 app/finance.php           every money calculation (the single source of truth)
 app/insights.php          money health score, insights, spending heatmap (built on finance.php)
@@ -152,14 +196,20 @@ Hardening added after the December 2026 security review:
   (`CDN_*_SRI` in `app/bootstrap.php`). When you upgrade either one, update its hash too.
 - **Sessions** sign out after 2 hours idle or 12 hours in total. They are tied to the database and
   to the password, so changing or resetting a password signs out every other device.
-- **Remember me** (tick box on Sign in) keeps that device signed in until **Sign out**, or 30 days
-  without a visit. The browser holds a random `selector.validator` in an HttpOnly, SameSite=Lax
-  cookie (`__Host-finote_remember` over HTTPS); the `remember_tokens` table stores only the SHA-256
-  of the validator, compared in constant time. Tokens are tied to the password like sessions:
-  changing or resetting it ends every token (the device that changed it gets a new one). The table
-  creates itself on first use, with Row Level Security on Supabase.
-- Changing the sign-in **email needs the current password**. Every sign-up attempt counts
-  toward the per-network limit (50 per hour).
+- **Remember me** (tick box on Sign in) keeps that device signed in for **7 days** from the sign-in,
+  or until **Sign out**. Visits don't extend it, so after a week everyone signs in again (tokens
+  from the old 30-day rule end too). The browser holds a random `selector.validator` in an
+  HttpOnly, SameSite=Lax cookie (`__Host-finote_remember` over HTTPS); the `remember_tokens`
+  table stores only the SHA-256 of the validator, compared in constant time. Tokens are tied to
+  the password like sessions: changing or resetting it ends every token (the device that changed
+  it gets a new one). The table creates itself on first use, with Row Level Security on Supabase.
+- Changing the sign-in **email needs the current password** (or, for an account that only uses
+  Google, a fresh Google check). Every sign-up attempt counts toward the per-network limit (50 per
+  hour).
+- **Forms can only be sent to Finote itself** and to `accounts.google.com` (CSP `form-action`).
+- **HTTPS from the laptop**: Laragon's `php.ini` points `curl.cainfo` at a file that doesn't exist,
+  so on Windows Finote uses the Windows certificate store instead (`app/http.php`). Certificates
+  are still checked.
 - **Savings withdrawals** are checked against what the goal holds on that date *and every later
   date*, so scheduled (future) entries can't take out more than was put in.
 - **Server**: Apache's `/server-status` is switched off (behind Render's proxy every request looks

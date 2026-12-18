@@ -1,7 +1,12 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
+require __DIR__ . '/../app/google.php';
 $user = require_login();
 $uid = (int) $user['id'];
+// An account made with "Sign in with Google" has no password until one is set. Where a password
+// is asked for (new email, set a password, delete the account), it confirms with Google instead:
+// a Google sign-in in this session in the last 10 minutes (google_recent()).
+$hasPw = has_password((string) scalar('SELECT password FROM users WHERE id = ?', [$uid]));
 
 if (is_post()) {
     verify_csrf();
@@ -15,9 +20,9 @@ if (is_post()) {
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
             flash('error', 'That email address doesn\'t look right.');
         } elseif ($email !== mb_strtolower((string) $user['email'])
-            && !password_verify((string) ($_POST['current_password'] ?? ''), (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]))) {
+            && !($hasPw ? password_verify((string) ($_POST['current_password'] ?? ''), (string) scalar('SELECT password FROM users WHERE id = ?', [$uid])) : google_recent())) {
             // Your email is how you sign in, so changing it needs your password (like a password change).
-            flash('error', 'Enter your current password to change your email.');
+            flash('error', $hasPw ? 'Enter your current password to change your email.' : 'Confirm with Google first, then change your email.');
         } elseif (scalar('SELECT COUNT(*) FROM users WHERE email = ? AND id <> ?', [$email, $uid])) {
             flash('error', 'Another account already uses that email.');
         } else {
@@ -31,8 +36,8 @@ if (is_post()) {
     } elseif ($action === 'password') {
         $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
         $new = (string) ($_POST['new_password'] ?? '');
-        if (!password_verify((string) ($_POST['current_password'] ?? ''), $hash)) {
-            flash('error', 'Your current password is not correct.');
+        if ($hasPw ? !password_verify((string) ($_POST['current_password'] ?? ''), $hash) : !google_recent()) {
+            flash('error', $hasPw ? 'Your current password is not correct.' : 'Confirm with Google first, then set your password.');
         } elseif (mb_strlen($new) < 8 || strlen($new) > 72) {
             flash('error', 'The new password needs 8 to 72 characters.');
         } elseif ($new !== ($_POST['confirm_password'] ?? '')) {
@@ -40,7 +45,7 @@ if (is_post()) {
         } else {
             q('UPDATE users SET password = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $uid]);
             refresh_session_auth($uid); // this device stays signed in, every other one is signed out
-            flash('success', 'Password changed. Other devices were signed out.');
+            flash('success', $hasPw ? 'Password changed. Other devices were signed out.' : 'Password set. You can now also sign in with your email and password.');
         }
     } elseif ($action === 'category') {
         $id = input_id('id');
@@ -74,8 +79,8 @@ if (is_post()) {
         }
     } elseif ($action === 'delete_account') {
         $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
-        if (!password_verify((string) ($_POST['password'] ?? ''), $hash)) {
-            flash('error', 'Password is not correct. Your account was not deleted.');
+        if ($hasPw ? !password_verify((string) ($_POST['password'] ?? ''), $hash) : !google_recent()) {
+            flash('error', $hasPw ? 'Password is not correct. Your account was not deleted.' : 'Confirm with Google first. Your account was not deleted.');
         } else {
             q('DELETE FROM users WHERE id = ?', [$uid]);
             logout_user();
@@ -83,6 +88,22 @@ if (is_post()) {
             session_regenerate_id(true);
             flash('success', 'Your account and all its data were deleted.');
             redirect('index.php');
+        }
+    } elseif ($action === 'google') {   // connect Google, or confirm with it
+        google_start('settings', false, input('tab') === 'profile' ? 'profile' : 'security');
+    } elseif ($action === 'google_disconnect') {
+        if (!$hasPw) {
+            flash('error', 'Set a password first: Google is how you sign in now.');
+        } else {
+            try {
+                q('DELETE FROM google_accounts WHERE user_id = ?', [$uid]);
+            } catch (PDOException $e) {
+                if (!missing_table($e)) {
+                    throw $e;
+                }
+            }
+            unset($_SESSION['google_ok']);
+            flash('success', 'Google is disconnected. Sign in with your email and password.');
         }
     }
     redirect('pages/profile.php', input('tab') ? ['tab' => input('tab')] : []);
@@ -97,8 +118,15 @@ foreach (rows('SELECT category_id, COUNT(*) n FROM transactions WHERE user_id = 
 $stats = row('SELECT (SELECT COUNT(*) FROM transactions WHERE user_id = ?) tx, (SELECT COUNT(*) FROM accounts WHERE user_id = ?) acc,
                      (SELECT COUNT(*) FROM savings_goals WHERE user_id = ?) goals', [$uid, $uid, $uid]);
 
-page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and security']);
+$gReady = google_ready();
+$gLink = google_link_of($uid);
+$gFresh = google_recent();
+
+page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and security', 'google_font' => $gReady]);
 ?>
+<?php if ($gReady): /* the Google buttons below submit this form */ ?>
+<form method="post" id="google-form" hidden><?= csrf_field() ?><input type="hidden" name="action" value="google"><input type="hidden" name="tab" value="<?= e($tab) ?>"></form>
+<?php endif; ?>
 <nav class="tabs" aria-label="Settings sections">
     <a class="tab<?= $tab === 'profile' ? ' is-active' : '' ?>" href="?tab=profile"><?= icon('user') ?> Profile</a>
     <a class="tab<?= $tab === 'categories' ? ' is-active' : '' ?>" href="?tab=categories"><?= icon('category') ?> Categories <span class="count"><?= count($cats) ?></span></a>
@@ -118,9 +146,16 @@ page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and s
                     <div class="field"><label class="label" for="p-email">Email</label><input class="input" type="email" id="p-email" name="email" value="<?= e($user['email']) ?>" required></div>
                 </div>
                 <div class="field" data-reveal-for="p-email" hidden>
-                    <label class="label" for="p-cur">Current password</label>
-                    <input class="input" type="password" id="p-cur" name="current_password" autocomplete="current-password">
-                    <span class="hint">Needed because your email is how you sign in.</span>
+                    <?php if ($hasPw): ?>
+                        <label class="label" for="p-cur">Current password</label>
+                        <input class="input" type="password" id="p-cur" name="current_password" autocomplete="current-password">
+                        <span class="hint">Needed because your email is how you sign in.</span>
+                    <?php elseif ($gFresh): ?>
+                        <span class="hint text-income"><?= icon('circle-check') ?> Confirmed with Google. You can change your email now.</span>
+                    <?php else: ?>
+                        <span class="hint">Your email is how you sign in, so confirm it's you with Google first.</span>
+                        <?php if ($gReady): ?><div><?= google_button('Continue with Google', 'google-form', false) ?></div><?php endif; ?>
+                    <?php endif; ?>
                 </div>
                 <div><button class="btn btn-primary" type="submit"><?= icon('check') ?> Save profile</button></div>
             </form>
@@ -224,27 +259,68 @@ page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and s
     </div>
 
 <?php else: ?>
+    <?php if ($gReady || $gLink): ?>
+    <div class="card">
+        <div class="card__head">
+            <div>
+                <h2 class="card__title"><span class="google-g"><?= GOOGLE_G_SVG ?></span> Sign in with Google</h2>
+                <p class="card__sub"><?php if ($gLink): ?>Connected to <strong><?= e($gLink['email']) ?></strong>. You can sign in with Google.<?php else: ?>Sign in to Finote with one click, using your Google account.<?php endif; ?></p>
+            </div>
+        </div>
+        <div class="card__body">
+            <?php if (!$gLink): ?>
+                <?= google_button('Continue with Google', 'google-form', false) ?>
+            <?php elseif ($hasPw): ?>
+                <form method="post" data-confirm="Disconnect Google? You will then sign in with your email and password.">
+                    <?= csrf_field() ?><input type="hidden" name="action" value="google_disconnect"><input type="hidden" name="tab" value="security">
+                    <button class="btn btn-secondary" type="submit"><?= icon('unlink') ?> Disconnect Google</button>
+                </form>
+            <?php else: ?>
+                <p class="text-2 text-sm">Google is how you sign in now. To disconnect it, set a password first.</p>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
     <div class="grid grid-2">
         <div class="card">
-            <div class="card__head"><h2 class="card__title"><?= icon('key') ?> Change password</h2></div>
+            <div class="card__head"><h2 class="card__title"><?= icon('key') ?> <?= $hasPw ? 'Change password' : 'Set a password' ?></h2></div>
+            <?php if (!$hasPw && !$gFresh): ?>
+            <div class="card__body stack">
+                <p class="text-2">Your account signs in with Google. Add a password to also sign in with your email. First, confirm it's you with Google.</p>
+                <?php if ($gReady): ?><div><?= google_button('Continue with Google', 'google-form', false) ?></div>
+                <?php else: ?><p class="hint">Or sign out and use "Forgot password?" on the sign-in page.</p><?php endif; ?>
+            </div>
+            <?php else: ?>
             <form method="post" class="card__body form">
                 <?= csrf_field() ?><input type="hidden" name="action" value="password"><input type="hidden" name="tab" value="security">
+                <?php if ($hasPw): ?>
                 <div class="field"><label class="label" for="pw-cur">Current password</label><input class="input" type="password" id="pw-cur" name="current_password" autocomplete="current-password" required></div>
+                <?php else: ?>
+                <p class="hint text-income"><?= icon('circle-check') ?> Confirmed with Google. Choose your password.</p>
+                <?php endif; ?>
                 <div class="field"><label class="label" for="pw-new">New password</label>
                     <div class="password-field"><input class="input" type="password" id="pw-new" name="new_password" minlength="8" autocomplete="new-password" data-strength="pw-meter" required>
                     <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="Show password"><?= icon('eye') ?></button></div>
                     <div class="strength" id="pw-meter"><i></i><i></i><i></i><i></i></div><span class="hint" data-strength-label></span></div>
                 <div class="field"><label class="label" for="pw-conf">Repeat new password</label><input class="input" type="password" id="pw-conf" name="confirm_password" autocomplete="new-password" required></div>
-                <div><button class="btn btn-primary" type="submit">Change password</button></div>
+                <div><button class="btn btn-primary" type="submit"><?= $hasPw ? 'Change password' : 'Set password' ?></button></div>
             </form>
+            <?php endif; ?>
         </div>
         <div class="card" style="border-color:#F6C9C9">
             <div class="card__head"><h2 class="card__title"><span class="text-expense"><?= icon('alert-triangle') ?></span> Delete account</h2></div>
             <form method="post" class="card__body form" data-confirm="This permanently deletes your account, accounts, transactions, budgets, goals and debts. This cannot be undone.">
                 <?= csrf_field() ?><input type="hidden" name="action" value="delete_account">
                 <p class="text-2">Everything you recorded in Finote will be removed. Export your data first if you want to keep it.</p>
+                <?php if ($hasPw): ?>
                 <div class="field"><label class="label" for="del-pw">Your password</label><input class="input" type="password" id="del-pw" name="password" required></div>
-                <div><button class="btn btn-danger" type="submit"><?= icon('trash') ?> Delete my account</button></div>
+                <?php elseif ($gFresh): ?>
+                <p class="hint text-income"><?= icon('circle-check') ?> Confirmed with Google.</p>
+                <?php else: ?>
+                <p class="text-2 text-sm">First, confirm it's you with Google.</p>
+                <?php if ($gReady): ?><div><?= google_button('Continue with Google', 'google-form', false) ?></div><?php endif; ?>
+                <?php endif; ?>
+                <div><button class="btn btn-danger" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('trash') ?> Delete my account</button></div>
             </form>
         </div>
     </div>

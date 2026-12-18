@@ -1,6 +1,7 @@
 # Render Blueprint for Finote: Render dashboard -> New -> Blueprint -> pick this repository.
 # Render asks for the values marked "sync: false" (secrets, not in git). The two MAIL_ ones are for
-# "Forgot password" emails (README: Password reset email); leave them empty to skip email.
+# "Forgot password" emails (README: Password reset email); leave them empty to skip email. The two
+# GOOGLE_ ones turn on "Sign in with Google" (README: Sign in with Google).
 services:
   - type: web
     name: finote
@@ -26,4 +27,8 @@ services:
       - key: MAIL_SCRIPT_URL
         sync: false
       - key: MAIL_SCRIPT_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
         sync: false

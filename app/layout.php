@@ -64,6 +64,9 @@ function html_head(string $title, array $opts = []): void
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="<?= CDN_FONTS ?>">
+    <?php if (!empty($opts['google_font'])): ?>
+    <link rel="stylesheet" href="<?= CDN_FONT_GOOGLE_BUTTON ?>">
+    <?php endif; ?>
     <link rel="stylesheet" href="<?= CDN_ICONS ?>" integrity="<?= CDN_ICONS_SRI ?>" crossorigin="anonymous">
     <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/theme.css') ?>">
@@ -284,9 +287,9 @@ function render_shared_overlays(): void
 }
 
 /** Centered card layout for sign in / sign up. */
-function auth_start(string $title): void
+function auth_start(string $title, array $opts = []): void
 {
-    html_head($title);
+    html_head($title, $opts);
     ?>
 <body class="auth-body">
 <main class="auth">

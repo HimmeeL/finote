@@ -648,6 +648,21 @@ body.modal-open { overflow: hidden; }
 .input.input--code { font-size: 22px; font-weight: 700; letter-spacing: .32em; text-align: center; font-variant-numeric: tabular-nums; }
 .input--code::placeholder { letter-spacing: .32em; opacity: .35; }
 .nowrap { white-space: nowrap; }
+/* "Continue with Google": Google's own look (its branding guidelines): white, a grey outline, dark
+   text in Roboto Medium, and the four-colour G on white. The shape is a pill like Finote's buttons. */
+.btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 50px; padding: 0 20px; border: 1px solid #747775; border-radius: 999px; background: #FFFFFF; color: #1F1F1F; font-family: Roboto, "Plus Jakarta Sans", system-ui, sans-serif; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: .25px; cursor: pointer; transition: background-color .15s ease, box-shadow .15s ease; -webkit-tap-highlight-color: transparent; }
+.btn-google:hover { background: #F7F8F8; box-shadow: 0 1px 2px rgba(60, 64, 67, .3), 0 1px 3px 1px rgba(60, 64, 67, .15); }
+.btn-google:active { background: #EDEFEF; }
+.btn-google:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 999px; }
+.btn-google--inline { width: auto; height: 44px; }
+.btn-google__g { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%; background: #FFFFFF; }
+.btn-google__g svg, .google-g svg { display: block; width: 18px; height: 18px; }
+.google-g { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 1px var(--border); vertical-align: middle; }
+.auth__row > a { margin-left: auto; }   /* on a narrow phone "Forgot password?" wraps to the right */
+.hint.text-income { color: var(--income-ink); }
+.auth__or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 12.5px; font-weight: 600; }
+.auth__or::before, .auth__or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+@media (forced-colors: active) { .btn-google { border-color: ButtonText; } }
 .strength { display: flex; gap: 4px; margin-top: 4px; }
 .strength i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-3); }
 .strength[data-level="1"] i:nth-child(-n+1) { background: var(--expense); }

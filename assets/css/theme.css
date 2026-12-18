@@ -114,6 +114,8 @@ article.card[class*=" c-"] .icon-tile { background: rgba(255, 255, 255, .8); }
 .btn-income { background: linear-gradient(120deg, #D5F1E0, #E9F6CE); }
 .btn-income:hover { background: linear-gradient(120deg, #C4EAD3, #DFF1B9); }
 .btn:focus-visible, .nav__item:focus-visible, .tab:focus-visible { border-radius: 999px; }
+/* the green buttons' own shadow hid the keyboard focus ring: show both */
+.btn-primary:focus-visible, .fab:focus-visible { box-shadow: var(--ring), 0 14px 26px -16px rgba(15, 92, 67, .85); }
 .input, .select, .textarea { border-radius: 16px; border-color: #D5DFD8; background-color: rgba(255, 255, 255, .92); }
 .tabs, .seg, .month-switch { border-radius: 999px; }
 .tabs, .month-switch { background: rgba(255, 255, 255, .7); border: 1px solid #fff; }
@@ -384,6 +386,10 @@ a.dash-health { display: flex; }
 [data-theme="dark"] article .callout { background: rgba(255, 255, 255, .05); }
 [data-theme="dark"] .btn-secondary { background: rgba(255, 255, 255, .05); border-color: var(--border-strong); color: var(--text); }
 [data-theme="dark"] .btn-secondary:hover { background: rgba(255, 255, 255, .09); }
+/* Google's dark button: #131314 with a #8E918F outline (the G keeps its white circle) */
+[data-theme="dark"] .btn-google { background: #131314; border-color: #8E918F; color: #E3E3E3; }
+[data-theme="dark"] .btn-google:hover { background: #1E1F20; box-shadow: none; }
+[data-theme="dark"] .btn-google:active { background: #262729; }
 [data-theme="dark"] .btn-soft:hover { background: rgba(61, 190, 139, .24); }
 [data-theme="dark"] .btn-income { background: linear-gradient(120deg, rgba(61, 190, 116, .2), rgba(143, 191, 47, .14)); color: var(--income-ink); }
 [data-theme="dark"] .btn-income:hover { background: linear-gradient(120deg, rgba(61, 190, 116, .3), rgba(143, 191, 47, .22)); }

@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
+require __DIR__ . '/../app/google.php';
 guest_only();
 
 $errors = [];
@@ -8,6 +9,9 @@ $email = '';
 
 if (is_post()) {
     verify_csrf();
+    if (!empty($_POST['google'])) {   // "Sign up with Google"
+        google_start('signup');
+    }
     // Every attempt counts (also the ones that fail), so nobody can test thousands of
     // emails here; 50 an hour per network still leaves room for a whole class signing up.
     $ip = client_ip();
@@ -49,7 +53,8 @@ if (is_post()) {
     }
 }
 
-auth_start('Create account');
+$google = google_ready();
+auth_start('Create account', ['google_font' => $google]);
 ?>
         <div>
             <h1 class="auth__title">Create your account</h1>
@@ -81,6 +86,10 @@ auth_start('Create account');
                     <?php if (isset($errors['password'])): ?><span class="error-text"><?= e($errors['password']) ?></span><?php endif; ?>
                 </div>
             <button type="submit" class="btn btn-primary btn-lg btn-block">Create account</button>
+            <?php if ($google): ?>
+                <div class="auth__or">or</div>
+                <?= google_button('Sign up with Google') ?>
+            <?php endif; ?>
         </form>
 
         <p class="auth__switch">Already have an account? <a class="fw-700" href="<?= url('auth/login.php') ?>">Sign in</a></p>

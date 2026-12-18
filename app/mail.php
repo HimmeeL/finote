@@ -7,6 +7,8 @@
  * someone who learned the secret could not send other mail from that Gmail account.
  */
 
+require_once __DIR__ . '/http.php';
+
 /** True when Finote can send email. */
 function mail_ready(): bool
 {
@@ -43,33 +45,5 @@ function mail_reset_code(string $to, string $code, int $minutes): bool
  */
 function mail_post_json(string $url, array $data): array
 {
-    $json = (string) json_encode($data);
-    if (function_exists('curl_init')) {
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $json,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,   // after the POST, the redirect is fetched with GET
-            CURLOPT_MAXREDIRS      => 3,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT        => 25,
-        ]);
-        $body = curl_exec($ch);
-        if ($body === false) {
-            error_log('Finote mail: ' . curl_error($ch));
-        }
-        return [(int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), (string) $body];
-    }
-    $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\n",
-        'content' => $json, 'timeout' => 25, 'ignore_errors' => true, 'follow_location' => 1, 'max_redirects' => 4]]);
-    $body = @file_get_contents($url, false, $ctx);
-    $status = 0;
-    foreach ($http_response_header ?? [] as $h) {   // the last status line is the final answer
-        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) {
-            $status = (int) $m[1];
-        }
-    }
-    return [$status, (string) $body];
+    return http_post($url, (string) json_encode($data), 'application/json', true);
 }
