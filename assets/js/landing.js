@@ -29,7 +29,7 @@
             range.style.setProperty('--v', (v - min) / (max - min) * 100 + '%');
             $('[data-sim-month]').textContent = Finote.rp(v);
             $('[data-sim-year]').textContent = Finote.rp(v * 12);
-            $('[data-sim-note]').textContent = 'A ' + Finote.rp(TARGET) + ' laptop in ' + months + ' months.';
+            $('[data-sim-note]').textContent = Finote.t('A {price} laptop in {n} months.', { price: Finote.rp(TARGET), n: months });
             bars.forEach((b) => {
                 const m = Number(b.dataset.m);
                 b.style.setProperty('--h', m / 12 * v / max * 100 + '%');

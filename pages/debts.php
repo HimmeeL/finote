@@ -13,11 +13,11 @@ if (is_post()) {
     $accId = input_id('account_id');
     $acc = $accId ? owned('accounts', $accId, $uid) : null;
     if ($person === '') {
-        flash('error', 'Who is it with? Enter a name.');
+        flash('error', t('Who is it with? Enter a name.'));
     } elseif (!$amount) {
         flash('error', money_error(input('amount')));
     } elseif ($accId && !$acc) {
-        flash('error', 'Choose a valid account.');
+        flash('error', t('Choose a valid account.'));
     } else {
         $newId = db_transaction(function () use ($uid, $type, $person, $amount, $date, $due, $acc, $accId) {
             $id = insert_id('INSERT INTO debts (user_id, type, person_name, description, due_date) VALUES (?, ?, ?, ?, ?)',
@@ -26,7 +26,7 @@ if (is_post()) {
                 [$id, $uid, $amount, $acc ? $accId : null, $date]);
             return $id;
         });
-        flash('success', $type === 'debt' ? 'Saved: you owe ' . $person . ' ' . money($amount) . '.' : 'Saved: ' . $person . ' owes you ' . money($amount) . '.');
+        flash('success', t($type === 'debt' ? 'Saved: you owe {name} {amount}.' : 'Saved: {name} owes you {amount}.', ['name' => $person, 'amount' => money($amount)]));
         redirect('pages/debt-detail.php', ['id' => $newId]);
     }
     redirect('pages/debts.php', ['tab' => $type]);
@@ -42,36 +42,36 @@ foreach (rows('SELECT type, status, COUNT(*) n FROM debts WHERE user_id = ? GROU
 }
 $accounts = accounts_with_balance($uid);
 
-page_start('Debts & receivables', 'debts', [
-    'subtitle' => 'What you owe and what others owe you',
-    'actions'  => '<button type="button" class="btn btn-primary" data-open="debt-modal" data-fill=\'' . attr_json(['type' => $tab]) . '\'>' . icon('plus') . ' New record</button>',
+page_start(t('Debts & receivables'), 'debts', [
+    'subtitle' => t('What you owe and what others owe you'),
+    'actions'  => '<button type="button" class="btn btn-primary" data-open="debt-modal" data-fill=\'' . attr_json(['type' => $tab]) . '\'>' . icon('plus') . ' ' . te('New record') . '</button>',
 ]);
 ?>
 <div class="grid grid-3">
     <div class="card stat">
-        <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span>I owe</span>
+        <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('I owe') ?></span>
         <span class="stat__value text-expense"><?= e(money($totals['debt'])) ?></span>
-        <span class="stat__meta"><?= $totals['debt_count'] ?> active debt<?= $totals['debt_count'] === 1 ? '' : 's' ?></span>
+        <span class="stat__meta"><?= e(tn($totals['debt_count'], '{n} active debt', '{n} active debts')) ?></span>
     </div>
     <div class="card stat">
-        <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span>Owed to me</span>
+        <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Owed to me') ?></span>
         <span class="stat__value text-income"><?= e(money($totals['receivable'])) ?></span>
-        <span class="stat__meta"><?= $totals['receivable_count'] ?> active receivable<?= $totals['receivable_count'] === 1 ? '' : 's' ?></span>
+        <span class="stat__meta"><?= e(tn($totals['receivable_count'], '{n} active receivable', '{n} active receivables')) ?></span>
     </div>
     <div class="card stat">
-        <span class="stat__label"><span class="icon-tile icon-tile--sm <?= $totals['overdue'] ? 'is-expense' : 'is-neutral' ?>"><?= icon('alarm') ?></span>Overdue</span>
+        <span class="stat__label"><span class="icon-tile icon-tile--sm <?= $totals['overdue'] ? 'is-expense' : 'is-neutral' ?>"><?= icon('alarm') ?></span><?= te('Overdue') ?></span>
         <span class="stat__value"><?= $totals['overdue'] ?></span>
-        <span class="stat__meta">Net position <?= amount_html($totals['receivable'] - $totals['debt'], 'auto') ?></span>
+        <span class="stat__meta"><?= te('Net position') ?> <?= amount_html($totals['receivable'] - $totals['debt'], 'auto') ?></span>
     </div>
 </div>
 
 <div class="row-between wrap">
-    <nav class="tabs" aria-label="Type">
-        <a class="tab<?= $tab === 'debt' ? ' is-active' : '' ?>" href="?tab=debt"><?= icon('arrow-up-right') ?> I owe <span class="count"><?= (int) ($counts['debt']['active'] ?? 0) ?></span></a>
-        <a class="tab<?= $tab === 'receivable' ? ' is-active' : '' ?>" href="?tab=receivable"><?= icon('arrow-down-left') ?> Owed to me <span class="count"><?= (int) ($counts['receivable']['active'] ?? 0) ?></span></a>
+    <nav class="tabs" aria-label="<?= te('Type') ?>">
+        <a class="tab<?= $tab === 'debt' ? ' is-active' : '' ?>" href="?tab=debt"><?= icon('arrow-up-right') ?> <?= te('I owe') ?> <span class="count"><?= (int) ($counts['debt']['active'] ?? 0) ?></span></a>
+        <a class="tab<?= $tab === 'receivable' ? ' is-active' : '' ?>" href="?tab=receivable"><?= icon('arrow-down-left') ?> <?= te('Owed to me') ?> <span class="count"><?= (int) ($counts['receivable']['active'] ?? 0) ?></span></a>
     </nav>
-    <nav class="tabs" aria-label="Status">
-        <?php foreach (['active' => 'Active', 'settled' => 'Settled', 'cancelled' => 'Cancelled'] as $k => $label): ?>
+    <nav class="tabs" aria-label="<?= te('Status') ?>">
+        <?php foreach (['active' => t('Active'), 'settled' => t('Settled'), 'cancelled' => t('Cancelled')] as $k => $label): ?>
             <a class="tab<?= $status === $k ? ' is-active' : '' ?>" href="?tab=<?= $tab ?>&status=<?= $k ?>"><?= e($label) ?></a>
         <?php endforeach; ?>
     </nav>
@@ -79,9 +79,9 @@ page_start('Debts & receivables', 'debts', [
 
 <div class="card">
     <?php if (!$list): ?>
-        <?= empty_state($tab === 'debt' ? 'mood-smile' : 'users', $status === 'active' ? ($tab === 'debt' ? 'You don\'t owe anyone' : 'Nobody owes you money') : 'Nothing here',
-            $status === 'active' ? 'Record a loan to track partial payments, due dates and what is left.' : '',
-            $status === 'active' ? '<button type="button" class="btn btn-primary" data-open="debt-modal" data-fill=\'' . attr_json(['type' => $tab]) . '\'>' . icon('plus') . ' New record</button>' : '') ?>
+        <?= empty_state($tab === 'debt' ? 'mood-smile' : 'users', t($status === 'active' ? ($tab === 'debt' ? 'You don\'t owe anyone' : 'Nobody owes you money') : 'Nothing here'),
+            $status === 'active' ? t('Record a loan to track partial payments, due dates and what is left.') : '',
+            $status === 'active' ? '<button type="button" class="btn btn-primary" data-open="debt-modal" data-fill=\'' . attr_json(['type' => $tab]) . '\'>' . icon('plus') . ' ' . te('New record') . '</button>' : '') ?>
     <?php else: ?>
         <div class="list">
             <?php foreach ($list as $d):
@@ -91,16 +91,16 @@ page_start('Debts & receivables', 'debts', [
                     <div class="list-row__main">
                         <span class="list-row__title"><?= e($d['person_name']) ?></span>
                         <span class="list-row__meta">
-                            <?= e($d['description'] ?: ($tab === 'debt' ? 'Debt' : 'Receivable')) ?>
+                            <?= e($d['description'] ?: t($tab === 'debt' ? 'Debt' : 'Receivable')) ?>
                             <?php if ($d['status'] === 'active' && $days !== null): ?>
-                                <span class="sep"></span><span class="list-row__due"><?= $days < 0 ? '<span class="text-expense fw-700">' . abs($days) . ' days overdue</span>' : ($days === 0 ? '<span class="text-warning fw-700">Due today</span>' : 'Due in ' . $days . ' days') ?></span>
+                                <span class="sep"></span><span class="list-row__due"><?= $days < 0 ? '<span class="text-expense fw-700">' . e(tn(abs($days), '{n} day overdue', '{n} days overdue')) . '</span>' : ($days === 0 ? '<span class="text-warning fw-700">' . te('Due today') . '</span>' : e(tn($days, 'Due in {n} day', 'Due in {n} days'))) ?></span>
                             <?php endif; ?>
                         </span>
                         <div style="max-width:320px;margin-top:6px"><?= progress_bar($d['pct_paid'], $d['status'] === 'settled' ? 'done' : 'primary') ?></div>
                     </div>
                     <div class="list-row__end">
                         <span class="amount <?= $tab === 'debt' ? 'amount--expense' : 'amount--income' ?>"><?= e(money($d['remaining'])) ?></span>
-                        <span class="text-xs text-3"><?= e(pct($d['pct_paid'])) ?> paid of <?= e(money_short($d['total'])) ?></span>
+                        <span class="text-xs text-3"><?= te('{pct} paid of {total}', ['pct' => pct($d['pct_paid']), 'total' => money_short($d['total'])]) ?></span>
                     </div>
                 </a>
             <?php endforeach; ?>
@@ -113,35 +113,35 @@ page_start('Debts & receivables', 'debts', [
         <form method="post" class="form">
             <?= csrf_field() ?>
             <div class="modal__head">
-                <h2 class="modal__title" id="debt-title">New debt or receivable</h2>
-                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close aria-label="Close"><?= icon('x') ?></button>
+                <h2 class="modal__title" id="debt-title"><?= te('New debt or receivable') ?></h2>
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close aria-label="<?= te('Close') ?>"><?= icon('x') ?></button>
             </div>
             <div class="modal__body form">
-                <div class="seg" role="radiogroup" aria-label="Type">
-                    <label class="seg--expense"><input type="radio" name="type" value="debt" checked><span><?= icon('arrow-up-right') ?> I borrowed</span></label>
-                    <label class="seg--income"><input type="radio" name="type" value="receivable"><span><?= icon('arrow-down-left') ?> I lent</span></label>
+                <div class="seg" role="radiogroup" aria-label="<?= te('Type') ?>">
+                    <label class="seg--expense"><input type="radio" name="type" value="debt" checked><span><?= icon('arrow-up-right') ?> <?= te('I borrowed') ?></span></label>
+                    <label class="seg--income"><input type="radio" name="type" value="receivable"><span><?= icon('arrow-down-left') ?> <?= te('I lent') ?></span></label>
                 </div>
                 <div class="form-row">
-                    <div class="field"><label class="label" for="d-person">Person</label><input class="input" id="d-person" name="person_name" maxlength="100" placeholder="e.g. Budi" required></div>
-                    <div class="field"><label class="label" for="d-amount">Amount</label><?= money_input('amount', '', 'id="d-amount" required') ?></div>
+                    <div class="field"><label class="label" for="d-person"><?= te('Person') ?></label><input class="input" id="d-person" name="person_name" maxlength="100" placeholder="<?= te('e.g. Budi') ?>" required></div>
+                    <div class="field"><label class="label" for="d-amount"><?= te('Amount') ?></label><?= money_input('amount', '', 'id="d-amount" required') ?></div>
                 </div>
-                <div class="field"><label class="label" for="d-desc">What for <small>(optional)</small></label><input class="input" id="d-desc" name="description" maxlength="255" placeholder="e.g. Concert ticket"></div>
+                <div class="field"><label class="label" for="d-desc"><?= te('What for') ?> <small><?= te('(optional)') ?></small></label><input class="input" id="d-desc" name="description" maxlength="255" placeholder="<?= te('e.g. Concert ticket') ?>"></div>
                 <div class="form-row">
-                    <div class="field"><label class="label" for="d-date">Date</label><input class="input" type="date" id="d-date" name="date" value="<?= e(today()) ?>" data-default-today></div>
-                    <div class="field"><label class="label" for="d-due">Due date <small>(optional)</small></label><input class="input" type="date" id="d-due" name="due_date"></div>
+                    <div class="field"><label class="label" for="d-date"><?= te('Date') ?></label><input class="input" type="date" id="d-date" name="date" value="<?= e(today()) ?>" data-default-today></div>
+                    <div class="field"><label class="label" for="d-due"><?= te('Due date') ?> <small><?= te('(optional)') ?></small></label><input class="input" type="date" id="d-due" name="due_date"></div>
                 </div>
                 <div class="field">
-                    <label class="label" for="d-acc">Account</label>
+                    <label class="label" for="d-acc"><?= te('Account') ?></label>
                     <select class="select" id="d-acc" name="account_id">
                         <?= account_options($accounts, null, null) ?>
-                        <option value="">No account (not cash, e.g. paid for something)</option>
+                        <option value=""><?= te('No account (not cash, e.g. paid for something)') ?></option>
                     </select>
-                    <span class="hint">Borrowed money goes into this account; lent money leaves it. It is never counted as income or spending.</span>
+                    <span class="hint"><?= te('Borrowed money goes into this account; lent money leaves it. It is never counted as income or spending.') ?></span>
                 </div>
             </div>
             <div class="modal__foot">
-                <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-                <button type="submit" class="btn btn-primary"><?= icon('check') ?> Save</button>
+                <button type="button" class="btn btn-secondary" data-close><?= te('Cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= icon('check') ?> <?= te('Save') ?></button>
             </div>
         </form>
     </div>

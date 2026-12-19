@@ -67,10 +67,10 @@ function ledger_sql(int $uid): array
     return [$sql, [$uid, $uid, $uid, $uid, $uid]];
 }
 
-/** Human label for a ledger kind. */
+/** Human label for a ledger kind, in the chosen language. */
 function ledger_kind_label(string $kind): string
 {
-    return [
+    return t([
         'income'                 => 'Income',
         'expense'                => 'Expense',
         'adjustment'             => 'Balance adjustment',
@@ -84,7 +84,7 @@ function ledger_kind_label(string $kind): string
         'receivable_principal'   => 'Lent out',
         'receivable_addition'    => 'Lent more',
         'receivable_payment'     => 'Repayment received',
-    ][$kind] ?? ucfirst(str_replace('_', ' ', $kind));
+    ][$kind] ?? ucfirst(str_replace('_', ' ', $kind)));
 }
 
 // ---------------------------------------------------------------------------
@@ -121,9 +121,11 @@ function accounts_with_balance(int $uid, bool $includeArchived = false, ?string 
     $list = rows($sql, [$uid]);
     foreach ($list as &$a) {
         $a['balance'] = $balances[(int) $a['id']] ?? (float) $a['initial_balance'];
-        $a['type_label'] = ACCOUNT_TYPES[$a['type']]['label'] ?? 'Other';
+        $a['type_label'] = t(ACCOUNT_TYPES[$a['type']]['label'] ?? 'Other');
         $a['type_icon'] = ACCOUNT_TYPES[$a['type']]['icon'] ?? 'wallet';
     }
+    unset($a);
+    $list = sort_by_shown_name($list, 'name', ['is_archived']);
     return $list;
 }
 
@@ -355,7 +357,8 @@ function budget_status(int $uid, int $year, int $month): array
         $b['state'] = $b['pct'] > 100 ? 'over' : ($b['pct'] >= 75 ? 'warning' : 'ok');
         $b['per_day'] = ($daysLeft > 0 && $b['remaining'] > 0) ? floor($b['remaining'] / $daysLeft) : 0;
     }
-    return $list;
+    unset($b);
+    return sort_by_shown_name($list);
 }
 
 /** Days left in the month including today (0 for past months, full length for future months). */
@@ -621,7 +624,7 @@ function upcoming_items(int $uid, int $days = 30): array
     foreach (debts_with_balance($uid, null, 'active') as $d) {
         if ($d['due_date'] && $d['due_date'] <= $until && $d['remaining'] > 0) {
             $items[] = ['kind' => $d['type'] . '_due', 'date' => $d['due_date'], 'title' => $d['person_name'],
-                        'amount' => $d['remaining'], 'meta' => $d['overdue'] ? 'Overdue' : 'Due',
+                        'amount' => $d['remaining'], 'meta' => t($d['overdue'] ? 'Overdue' : 'Due'),
                         'link' => 'pages/debt-detail.php?id=' . $d['id']];
         }
     }
@@ -676,7 +679,7 @@ function categories_for(int $uid, ?string $type = null): array
         $sql .= ' AND type = ?';
         $params[] = $type;
     }
-    return rows($sql . ' ORDER BY type, name', $params);
+    return sort_by_shown_name(rows($sql . ' ORDER BY type, name', $params), 'name', ['type']);
 }
 
 require_once __DIR__ . '/insights.php';

@@ -12,6 +12,7 @@
    - <div class="dropdown"><button data-dropdown>..</button><div class="dropdown__menu">..</div></div>
    - [data-tx-form]                     expense / income / transfer form (fields toggle by kind)
    - window.Finote.toast(type, message) / Finote.rp(n) / Finote.rpShort(n) / Finote.parseRp(s)
+   - Finote.t('English text', {name: value})  the text in the chosen language (from #finote-i18n)
    ============================================================================= */
 (function () {
     'use strict';
@@ -20,6 +21,23 @@
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
     const csrf = () => $('meta[name="csrf-token"]')?.content || '';
     const base = () => $('meta[name="base-url"]')?.content || '/';
+
+    // ---- Texts in the chosen language ---------------------------------------
+    // The page carries the translations this script needs as JSON (only when the language isn't
+    // English); a text that isn't there stays in English.
+    let dict = {};
+    try {
+        dict = JSON.parse(document.getElementById('finote-i18n')?.textContent || '{}') || {};
+    } catch (e) {
+        dict = {};
+    }
+    function t(text, vars) {
+        let s = Object.prototype.hasOwnProperty.call(dict, text) && dict[text] ? String(dict[text]) : text;
+        if (vars) {
+            Object.keys(vars).forEach((k) => { s = s.split('{' + k + '}').join(String(vars[k])); });
+        }
+        return s;
+    }
 
     // ---- Money formatting ---------------------------------------------------
     const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
@@ -65,7 +83,7 @@
         el.className = 'toast toast--' + (TOAST_ICONS[type] ? type : 'info');
         el.setAttribute('role', type === 'error' ? 'alert' : 'status');
         el.innerHTML = '<i class="ti ti-' + (TOAST_ICONS[type] || 'info-circle') + '" aria-hidden="true"></i><span></span>' +
-            '<button type="button" class="toast__close" aria-label="Dismiss"><i class="ti ti-x"></i></button>';
+            '<button type="button" class="toast__close" aria-label="' + t('Dismiss') + '"><i class="ti ti-x"></i></button>';
         el.querySelector('span').textContent = message;
         const close = () => { el.classList.add('is-leaving'); setTimeout(() => el.remove(), 200); };
         el.querySelector('.toast__close').addEventListener('click', close);
@@ -161,10 +179,10 @@
             pendingForm = form;
             const m = $('#confirm-modal');
             $('[data-confirm-text]', m).textContent = form.dataset.confirm;
-            const title = form.dataset.confirmTitle || (form.dataset.confirmTone === 'primary' ? 'Please confirm' : 'Are you sure?');
+            const title = form.dataset.confirmTitle || t(form.dataset.confirmTone === 'primary' ? 'Please confirm' : 'Are you sure?');
             $('#confirm-title', m).textContent = title;
             const ok = $('[data-confirm-ok]', m);
-            ok.textContent = form.dataset.confirmLabel || 'Delete';
+            ok.textContent = form.dataset.confirmLabel || t('Delete');
             ok.className = 'btn ' + (form.dataset.confirmTone === 'primary' ? 'btn-primary' : 'btn-danger');
             $('.confirm__icon', m).className = 'confirm__icon' + (form.dataset.confirmTone === 'primary' ? ' is-primary' : '');
             openModal(m);
@@ -316,7 +334,7 @@
             $$('select, input', el).forEach((i) => { i.disabled = !show; });
         });
         const label = $('[data-account-label]', form);
-        if (label) label.textContent = kind === 'transfer' ? 'From account' : 'Account';
+        if (label) label.textContent = t(kind === 'transfer' ? 'From account' : 'Account');
         const cat = $('select[name="category_id"]', form);
         if (cat) {
             let valid = false;
@@ -362,7 +380,7 @@
         const show = input.type === 'password';
         input.type = show ? 'text' : 'password';
         b.innerHTML = '<i class="ti ti-' + (show ? 'eye-off' : 'eye') + '"></i>';
-        b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        b.setAttribute('aria-label', t(show ? 'Hide password' : 'Show password'));
     });
     document.addEventListener('input', (e) => {
         if (!e.target.matches('[data-strength]')) return;
@@ -376,7 +394,7 @@
         if (/[^A-Za-z0-9]/.test(v) || v.length >= 12) s++;
         meter.dataset.level = v ? Math.max(1, s) : 0;
         const label = meter.parentElement.querySelector('[data-strength-label]');
-        if (label) label.textContent = v ? ['Weak', 'Weak', 'Fair', 'Good', 'Strong'][s] : '';
+        if (label) label.textContent = v ? t(['Weak', 'Weak', 'Fair', 'Good', 'Strong'][s]) : '';
     });
 
     // ---- Print buttons (no inline onclick: the CSP blocks inline handlers) --------
@@ -403,5 +421,5 @@
     // ---- Flash messages from PHP ---------------------------------------------
     (window.FINOTE_FLASH || []).forEach((f) => toast(f.type, f.message));
 
-    window.Finote = { toast, rp, rpShort, parseRp, openModal, closeModal, fillForm, csrf, base, $, $$ };
+    window.Finote = { toast, rp, rpShort, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$ };
 })();

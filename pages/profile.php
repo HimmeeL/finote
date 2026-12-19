@@ -16,84 +16,84 @@ if (is_post()) {
         $name = mb_substr(trim((string) input('fullname')), 0, 100);
         $email = mb_strtolower(trim((string) input('email')));
         if ($name === '') {
-            flash('error', 'Enter your name.');
+            flash('error', t('Enter your name.'));
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
-            flash('error', 'That email address doesn\'t look right.');
+            flash('error', t('That email address doesn\'t look right.'));
         } elseif ($email !== mb_strtolower((string) $user['email'])
             && !($hasPw ? password_verify((string) ($_POST['current_password'] ?? ''), (string) scalar('SELECT password FROM users WHERE id = ?', [$uid])) : google_recent())) {
             // Your email is how you sign in, so changing it needs your password (like a password change).
-            flash('error', $hasPw ? 'Enter your current password to change your email.' : 'Confirm with Google first, then change your email.');
+            flash('error', t($hasPw ? 'Enter your current password to change your email.' : 'Confirm with Google first, then change your email.'));
         } elseif (scalar('SELECT COUNT(*) FROM users WHERE email = ? AND id <> ?', [$email, $uid])) {
-            flash('error', 'Another account already uses that email.');
+            flash('error', t('Another account already uses that email.'));
         } else {
             q('UPDATE users SET fullname = ?, email = ? WHERE id = ?', [$name, $email, $uid]);
-            flash('success', 'Profile saved.');
+            flash('success', t('Profile saved.'));
         }
     } elseif ($action === 'theme') {
         $theme = input('theme') === 'dark' ? 'dark' : 'light';
         q('UPDATE users SET theme = ? WHERE id = ?', [$theme, $uid]);
-        flash('success', $theme === 'dark' ? 'Dark mode is on.' : 'Light mode is on.');
+        flash('success', t($theme === 'dark' ? 'Dark mode is on.' : 'Light mode is on.'));
     } elseif ($action === 'password') {
         $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
         $new = (string) ($_POST['new_password'] ?? '');
         if ($hasPw ? !password_verify((string) ($_POST['current_password'] ?? ''), $hash) : !google_recent()) {
-            flash('error', $hasPw ? 'Your current password is not correct.' : 'Confirm with Google first, then set your password.');
+            flash('error', t($hasPw ? 'Your current password is not correct.' : 'Confirm with Google first, then set your password.'));
         } elseif (mb_strlen($new) < 8 || strlen($new) > 72) {
-            flash('error', 'The new password needs 8 to 72 characters.');
+            flash('error', t('The new password needs 8 to 72 characters.'));
         } elseif ($new !== ($_POST['confirm_password'] ?? '')) {
-            flash('error', 'The two new passwords don\'t match.');
+            flash('error', t('The two new passwords don\'t match.'));
         } else {
             q('UPDATE users SET password = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $uid]);
             refresh_session_auth($uid); // this device stays signed in, every other one is signed out
-            flash('success', $hasPw ? 'Password changed. Other devices were signed out.' : 'Password set. You can now also sign in with your email and password.');
+            flash('success', t($hasPw ? 'Password changed. Other devices were signed out.' : 'Password set. You can now also sign in with your email and password.'));
         }
     } elseif ($action === 'category') {
         $id = input_id('id');
-        $name = mb_substr(trim((string) input('name')), 0, 50);
+        $name = data_name_in(mb_substr(trim((string) input('name')), 0, 50));   // "Gaji" is stored as Salary
         $type = input('type') === 'income' ? 'income' : 'expense';
         $icon = in_array(input('icon'), CATEGORY_ICONS, true) ? input('icon') : 'tag';
         $color = palette_key(input('color'), 'green');
         $cat = $id ? owned('categories', $id, $uid) : null;
         if ($name === '') {
-            flash('error', 'Give the category a name.');
+            flash('error', t('Give the category a name.'));
         } elseif ($id && !$cat) {
-            flash('error', 'That category no longer exists.');
+            flash('error', t('That category no longer exists.'));
         } elseif (scalar('SELECT COUNT(*) FROM categories WHERE user_id = ? AND type = ? AND name = ? AND id <> ?', [$uid, $cat['type'] ?? $type, $name, $id])) {
-            flash('error', 'You already have a category called "' . $name . '".');
+            flash('error', t('You already have a category called "{name}".', ['name' => dn($name)]));
         } elseif ($cat) {
             // the type of an existing category is kept so old transactions stay consistent
             q('UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ? AND user_id = ?', [$name, $icon, $color, $id, $uid]);
-            flash('success', 'Category updated.');
+            flash('success', t('Category updated.'));
         } else {
             q('INSERT INTO categories (user_id, name, type, icon, color) VALUES (?, ?, ?, ?, ?)', [$uid, $name, $type, $icon, $color]);
-            flash('success', 'Category "' . $name . '" added.');
+            flash('success', t('Category "{name}" added.', ['name' => dn($name)]));
         }
     } elseif ($action === 'delete_category') {
         $cat = owned('categories', input_id('id'), $uid);
         if ($cat && $cat['is_system']) {
-            flash('error', 'This category is used by transfer fees and cannot be deleted.');
+            flash('error', t('This category is used by transfer fees and cannot be deleted.'));
         } elseif ($cat) {
             $n = (int) scalar('SELECT COUNT(*) FROM transactions WHERE category_id = ?', [$cat['id']]);
             q('DELETE FROM categories WHERE id = ? AND user_id = ?', [$cat['id'], $uid]);
-            flash('success', 'Category deleted' . ($n ? '. ' . $n . ' transaction' . ($n > 1 ? 's are' : ' is') . ' now uncategorized.' : '.'));
+            flash('success', $n ? tn($n, 'Category deleted. {n} transaction is now uncategorized.', 'Category deleted. {n} transactions are now uncategorized.') : t('Category deleted.'));
         }
     } elseif ($action === 'delete_account') {
         $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
         if ($hasPw ? !password_verify((string) ($_POST['password'] ?? ''), $hash) : !google_recent()) {
-            flash('error', $hasPw ? 'Password is not correct. Your account was not deleted.' : 'Confirm with Google first. Your account was not deleted.');
+            flash('error', t($hasPw ? 'Password is not correct. Your account was not deleted.' : 'Confirm with Google first. Your account was not deleted.'));
         } else {
             q('DELETE FROM users WHERE id = ?', [$uid]);
             logout_user();
             session_start();
             session_regenerate_id(true);
-            flash('success', 'Your account and all its data were deleted.');
+            flash('success', t('Your account and all its data were deleted.'));
             redirect('index.php');
         }
     } elseif ($action === 'google') {   // connect Google, or confirm with it
         google_start('settings', false, input('tab') === 'profile' ? 'profile' : 'security');
     } elseif ($action === 'google_disconnect') {
         if (!$hasPw) {
-            flash('error', 'Set a password first: Google is how you sign in now.');
+            flash('error', t('Set a password first: Google is how you sign in now.'));
         } else {
             try {
                 q('DELETE FROM google_accounts WHERE user_id = ?', [$uid]);
@@ -103,7 +103,7 @@ if (is_post()) {
                 }
             }
             unset($_SESSION['google_ok']);
-            flash('success', 'Google is disconnected. Sign in with your email and password.');
+            flash('success', t('Google is disconnected. Sign in with your email and password.'));
         }
     }
     redirect('pages/profile.php', input('tab') ? ['tab' => input('tab')] : []);
@@ -122,52 +122,51 @@ $gReady = google_ready();
 $gLink = google_link_of($uid);
 $gFresh = google_recent();
 
-page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and security', 'google_font' => $gReady]);
+page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories and security'), 'google_font' => $gReady]);
 ?>
 <?php if ($gReady): /* the Google buttons below submit this form */ ?>
 <form method="post" id="google-form" hidden><?= csrf_field() ?><input type="hidden" name="action" value="google"><input type="hidden" name="tab" value="<?= e($tab) ?>"></form>
 <?php endif; ?>
-<nav class="tabs" aria-label="Settings sections">
-    <a class="tab<?= $tab === 'profile' ? ' is-active' : '' ?>" href="?tab=profile"><?= icon('user') ?> Profile</a>
-    <a class="tab<?= $tab === 'categories' ? ' is-active' : '' ?>" href="?tab=categories"><?= icon('category') ?> Categories <span class="count"><?= count($cats) ?></span></a>
-    <a class="tab<?= $tab === 'security' ? ' is-active' : '' ?>" href="?tab=security"><?= icon('lock') ?> Security</a>
+<nav class="tabs" aria-label="<?= te('Settings sections') ?>">
+    <a class="tab<?= $tab === 'profile' ? ' is-active' : '' ?>" href="?tab=profile"><?= icon('user') ?> <?= te('Profile') ?></a>
+    <a class="tab<?= $tab === 'categories' ? ' is-active' : '' ?>" href="?tab=categories"><?= icon('category') ?> <?= te('Categories') ?> <span class="count"><?= count($cats) ?></span></a>
+    <a class="tab<?= $tab === 'security' ? ' is-active' : '' ?>" href="?tab=security"><?= icon('lock') ?> <?= te('Security') ?></a>
 </nav>
 
 <?php if ($tab === 'profile'): ?>
     <div class="grid grid-main">
         <div class="card">
-            <div class="card__head"><h2 class="card__title"><?= icon('user') ?> Profile</h2></div>
+            <div class="card__head"><h2 class="card__title"><?= icon('user') ?> <?= te('Profile') ?></h2></div>
             <form method="post" class="card__body form">
                 <?= csrf_field() ?><input type="hidden" name="action" value="profile">
                 <div class="row"><span class="avatar avatar--lg"><?= e(initials($user['fullname'])) ?></span>
-                    <div><strong class="text-lg"><?= e($user['fullname']) ?></strong><div class="text-sm text-3">Member since <?= e(fmt_date($user['created_at'])) ?></div></div></div>
+                    <div><strong class="text-lg"><?= e($user['fullname']) ?></strong><div class="text-sm text-3"><?= te('Member since {date}', ['date' => fmt_date($user['created_at'])]) ?></div></div></div>
                 <div class="form-row">
-                    <div class="field"><label class="label" for="p-name">Full name</label><input class="input" id="p-name" name="fullname" value="<?= e($user['fullname']) ?>" maxlength="100" required></div>
-                    <div class="field"><label class="label" for="p-email">Email</label><input class="input" type="email" id="p-email" name="email" value="<?= e($user['email']) ?>" required></div>
+                    <div class="field"><label class="label" for="p-name"><?= te('Full name') ?></label><input class="input" id="p-name" name="fullname" value="<?= e($user['fullname']) ?>" maxlength="100" required></div>
+                    <div class="field"><label class="label" for="p-email"><?= te('Email') ?></label><input class="input" type="email" id="p-email" name="email" value="<?= e($user['email']) ?>" required></div>
                 </div>
                 <div class="field" data-reveal-for="p-email" hidden>
                     <?php if ($hasPw): ?>
-                        <label class="label" for="p-cur">Current password</label>
+                        <label class="label" for="p-cur"><?= te('Current password') ?></label>
                         <input class="input" type="password" id="p-cur" name="current_password" autocomplete="current-password">
-                        <span class="hint">Needed because your email is how you sign in.</span>
+                        <span class="hint"><?= te('Needed because your email is how you sign in.') ?></span>
                     <?php elseif ($gFresh): ?>
-                        <span class="hint text-income"><?= icon('circle-check') ?> Confirmed with Google. You can change your email now.</span>
+                        <span class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google. You can change your email now.') ?></span>
                     <?php else: ?>
-                        <span class="hint">Your email is how you sign in, so confirm it's you with Google first.</span>
-                        <?php if ($gReady): ?><div><?= google_button('Continue with Google', 'google-form', false) ?></div><?php endif; ?>
+                        <span class="hint"><?= te('Your email is how you sign in, so confirm it\'s you with Google first.') ?></span>
+                        <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div><?php endif; ?>
                     <?php endif; ?>
                 </div>
-                <div><button class="btn btn-primary" type="submit"><?= icon('check') ?> Save profile</button></div>
+                <div><button class="btn btn-primary" type="submit"><?= icon('check') ?> <?= te('Save profile') ?></button></div>
             </form>
         </div>
         <div class="card card--warm">
-            <div class="card__head"><h2 class="card__title"><?= icon('chart-dots') ?> Your Finote</h2></div>
+            <div class="card__head"><h2 class="card__title"><?= icon('chart-dots') ?> <?= te('Your Finote') ?></h2></div>
             <div class="card__body stack">
-                <div class="row-between"><span class="text-2">Transactions recorded</span><strong><?= (int) $stats['tx'] ?></strong></div>
-                <div class="row-between"><span class="text-2">Accounts</span><strong><?= (int) $stats['acc'] ?></strong></div>
-                <div class="row-between"><span class="text-2">Savings goals</span><strong><?= (int) $stats['goals'] ?></strong></div>
-                <div class="row-between"><span class="text-2">Last sign in</span><strong><?= e(fmt_date($user['last_login_at'])) ?></strong></div>
-                <a class="btn btn-secondary" href="<?= url('api/export.php', ['all' => 1]) ?>"><?= icon('download') ?> Export all transactions (CSV)</a>
+                <div class="row-between"><span class="text-2"><?= te('Transactions recorded') ?></span><strong><?= (int) $stats['tx'] ?></strong></div>
+                <div class="row-between"><span class="text-2"><?= te('Accounts') ?></span><strong><?= (int) $stats['acc'] ?></strong></div>
+                <div class="row-between"><span class="text-2"><?= te('Savings goals') ?></span><strong><?= (int) $stats['goals'] ?></strong></div>
+                <div class="row-between"><span class="text-2"><?= te('Last sign in') ?></span><strong><?= e(fmt_date($user['last_login_at'])) ?></strong></div>
             </div>
         </div>
     </div>
@@ -175,14 +174,14 @@ page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and s
     <div class="card">
         <div class="card__head">
             <div>
-                <h2 class="card__title"><?= icon('palette') ?> Appearance</h2>
-                <p class="card__sub">Choose how Finote looks for you. It is saved to your account.</p>
+                <h2 class="card__title"><?= icon('palette') ?> <?= te('Appearance') ?></h2>
+                <p class="card__sub"><?= te('Choose how Finote looks for you. It is saved to your account.') ?></p>
             </div>
         </div>
         <form method="post" class="card__body">
             <?= csrf_field() ?><input type="hidden" name="action" value="theme">
-            <div class="theme-pick" role="radiogroup" aria-label="Theme">
-                <?php foreach (['light' => ['Light', 'sun'], 'dark' => ['Dark', 'moon']] as $key => [$label, $ico]): ?>
+            <div class="theme-pick" role="radiogroup" aria-label="<?= te('Theme') ?>">
+                <?php foreach (['light' => [t('Light'), 'sun'], 'dark' => [t('Dark'), 'moon']] as $key => [$label, $ico]): ?>
                     <label class="theme-pick__opt">
                         <input type="radio" name="theme" value="<?= $key ?>"<?= ($user['theme'] ?? 'light') === $key ? ' checked' : '' ?> data-autosubmit>
                         <span class="theme-pick__card">
@@ -192,34 +191,54 @@ page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and s
                     </label>
                 <?php endforeach; ?>
             </div>
-            <noscript><button class="btn btn-primary" type="submit" style="margin-top:14px">Save</button></noscript>
+            <noscript><button class="btn btn-primary" type="submit" style="margin-top:14px"><?= te('Save') ?></button></noscript>
         </form>
+    </div>
+
+    <div class="card">
+        <div class="card__head">
+            <div>
+                <h2 class="card__title"><?= icon('language') ?> <?= te('Language') ?></h2>
+                <p class="card__sub"><?= te('Choose the language Finote uses. It is saved on this device.') ?></p>
+            </div>
+        </div>
+        <div class="card__body">
+            <nav class="lang-pick" aria-label="<?= te('Language') ?>">
+                <?php foreach (LANGS as $code => $langName): $on = lang() === $code; ?>
+                    <a class="lang-pick__opt<?= $on ? ' is-active' : '' ?>" href="<?= e(lang_url($code)) ?>" hreflang="<?= $code ?>" lang="<?= $code ?>"<?= $on ? ' aria-current="true"' : '' ?>>
+                        <span class="lang-pick__code"><?= strtoupper($code) ?></span>
+                        <span class="lang-pick__name"><?= e($langName) ?></span>
+                        <?= $on ? icon('circle-check', 'lang-pick__check') : '' ?>
+                    </a>
+                <?php endforeach; ?>
+            </nav>
+        </div>
     </div>
 
 <?php elseif ($tab === 'categories'): ?>
     <div class="row-between wrap">
-        <p class="text-2">Categories group your income and spending in budgets and reports.</p>
-        <button type="button" class="btn btn-primary" data-open="cat-modal" data-title="New category" data-fill='<?= attr_json(['type' => 'expense', 'icon' => 'tag', 'color' => 'green']) ?>'><?= icon('plus') ?> New category</button>
+        <p class="text-2"><?= te('Categories group your income and spending in budgets and reports.') ?></p>
+        <button type="button" class="btn btn-primary" data-open="cat-modal" data-title="<?= te('New category') ?>" data-fill='<?= attr_json(['type' => 'expense', 'icon' => 'tag', 'color' => 'green']) ?>'><?= icon('plus') ?> <?= te('New category') ?></button>
     </div>
     <div class="grid grid-2">
-        <?php foreach (['expense' => 'Spending', 'income' => 'Income'] as $type => $label): ?>
+        <?php foreach (['expense' => t('Spending'), 'income' => t('Income')] as $type => $label): ?>
             <div class="card">
-                <div class="card__head"><h2 class="card__title"><?= icon($type === 'expense' ? 'arrow-up-right' : 'arrow-down-left') ?> <?= $label ?></h2></div>
+                <div class="card__head"><h2 class="card__title"><?= icon($type === 'expense' ? 'arrow-up-right' : 'arrow-down-left') ?> <?= e($label) ?></h2></div>
                 <div class="card__body--flush">
                     <div class="list">
                         <?php foreach ($cats as $c): if ($c['type'] !== $type) continue; ?>
                             <div class="list-row">
                                 <?= icon_tile($c['icon'], $c['color']) ?>
                                 <div class="list-row__main">
-                                    <span class="list-row__title"><?= e($c['name']) ?></span>
-                                    <span class="list-row__meta"><?= (int) ($usage[(int) $c['id']] ?? 0) ?> transaction<?= ($usage[(int) $c['id']] ?? 0) === 1 ? '' : 's' ?><?= $c['is_system'] ? '<span class="sep"></span>system' : '' ?></span>
+                                    <span class="list-row__title"><?= e(dn($c['name'])) ?></span>
+                                    <span class="list-row__meta"><?= e(tn($usage[(int) $c['id']] ?? 0, '{n} transaction', '{n} transactions')) ?><?= $c['is_system'] ? '<span class="sep"></span>' . te('system') : '' ?></span>
                                 </div>
                                 <div class="list-row__actions">
-                                    <button type="button" class="btn btn-ghost btn-icon btn-sm" data-open="cat-modal" data-title="Edit category" data-fill='<?= attr_json(['id' => $c['id'], 'name' => $c['name'], 'type' => $c['type'], 'icon' => $c['icon'], 'color' => palette_key($c['color'])]) ?>' aria-label="Edit"><?= icon('pencil') ?></button>
+                                    <button type="button" class="btn btn-ghost btn-icon btn-sm" data-open="cat-modal" data-title="<?= te('Edit category') ?>" data-fill='<?= attr_json(['id' => $c['id'], 'name' => dn($c['name']), 'type' => $c['type'], 'icon' => $c['icon'], 'color' => palette_key($c['color'])]) ?>' aria-label="<?= te('Edit') ?>"><?= icon('pencil') ?></button>
                                     <?php if (!$c['is_system']): ?>
-                                        <form method="post" class="inline-form" data-confirm="Delete <?= e($c['name']) ?>? Its transactions become uncategorized and its budgets are removed.">
+                                        <form method="post" class="inline-form" data-confirm="<?= te('Delete {name}? Its transactions become uncategorized and its budgets are removed.', ['name' => dn($c['name'])]) ?>">
                                             <?= csrf_field() ?><input type="hidden" name="action" value="delete_category"><input type="hidden" name="tab" value="categories"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
-                                            <button type="submit" class="btn btn-danger-ghost btn-icon btn-sm" aria-label="Delete"><?= icon('trash') ?></button>
+                                            <button type="submit" class="btn btn-danger-ghost btn-icon btn-sm" aria-label="<?= te('Delete') ?>"><?= icon('trash') ?></button>
                                         </form>
                                     <?php endif; ?>
                                 </div>
@@ -237,22 +256,22 @@ page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and s
                 <?= csrf_field() ?><input type="hidden" name="action" value="category"><input type="hidden" name="tab" value="categories">
                 <input type="hidden" name="id" value="" data-clear>
                 <div class="modal__head">
-                    <h2 class="modal__title" id="cat-title" data-modal-title>New category</h2>
-                    <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close aria-label="Close"><?= icon('x') ?></button>
+                    <h2 class="modal__title" id="cat-title" data-modal-title><?= te('New category') ?></h2>
+                    <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close aria-label="<?= te('Close') ?>"><?= icon('x') ?></button>
                 </div>
                 <div class="modal__body form">
                     <div class="seg" role="radiogroup">
-                        <label class="seg--expense"><input type="radio" name="type" value="expense" checked><span>Spending</span></label>
-                        <label class="seg--income"><input type="radio" name="type" value="income"><span>Income</span></label>
+                        <label class="seg--expense"><input type="radio" name="type" value="expense" checked><span><?= te('Spending') ?></span></label>
+                        <label class="seg--income"><input type="radio" name="type" value="income"><span><?= te('Income') ?></span></label>
                     </div>
-                    <div class="field"><label class="label" for="c-name">Name</label><input class="input" id="c-name" name="name" maxlength="50" required></div>
-                    <div class="field"><span class="label">Icon</span><?= icon_picker('icon', CATEGORY_ICONS, 'tag') ?></div>
-                    <div class="field"><span class="label">Colour</span><?= color_picker('color', 'green') ?></div>
-                    <span class="hint">The type of an existing category can't be changed.</span>
+                    <div class="field"><label class="label" for="c-name"><?= te('Name') ?></label><input class="input" id="c-name" name="name" maxlength="50" required></div>
+                    <div class="field"><span class="label"><?= te('Icon') ?></span><?= icon_picker('icon', CATEGORY_ICONS, 'tag') ?></div>
+                    <div class="field"><span class="label"><?= te('Colour') ?></span><?= color_picker('color', 'green') ?></div>
+                    <span class="hint"><?= te('The type of an existing category can\'t be changed.') ?></span>
                 </div>
                 <div class="modal__foot">
-                    <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-                    <button type="submit" class="btn btn-primary"><?= icon('check') ?> Save</button>
+                    <button type="button" class="btn btn-secondary" data-close><?= te('Cancel') ?></button>
+                    <button type="submit" class="btn btn-primary"><?= icon('check') ?> <?= te('Save') ?></button>
                 </div>
             </form>
         </div>
@@ -263,64 +282,64 @@ page_start('Settings', 'profile', ['subtitle' => 'Your profile, categories and s
     <div class="card">
         <div class="card__head">
             <div>
-                <h2 class="card__title"><span class="google-g"><?= GOOGLE_G_SVG ?></span> Sign in with Google</h2>
-                <p class="card__sub"><?php if ($gLink): ?>Connected to <strong><?= e($gLink['email']) ?></strong>. You can sign in with Google.<?php else: ?>Sign in to Finote with one click, using your Google account.<?php endif; ?></p>
+                <h2 class="card__title"><span class="google-g"><?= GOOGLE_G_SVG ?></span> <?= te('Sign in with Google') ?></h2>
+                <p class="card__sub"><?= $gLink ? t('Connected to {email}. You can sign in with Google.', ['email' => '<strong>' . e($gLink['email']) . '</strong>']) : te('Sign in to Finote with one click, using your Google account.') ?></p>
             </div>
         </div>
         <div class="card__body">
             <?php if (!$gLink): ?>
-                <?= google_button('Continue with Google', 'google-form', false) ?>
+                <?= google_button(null, 'google-form', false) ?>
             <?php elseif ($hasPw): ?>
-                <form method="post" data-confirm="Disconnect Google? You will then sign in with your email and password.">
+                <form method="post" data-confirm="<?= te('Disconnect Google? You will then sign in with your email and password.') ?>">
                     <?= csrf_field() ?><input type="hidden" name="action" value="google_disconnect"><input type="hidden" name="tab" value="security">
-                    <button class="btn btn-secondary" type="submit"><?= icon('unlink') ?> Disconnect Google</button>
+                    <button class="btn btn-secondary" type="submit"><?= icon('unlink') ?> <?= te('Disconnect Google') ?></button>
                 </form>
             <?php else: ?>
-                <p class="text-2 text-sm">Google is how you sign in now. To disconnect it, set a password first.</p>
+                <p class="text-2 text-sm"><?= te('Google is how you sign in now. To disconnect it, set a password first.') ?></p>
             <?php endif; ?>
         </div>
     </div>
     <?php endif; ?>
     <div class="grid grid-2">
         <div class="card">
-            <div class="card__head"><h2 class="card__title"><?= icon('key') ?> <?= $hasPw ? 'Change password' : 'Set a password' ?></h2></div>
+            <div class="card__head"><h2 class="card__title"><?= icon('key') ?> <?= te($hasPw ? 'Change password' : 'Set a password') ?></h2></div>
             <?php if (!$hasPw && !$gFresh): ?>
             <div class="card__body stack">
-                <p class="text-2">Your account signs in with Google. Add a password to also sign in with your email. First, confirm it's you with Google.</p>
-                <?php if ($gReady): ?><div><?= google_button('Continue with Google', 'google-form', false) ?></div>
-                <?php else: ?><p class="hint">Or sign out and use "Forgot password?" on the sign-in page.</p><?php endif; ?>
+                <p class="text-2"><?= te('Your account signs in with Google. Add a password to also sign in with your email. First, confirm it\'s you with Google.') ?></p>
+                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div>
+                <?php else: ?><p class="hint"><?= te('Or sign out and use "Forgot password?" on the sign-in page.') ?></p><?php endif; ?>
             </div>
             <?php else: ?>
             <form method="post" class="card__body form">
                 <?= csrf_field() ?><input type="hidden" name="action" value="password"><input type="hidden" name="tab" value="security">
                 <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="pw-cur">Current password</label><input class="input" type="password" id="pw-cur" name="current_password" autocomplete="current-password" required></div>
+                <div class="field"><label class="label" for="pw-cur"><?= te('Current password') ?></label><input class="input" type="password" id="pw-cur" name="current_password" autocomplete="current-password" required></div>
                 <?php else: ?>
-                <p class="hint text-income"><?= icon('circle-check') ?> Confirmed with Google. Choose your password.</p>
+                <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google. Choose your password.') ?></p>
                 <?php endif; ?>
-                <div class="field"><label class="label" for="pw-new">New password</label>
+                <div class="field"><label class="label" for="pw-new"><?= te('New password') ?></label>
                     <div class="password-field"><input class="input" type="password" id="pw-new" name="new_password" minlength="8" autocomplete="new-password" data-strength="pw-meter" required>
-                    <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="Show password"><?= icon('eye') ?></button></div>
+                    <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="<?= te('Show password') ?>"><?= icon('eye') ?></button></div>
                     <div class="strength" id="pw-meter"><i></i><i></i><i></i><i></i></div><span class="hint" data-strength-label></span></div>
-                <div class="field"><label class="label" for="pw-conf">Repeat new password</label><input class="input" type="password" id="pw-conf" name="confirm_password" autocomplete="new-password" required></div>
-                <div><button class="btn btn-primary" type="submit"><?= $hasPw ? 'Change password' : 'Set password' ?></button></div>
+                <div class="field"><label class="label" for="pw-conf"><?= te('Repeat new password') ?></label><input class="input" type="password" id="pw-conf" name="confirm_password" autocomplete="new-password" required></div>
+                <div><button class="btn btn-primary" type="submit"><?= te($hasPw ? 'Change password' : 'Set password') ?></button></div>
             </form>
             <?php endif; ?>
         </div>
         <div class="card" style="border-color:#F6C9C9">
-            <div class="card__head"><h2 class="card__title"><span class="text-expense"><?= icon('alert-triangle') ?></span> Delete account</h2></div>
-            <form method="post" class="card__body form" data-confirm="This permanently deletes your account, accounts, transactions, budgets, goals and debts. This cannot be undone.">
+            <div class="card__head"><h2 class="card__title"><span class="text-expense"><?= icon('alert-triangle') ?></span> <?= te('Delete account') ?></h2></div>
+            <form method="post" class="card__body form" data-confirm="<?= te('This permanently deletes your account, accounts, transactions, budgets, goals and debts. This cannot be undone.') ?>">
                 <?= csrf_field() ?><input type="hidden" name="action" value="delete_account">
-                <p class="text-2">Everything you recorded in Finote will be removed. Export your data first if you want to keep it.</p>
+                <p class="text-2"><?= te('Everything you recorded in Finote will be removed.') ?></p>
                 <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="del-pw">Your password</label><input class="input" type="password" id="del-pw" name="password" required></div>
+                <div class="field"><label class="label" for="del-pw"><?= te('Your password') ?></label><input class="input" type="password" id="del-pw" name="password" required></div>
                 <?php elseif ($gFresh): ?>
-                <p class="hint text-income"><?= icon('circle-check') ?> Confirmed with Google.</p>
+                <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
                 <?php else: ?>
-                <p class="text-2 text-sm">First, confirm it's you with Google.</p>
-                <?php if ($gReady): ?><div><?= google_button('Continue with Google', 'google-form', false) ?></div><?php endif; ?>
+                <p class="text-2 text-sm"><?= te('First, confirm it\'s you with Google.') ?></p>
+                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div><?php endif; ?>
                 <?php endif; ?>
-                <div><button class="btn btn-danger" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('trash') ?> Delete my account</button></div>
+                <div><button class="btn btn-danger" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('trash') ?> <?= te('Delete my account') ?></button></div>
             </form>
         </div>
     </div>

@@ -13,10 +13,33 @@
  * After changing this file: Deploy -> Manage deployments -> pencil -> Version: New version -> Deploy.
  *
  * It only ever sends Finote's own code email (it writes the text itself and takes nothing but an
- * address and 6 digits), so a leaked secret can't be used to send anything else from this account.
+ * address, 6 digits and the language), so a leaked secret can't be used to send anything else from
+ * this account. The email is in English, or in Indonesian when Finote is used in Indonesian.
  */
 const SECRET = 'PASTE-THE-SAME-SECRET-AS-MAIL_SCRIPT_SECRET';
 const MAX_PER_HOUR = 40;   // an extra brake, on top of Finote's own limits
+
+// The email's words; {code} and {minutes} are filled in.
+const TEXT = {
+  en: {
+    subject: 'Finote password reset code',
+    lead: 'Your Finote password reset code: {code}',
+    title: 'Your password reset code',
+    intro: 'Enter this code in Finote to choose a new password.',
+    works: 'It works for {minutes} minutes, once.',
+    ignore: "If you didn't ask for it, ignore this email: your password stays the same.",
+    never: 'Never share this code. Finote will never ask you for it.',
+  },
+  id: {
+    subject: 'Kode reset kata sandi Finote',
+    lead: 'Kode reset kata sandi Finote kamu: {code}',
+    title: 'Kode reset kata sandi kamu',
+    intro: 'Masukkan kode ini di Finote untuk membuat kata sandi baru.',
+    works: 'Kode ini berlaku {minutes} menit dan hanya bisa dipakai sekali.',
+    ignore: 'Kalau kamu tidak memintanya, abaikan email ini: kata sandimu tetap sama.',
+    never: 'Jangan pernah membagikan kode ini. Finote tidak akan pernah memintanya.',
+  },
+};
 
 function doPost(e) {
   let data;
@@ -31,6 +54,7 @@ function doPost(e) {
   const to = String(data.to || '').trim();
   const code = String(data.code || '');
   const minutes = Math.round(Number(data.minutes) || 10);
+  const words = data.lang === 'id' ? TEXT.id : TEXT.en;
   if (to.length > 150 || !/^[^\s@<>(),;:"\[\]\\]+@[^\s@<>(),;:"\[\]\\]+\.[A-Za-z]{2,}$/.test(to)
       || !/^\d{6}$/.test(code) || minutes < 1 || minutes > 60) {
     return reply_({ ok: false, error: 'bad input' });
@@ -47,10 +71,10 @@ function doPost(e) {
   try {
     MailApp.sendEmail({
       to: to,
-      subject: 'Finote password reset code',
+      subject: words.subject,
       name: 'Finote',
-      body: text_(code, minutes),
-      htmlBody: html_(code, minutes),
+      body: text_(words, code, minutes),
+      htmlBody: html_(words, code, minutes),
     });
   } catch (err) {
     return reply_({ ok: false, error: 'send failed: ' + err.message });
@@ -68,28 +92,31 @@ function reply_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function text_(code, minutes) {
-  return 'Your Finote password reset code: ' + code + '\n\n'
-    + 'Enter it in Finote to choose a new password. It works for ' + minutes + ' minutes, once.\n\n'
-    + "If you didn't ask for it, ignore this email: your password stays the same.\n"
-    + 'Never share this code. Finote will never ask you for it.\n';
+function fill_(text, code, minutes) {
+  return text.replace('{code}', code).replace('{minutes}', String(minutes));
 }
 
-function html_(code, minutes) {
+function text_(w, code, minutes) {
+  return fill_(w.lead, code, minutes) + '\n\n'
+    + w.intro + ' ' + fill_(w.works, code, minutes) + '\n\n'
+    + w.ignore + '\n'
+    + w.never + '\n';
+}
+
+function html_(w, code, minutes) {
   return '<!doctype html><html><body style="margin:0;padding:0;background:#EEF7F1;">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF7F1;padding:32px 12px;'
     + 'font-family:\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;"><tr><td align="center">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#FFFFFF;'
     + 'border-radius:24px;padding:32px 28px;">'
     + '<tr><td style="font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#13261D;">Fi<span style="color:#1E9A6B;">note</span></td></tr>'
-    + '<tr><td style="padding-top:22px;font-size:17px;font-weight:700;color:#13261D;">Your password reset code</td></tr>'
-    + '<tr><td style="padding-top:8px;font-size:14px;line-height:1.55;color:#4A5D53;">Enter this code in Finote to choose a new password.</td></tr>'
+    + '<tr><td style="padding-top:22px;font-size:17px;font-weight:700;color:#13261D;">' + w.title + '</td></tr>'
+    + '<tr><td style="padding-top:8px;font-size:14px;line-height:1.55;color:#4A5D53;">' + w.intro + '</td></tr>'
     + '<tr><td align="center" style="padding:24px 0;">'
     + '<div style="display:inline-block;background:#E6F5EC;border:1px solid #CBE8D7;border-radius:16px;padding:14px 24px;'
     + 'font-family:Consolas,Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#0F5C43;">' + code + '</div>'
     + '</td></tr>'
-    + '<tr><td style="font-size:13.5px;line-height:1.55;color:#4A5D53;">It works for ' + minutes + ' minutes, once. '
-    + "If you didn't ask for it, ignore this email: your password stays the same.</td></tr>"
-    + '<tr><td style="padding-top:18px;font-size:12px;line-height:1.5;color:#8A9A91;">Never share this code. Finote will never ask you for it.</td></tr>'
+    + '<tr><td style="font-size:13.5px;line-height:1.55;color:#4A5D53;">' + fill_(w.works, code, minutes) + ' ' + w.ignore + '</td></tr>'
+    + '<tr><td style="padding-top:18px;font-size:12px;line-height:1.5;color:#8A9A91;">' + w.never + '</td></tr>'
     + '</table></td></tr></table></body></html>';
 }

@@ -58,15 +58,16 @@ function finote_fatal(Throwable $e): void
         http_response_code($dbDown ? 503 : 500);
         header('Content-Type: text/html; charset=utf-8');
     }
-    $title = $dbDown ? 'Finote can\'t reach the database' : 'Something went wrong';
-    $text = $dbDown ? 'Check your internet connection, then try again. If you use Supabase, open your project once to wake it up.'
-                    : 'Nothing was saved. Go back and try again.';
+    $tr = static fn (string $s): string => htmlspecialchars(function_exists('t') ? t($s) : $s, ENT_QUOTES, 'UTF-8');
+    $title = $tr($dbDown ? 'Finote can\'t reach the database' : 'Something went wrong');
+    $text = $tr($dbDown ? 'Check your internet connection, then try again. If you use Supabase, open your project once to wake it up.'
+                        : 'Nothing was saved. Go back and try again.');
     $detail = config('debug') ? '<pre style="white-space:pre-wrap;font-size:12px;color:#667">' . htmlspecialchars($e->getMessage()) . '</pre>' : '';
-    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Finote</title>'
+    echo '<!doctype html><html lang="' . (function_exists('lang') ? lang() : 'en') . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Finote</title>'
         . '<body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#F6F8F5;color:#17211C">'
         . '<div style="max-width:440px;padding:32px;background:#fff;border-radius:24px;box-shadow:0 20px 50px -30px #0f462f80;text-align:center">'
         . '<h1 style="font-size:22px;margin:0 0 8px">' . $title . '</h1><p style="color:#546159;margin:0 0 20px">' . $text . '</p>' . $detail
-        . '<a href="' . htmlspecialchars(function_exists('url') ? url('pages/dashboard.php') : '/', ENT_QUOTES) . '" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#1E7F5C;color:#fff;text-decoration:none;font-weight:700">Back to Finote</a></div></body>';
+        . '<a href="' . htmlspecialchars(function_exists('url') ? url('pages/dashboard.php') : '/', ENT_QUOTES) . '" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#1E7F5C;color:#fff;text-decoration:none;font-weight:700">' . $tr('Back to Finote') . '</a></div></body>';
     exit;
 }
 
@@ -74,6 +75,8 @@ function finote_fatal(Throwable $e): void
 class FinoteDbUnavailable extends RuntimeException
 {
 }
+
+require FINOTE_ROOT . '/app/i18n.php';
 
 /** True when the visitor uses HTTPS, also behind a hosting proxy that terminates TLS (Render). */
 function is_https(): bool
@@ -113,7 +116,7 @@ const CDN_ICONS_SRI  = 'sha384-hs5SINUk7GPohxRis+rS7grpSWEbtOIJ3sRoseBKg3CDPIKpG
 const CDN_CHARTS     = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js';
 const CDN_CHARTS_SRI = 'sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t';
 // The "Continue with Google" button's font (Google's guidelines), only the letters it uses.
-const CDN_FONT_GOOGLE_BUTTON = 'https://fonts.googleapis.com/css2?family=Roboto:wght@500&text=Continue%20with%20GoogleSign%20up&display=swap';
+const CDN_FONT_GOOGLE_BUTTON = 'https://fonts.googleapis.com/css2?family=Roboto:wght@500&text=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz%20&display=swap';
 
 /** Finote's own test suite only: a fake Google on this computer. Ignored unless it is http://127.0.0.1:port. */
 function google_test_server(): string
@@ -165,6 +168,9 @@ if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli' && !defined('FIN
         'samesite' => 'Lax',
     ]);
     session_start();
+}
+if (PHP_SAPI !== 'cli' && !defined('FINOTE_NO_SESSION')) {
+    lang_switch_request();   // ?lang=en|id: remember the language, then reload without it
 }
 
 // ---------------------------------------------------------------------------
@@ -485,8 +491,8 @@ function parse_money($input): ?int
 function money_error($input, string $what = 'an amount'): string
 {
     return preg_replace('/\D+/', '', (string) (is_array($input) ? '' : $input)) !== '' && parse_money($input) === null
-        ? 'That number is too large. The most Finote can store is ' . money(MONEY_MAX) . '.'
-        : 'Enter ' . $what . ' greater than zero.';
+        ? t('That number is too large. The most Finote can store is {max}.', ['max' => money(MONEY_MAX)])
+        : t('Enter ' . $what . ' greater than zero.');
 }
 
 /** Percentage with one decimal where useful: 12,5% / 100% */
@@ -512,36 +518,7 @@ function valid_date($s): bool
     return checkdate($m, $d, $y) && $y >= 1970 && $y <= 2100;
 }
 
-/** 16 Dec 2025 */
-function fmt_date(?string $date): string
-{
-    if (!$date) {
-        return '-';
-    }
-    $t = strtotime($date);
-    return $t ? date('j M Y', $t) : '-';
-}
-
-/** Today / Yesterday / Tomorrow / Mon, 16 Dec 2025 */
-function fmt_day(string $date): string
-{
-    $d = date('Y-m-d', strtotime($date));
-    if ($d === today()) {
-        return 'Today';
-    }
-    if ($d === date('Y-m-d', strtotime('-1 day'))) {
-        return 'Yesterday';
-    }
-    if ($d === date('Y-m-d', strtotime('+1 day'))) {
-        return 'Tomorrow';
-    }
-    return date('D, j M Y', strtotime($d));
-}
-
-function month_name(int $month, bool $short = false): string
-{
-    return date($short ? 'M' : 'F', mktime(0, 0, 0, $month, 1, 2000));
-}
+// fmt_date(), fmt_day(), month_name() and the other date texts: app/i18n.php (in the chosen language)
 
 /** Parse ?month=YYYY-MM (defaults to the current month). Returns [year, month]. */
 function parse_ym(?string $ym): array
@@ -633,7 +610,7 @@ function verify_csrf(): void
     $sent = $_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
     if (!is_string($sent) || !hash_equals(csrf_token(), $sent)) {
         http_response_code(419);
-        flash('error', 'Your session expired. Try again.');
+        flash('error', t('Your session expired. Try again.'));
         redirect_back();
     }
 }
@@ -746,7 +723,7 @@ function require_login(): array
 {
     $u = current_user();
     if (!$u) {
-        flash('info', 'Sign in to continue.');
+        flash('info', t('Sign in to continue.'));
         redirect('auth/login.php');
     }
     return $u;
@@ -1083,7 +1060,7 @@ function initials(string $name): string
 function greeting(): string
 {
     $h = (int) date('G');
-    return $h < 11 ? 'Good morning' : ($h < 15 ? 'Good afternoon' : ($h < 19 ? 'Good evening' : 'Good night'));
+    return t($h < 11 ? 'Good morning' : ($h < 15 ? 'Good afternoon' : ($h < 19 ? 'Good evening' : 'Good night')));
 }
 
 // ---------------------------------------------------------------------------

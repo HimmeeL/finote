@@ -21,8 +21,10 @@ Features:
   cushion and debt load, each with a tip; a 50/30/20 check; an emergency-fund target; a savings simulator.
 - **Dashboard**: money-flow diagram (income splitting into categories), insights (month-end forecast,
   change vs the same day last month, biggest category and expense), safe to spend per day.
+- **English and Indonesian**: English by default; the *EN | ID* switch (sign-in pages, landing page,
+  sidebar, Settings -> Language) remembers the choice in a cookie for a year. Every sign-in opens the Dashboard.
 - **Reports**: monthly/yearly view, spending-pace chart vs last month, spending calendar heatmap with
-  no-spend days, category comparison, biggest expenses, print button, CSV export.
+  no-spend days, category comparison, biggest expenses, print button.
 - **Budgets**: copy last month, suggested budgets from your 3-month average.
 - **Accounts**: 90-day balance chart and running-balance history per account.
 
@@ -156,10 +158,11 @@ How it is kept safe:
 index.php                 landing page
 auth/                     sign in, sign up, forgot/reset password, sign out, google.php (back from Google)
 pages/                    dashboard, transactions, accounts(+detail), budgets, savings, debts(+detail), reports, health, profile
-api/export.php            CSV export (month, year or everything)
 app/bootstrap.php         config, database (MySQL or PostgreSQL), security, Remember me, formatting helpers
 app/mail.php              email through the Apps Script web app (HTTPS)
 app/google.php            Sign in with Google (OpenID Connect + PKCE) and its buttons
+app/i18n.php              languages: t()/te()/tn()/dn(), the EN | ID switch, dates in the chosen language
+app/lang/id/              Indonesian texts, one file per part of the app ([English => Indonesian])
 app/http.php              HTTPS POST helper (uses the Windows certificate store on Windows)
 app/reset_codes.php       6-digit password reset codes
 app/finance.php           every money calculation (the single source of truth)

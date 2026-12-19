@@ -81,7 +81,7 @@ function google_start(string $mode, bool $remember = false, string $tab = 'secur
 {
     $redirectUri = google_redirect_uri();
     if (!google_ready() || $redirectUri === null) {
-        google_back(['mode' => $mode, 'tab' => $tab], 'error', 'Sign in with Google isn\'t available right now.');
+        google_back(['mode' => $mode, 'tab' => $tab], 'error', t('Sign in with Google isn\'t available right now.'));
     }
     $state = bin2hex(random_bytes(16));
     $verifier = b64url(random_bytes(48));
@@ -115,16 +115,16 @@ function google_finish(): never
     $flow = $state !== '' && is_array($flows[$state] ?? null) ? $flows[$state] : null;
     unset($_SESSION['google_flows'][$state]);   // used up, whatever happens next
     if ($flow === null || time() - (int) $flow['at'] > GOOGLE_FLOW_TTL) {
-        google_back($flow ?? ['mode' => uid() ? 'settings' : 'login'], 'error', 'That Google sign-in expired. Please try again.');
+        google_back($flow ?? ['mode' => uid() ? 'settings' : 'login'], 'error', t('That Google sign-in expired. Please try again.'));
     }
     if (isset($_GET['error'])) {
         $cancelled = $_GET['error'] === 'access_denied';
-        google_back($flow, $cancelled ? 'info' : 'error', $cancelled ? 'Google sign-in was cancelled.' : 'Google sign-in didn\'t work. Please try again.');
+        google_back($flow, $cancelled ? 'info' : 'error', t($cancelled ? 'Google sign-in was cancelled.' : 'Google sign-in didn\'t work. Please try again.'));
     }
     $code = (string) ($_GET['code'] ?? '');
     $id = $code !== '' && strlen($code) <= 2048 ? google_identity($code, $flow) : null;
     if ($id === null) {
-        google_back($flow, 'error', 'Google sign-in didn\'t work. Please try again.');
+        google_back($flow, 'error', t('Google sign-in didn\'t work. Please try again.'));
     }
     if ($flow['mode'] === 'settings') {
         google_finish_settings($flow, $id);
@@ -182,13 +182,13 @@ function google_finish_login(array $flow, array $id): never
     if ($linked) {
         q('UPDATE google_accounts SET email = ?, last_login_at = ? WHERE id = ?', [$id['email'], now_dt(), $linked['link_id']]);
         google_sign_in((int) $linked['id'], (bool) $flow['remember']);
-        flash('success', 'Welcome back, ' . explode(' ', (string) $linked['fullname'])[0] . '.');
+        flash('success', t('Welcome back, {name}.', ['name' => explode(' ', (string) $linked['fullname'])[0]]));
         redirect('pages/dashboard.php');
     }
     $user = row('SELECT id FROM users WHERE email = ?', [$id['email']]);
     if ($user) {
         if (scalar('SELECT COUNT(*) FROM google_accounts WHERE user_id = ?', [$user['id']])) {
-            google_back($flow, 'error', 'The Finote account for this email is connected to a different Google account. Use that one, or your password.');
+            google_back($flow, 'error', t('The Finote account for this email is connected to a different Google account. Use that one, or your password.'));
         }
         // Not connected yet: the owner signs in with the password once (see the top of this file).
         unset($_SESSION['google_flows']);
@@ -198,7 +198,7 @@ function google_finish_login(array $flow, array $id): never
     // A new Finote account. Counts toward the same per-network limit as the sign-up form.
     $ip = client_ip();
     if ((int) scalar("SELECT COUNT(*) FROM login_attempts WHERE email = '#signup' AND ip = ? AND attempted_at > ?", [$ip, date('Y-m-d H:i:s', time() - 3600)]) >= 50) {
-        google_back($flow, 'error', 'Too many sign-ups from this network. Try again in an hour.');
+        google_back($flow, 'error', t('Too many sign-ups from this network. Try again in an hour.'));
     }
     q("INSERT INTO login_attempts (email, ip, attempted_at) VALUES ('#signup', ?, ?)", [$ip, now_dt()]);
     q("DELETE FROM login_attempts WHERE email = '#signup' AND attempted_at < ?", [date('Y-m-d H:i:s', time() - 86400)]);
@@ -213,11 +213,11 @@ function google_finish_login(array $flow, array $id): never
         });
     } catch (PDOException $e) {   // the same Google account finishing twice at once: the other one won
         error_log('Finote Google: new account not made: ' . $e->getMessage());
-        google_back($flow, 'error', 'Google sign-in didn\'t work. Please try again.');
+        google_back($flow, 'error', t('Google sign-in didn\'t work. Please try again.'));
     }
     google_sign_in($uid, (bool) $flow['remember']);
-    flash('success', 'Welcome to Finote, ' . explode(' ', $id['name'])[0] . '! Your Cash account and categories are ready.');
-    redirect('pages/accounts.php');
+    flash('success', t('Welcome to Finote, {name}! Your Cash account and categories are ready.', ['name' => explode(' ', $id['name'])[0]]));
+    redirect('pages/dashboard.php');
 }
 
 /** Settings (signed in): connect Google, or confirm it's you with the connected Google account. */
@@ -225,29 +225,29 @@ function google_finish_settings(array $flow, array $id): never
 {
     $uid = uid();
     if ($uid === 0 || $uid !== (int) $flow['uid']) {
-        google_back(['mode' => 'login'], 'error', 'Sign in first, then try again.');
+        google_back(['mode' => 'login'], 'error', t('Sign in first, then try again.'));
     }
     $mine = google_link_of($uid);
     if ($mine) {
         if (!hash_equals((string) $mine['google_sub'], $id['sub'])) {
-            google_back($flow, 'error', 'Use the Google account connected to Finote (' . $mine['email'] . ').');
+            google_back($flow, 'error', t('Use the Google account connected to Finote ({email}).', ['email' => $mine['email']]));
         }
         q('UPDATE google_accounts SET email = ?, last_login_at = ? WHERE user_id = ?', [$id['email'], now_dt(), $uid]);
         $_SESSION['google_ok'] = ['uid' => $uid, 'at' => time()];
-        google_back($flow, 'success', 'Confirmed with Google. You can go ahead now.');
+        google_back($flow, 'success', t('Confirmed with Google. You can go ahead now.'));
     }
     if (auto_q('google_accounts', 'SELECT COUNT(*) FROM google_accounts WHERE google_sub = ?', [$id['sub']])->fetchColumn()) {
-        google_back($flow, 'error', 'That Google account is already connected to another Finote account.');
+        google_back($flow, 'error', t('That Google account is already connected to another Finote account.'));
     }
     try {
         q('INSERT INTO google_accounts (user_id, google_sub, email, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)',
             [$uid, $id['sub'], $id['email'], now_dt(), now_dt()]);
     } catch (PDOException $e) {
         error_log('Finote Google: not connected: ' . $e->getMessage());
-        google_back($flow, 'error', 'Google couldn\'t be connected. Please try again.');
+        google_back($flow, 'error', t('Google couldn\'t be connected. Please try again.'));
     }
     $_SESSION['google_ok'] = ['uid' => $uid, 'at' => time()];
-    google_back($flow, 'success', 'Google is connected. Next time you can sign in with Google.');
+    google_back($flow, 'success', t('Google is connected. Next time you can sign in with Google.'));
 }
 
 function google_sign_in(int $userId, bool $remember): void
@@ -316,7 +316,7 @@ function google_link_pending(int $userId, string $email): void
         }
         q('INSERT INTO google_accounts (user_id, google_sub, email, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)',
             [$userId, $p['sub'], $p['email'], now_dt(), now_dt()]);
-        flash('success', 'Google is connected. Next time you can sign in with Google.');
+        flash('success', t('Google is connected. Next time you can sign in with Google.'));
     } catch (PDOException $e) {
         error_log('Finote Google: not connected after sign-in: ' . $e->getMessage());
     }
@@ -326,8 +326,9 @@ function google_link_pending(int $userId, string $email): void
  * The Google button. It submits the form it sits in (Sign in, Create account), or with $form the
  * form with that id (Settings). $block: as wide as the form.
  */
-function google_button(string $label = 'Continue with Google', string $form = '', bool $block = true): string
+function google_button(?string $label = null, string $form = '', bool $block = true): string
 {
+    $label ??= t('Continue with Google');
     return '<button type="submit" class="btn-google' . ($block ? '' : ' btn-google--inline') . '" name="google" value="1" formnovalidate'
         . ($form !== '' ? ' form="' . e($form) . '"' : '') . '>'
         . '<span class="btn-google__g">' . GOOGLE_G_SVG . '</span><span>' . e($label) . '</span></button>';

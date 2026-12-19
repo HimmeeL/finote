@@ -8,8 +8,9 @@ declare(strict_types=1);
  * $flows = [[name, amount > 0, hex colour], ...]. Outputs a wide and a narrow drawing;
  * CSS shows the one that fits its container.
  */
-function flow_html(array $flows, string $sourceLabel = 'Income', string $id = 'flow'): string
+function flow_html(array $flows, ?string $sourceLabel = null, string $id = 'flow'): string
 {
+    $sourceLabel ??= t('Income');
     $flows = array_values(array_filter($flows, fn($f) => $f[1] > 0));
     if (!$flows) {
         return '';
@@ -18,7 +19,7 @@ function flow_html(array $flows, string $sourceLabel = 'Income', string $id = 'f
     return '<div class="flow">'
         . flow_svg($flows, $sourceLabel, $id . 'w', 'flow__svg--wide', 1080, 300.0, 200, 780, 24, false)
         . flow_svg($flows, $sourceLabel, $id . 'n', 'flow__svg--narrow', 330, 240.0, 10, 172, 42, true)   // gap 42: every name + amount keeps clear of the next
-        . '<span class="sr-only">' . e($sourceLabel . ' ' . money(array_sum(array_column($flows, 1))) . ' splits into ' . $text) . '</span></div>';
+        . '<span class="sr-only">' . te('{source} {total} splits into {parts}', ['source' => $sourceLabel, 'total' => money(array_sum(array_column($flows, 1))), 'parts' => $text]) . '</span></div>';
 }
 
 function flow_svg(array $flows, string $sourceLabel, string $id, string $class, int $w, float $height, int $x0, int $x1, int $gap, bool $compact): string
@@ -62,7 +63,7 @@ function flow_svg(array $flows, string $sourceLabel, string $id, string $class, 
 function gauge_html(int $score): string
 {
     $arc = 'M14 104a86 86 0 0 1 172 0';
-    return '<div class="gauge" role="img" aria-label="' . $score . ' out of 100"><svg viewBox="0 0 200 116" aria-hidden="true"><defs><linearGradient id="gauge-g"><stop stop-color="#E89AC0"/><stop offset=".5" stop-color="#C9DE6A"/><stop offset="1" stop-color="#1E9A6B"/></linearGradient></defs>'
+    return '<div class="gauge" role="img" aria-label="' . te('{score} out of 100', ['score' => $score]) . '"><svg viewBox="0 0 200 116" aria-hidden="true"><defs><linearGradient id="gauge-g"><stop stop-color="#E89AC0"/><stop offset=".5" stop-color="#C9DE6A"/><stop offset="1" stop-color="#1E9A6B"/></linearGradient></defs>'
         . '<path class="gauge__track" d="' . $arc . '" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="18" stroke-linecap="round"/>'
         . ($score > 0 ? '<path class="gauge__arc" pathLength="100" stroke-dasharray="' . min(100, $score) . ' 200" d="' . $arc . '" fill="none" stroke="url(#gauge-g)" stroke-width="18" stroke-linecap="round"/>' : '')
         . '</svg><b>' . $score . '</b></div>';

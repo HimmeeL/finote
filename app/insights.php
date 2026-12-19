@@ -35,50 +35,50 @@ function financial_health(int $uid): array
     // 1. Saving rate
     $rate = $avg['income_total'] > 0 ? ($avg['income_total'] - $avg['expense_total']) / $avg['income_total'] * 100 : null;
     $parts['saving'] = [
-        'label' => 'Saving rate', 'icon' => 'pig-money', 'max' => 30,
+        'label' => t('Saving rate'), 'icon' => 'pig-money', 'max' => 30,
         'points' => $rate === null ? 0 : max(0, min(30, $rate / 20 * 30)),
-        'value' => $rate === null ? 'No income recorded yet' : pct($rate) . ' of income kept (3 months)',
-        'tip' => $rate === null ? 'Record your income so Finote can work out how much you keep.'
+        'value' => $rate === null ? t('No income recorded yet') : t('{pct} of income kept (3 months)', ['pct' => pct($rate)]),
+        'tip' => t($rate === null ? 'Record your income so Finote can work out how much you keep.'
             : ($rate >= 20 ? 'Great, you keep at least a fifth of what you earn.'
             : ($rate > 0 ? 'Try to keep 20% of your income. Trimming one category goes a long way.'
-            : 'You spent more than you earned lately. Start with your biggest category.')),
+            : 'You spent more than you earned lately. Start with your biggest category.'))),
     ];
 
     // 2. Budget discipline
     if (!$budgets) {
         $pts = 10;
-        $value = 'No budgets this month';
-        $tip = 'Set a budget for your top 3 spending categories.';
+        $value = t('No budgets this month');
+        $tip = t('Set a budget for your top 3 spending categories.');
     } else {
         $ok = count(array_filter($budgets, fn($b) => $b['state'] === 'ok'));
         $warn = count(array_filter($budgets, fn($b) => $b['state'] === 'warning'));
         $over = count($budgets) - $ok - $warn;
         $pts = 25 * ($ok + 0.5 * $warn) / count($budgets);
-        $value = $ok . ' of ' . count($budgets) . ' budgets on track';
-        $tip = $over > 0 ? $over . ' budget' . ($over > 1 ? 's are' : ' is') . ' over the limit. Slow down there for the rest of the month.'
-            : ($warn > 0 ? 'Some budgets are close to their limit. Keep an eye on them.' : 'Every budget is within its limit. Nice work.');
+        $value = t('{ok} of {total} budgets on track', ['ok' => $ok, 'total' => count($budgets)]);
+        $tip = $over > 0 ? tn($over, '{n} budget is over the limit. Slow down there for the rest of the month.', '{n} budgets are over the limit. Slow down there for the rest of the month.')
+            : t($warn > 0 ? 'Some budgets are close to their limit. Keep an eye on them.' : 'Every budget is within its limit. Nice work.');
     }
-    $parts['budget'] = ['label' => 'Budget discipline', 'icon' => 'chart-donut', 'max' => 25, 'points' => $pts, 'value' => $value, 'tip' => $tip];
+    $parts['budget'] = ['label' => t('Budget discipline'), 'icon' => 'chart-donut', 'max' => 25, 'points' => $pts, 'value' => $value, 'tip' => $tip];
 
     // 3. Emergency cushion
     $liquid = max(0, $nw['accounts'] + $nw['savings']);
     $months = $avg['expense'] > 0 ? $liquid / $avg['expense'] : ($liquid > 0 ? 6.0 : 0.0);
     $parts['cushion'] = [
-        'label' => 'Emergency cushion', 'icon' => 'shield-check', 'max' => 25,
+        'label' => t('Emergency cushion'), 'icon' => 'shield-check', 'max' => 25,
         'points' => max(0, min(25, $months / 6 * 25)),
-        'value' => number_format($months, 1, ',', '.') . ' months of spending covered',
-        'tip' => $months >= 6 ? 'You could cover half a year of spending. Well protected.'
-            : ($months >= 3 ? 'Good start. Keep building towards 6 months.' : 'Aim for at least 3 months of spending set aside.'),
+        'value' => t('{n} months of spending covered', ['n' => number_format($months, 1, ',', '.')]),
+        'tip' => t($months >= 6 ? 'You could cover half a year of spending. Well protected.'
+            : ($months >= 3 ? 'Good start. Keep building towards 6 months.' : 'Aim for at least 3 months of spending set aside.')),
     ];
 
     // 4. Debt load
     $ratio = $avg['income'] > 0 ? $debts['debt'] / $avg['income'] : ($debts['debt'] > 0 ? 3 : 0);
     $parts['debt'] = [
-        'label' => 'Debt load', 'icon' => 'file-invoice', 'max' => 20,
+        'label' => t('Debt load'), 'icon' => 'file-invoice', 'max' => 20,
         'points' => max(0, 20 - $ratio / 3 * 20 - 5 * $debts['overdue']),
-        'value' => $debts['debt'] > 0 ? money($debts['debt']) . ' still owed' : 'No debts',
-        'tip' => $debts['overdue'] > 0 ? 'You have overdue items. Settle or reschedule them first.'
-            : ($debts['debt'] > 0 ? 'Keep paying it down steadily.' : 'Debt-free. Keep it that way.'),
+        'value' => $debts['debt'] > 0 ? t('{amount} still owed', ['amount' => money($debts['debt'])]) : t('No debts'),
+        'tip' => t($debts['overdue'] > 0 ? 'You have overdue items. Settle or reschedule them first.'
+            : ($debts['debt'] > 0 ? 'Keep paying it down steadily.' : 'Debt-free. Keep it that way.')),
     ];
 
     foreach ($parts as &$p) {
@@ -87,6 +87,7 @@ function financial_health(int $uid): array
     unset($p);
     $score = (int) round(array_sum(array_column($parts, 'points')));
     [$grade, $tone] = $score >= 80 ? ['Excellent', 'green'] : ($score >= 60 ? ['Good', 'lime'] : ($score >= 40 ? ['Fair', 'amber'] : ['Needs attention', 'rose']));
+    $grade = t($grade);
     return ['score' => $score, 'grade' => $grade, 'tone' => $tone, 'parts' => $parts, 'avg' => $avg, 'cushion_months' => $months];
 }
 
@@ -113,14 +114,17 @@ function spending_insights(int $uid): array
 
     if ($now['expense'] > 0) {
         $projected = $now['expense'] / $day * $daysIn;
-        $out[] = ['trending-up', 'primary', 'At this pace you will spend about <strong>' . e(money_short($projected))
-            . '</strong> this month' . ($prevFull['expense'] > 0 ? ' (last month: ' . e(money_short($prevFull['expense'])) . ').' : '.')];
+        $vars = ['amount' => '<strong>' . e(money_short($projected)) . '</strong>', 'last' => e(money_short($prevFull['expense']))];
+        $out[] = ['trending-up', 'primary', $prevFull['expense'] > 0
+            ? t('At this pace you will spend about {amount} this month (last month: {last}).', $vars)
+            : t('At this pace you will spend about {amount} this month.', $vars)];
     }
     if ($prevSame['expense'] > 0 && $now['expense'] > 0) {
         $chg = ($now['expense'] - $prevSame['expense']) / $prevSame['expense'] * 100;
         if (abs($chg) >= 5) {
             $out[] = [$chg > 0 ? 'arrow-up-right' : 'arrow-down-right', $chg > 0 ? 'expense' : 'income',
-                'You have spent <strong>' . e(pct(abs($chg))) . ($chg > 0 ? ' more' : ' less') . '</strong> than by this day last month.'];
+                t($chg > 0 ? 'You have spent {pct} more than by this day last month.' : 'You have spent {pct} less than by this day last month.',
+                    ['pct' => '<strong>' . e(pct(abs($chg))) . '</strong>'])];
         }
     }
 
@@ -141,11 +145,13 @@ function spending_insights(int $uid): array
         }
     }
     if ($best && $best[1] > 50000 && $prevCats) {
-        $out[] = ['alert-triangle', 'warning', '<strong>' . e($best[0]) . '</strong> is up by ' . e(money_short($best[1])) . ' compared with the same days last month.'];
+        $out[] = ['alert-triangle', 'warning', t('{category} is up by {amount} compared with the same days last month.',
+            ['category' => '<strong>' . e(dn($best[0])) . '</strong>', 'amount' => e(money_short($best[1]))])];
     }
     if ($nowCats) {
         $top = reset($nowCats);
-        $out[] = [$top['icon'], 'neutral', 'Your biggest category is <strong>' . e($top['name']) . '</strong>, ' . e(pct($top['share'])) . ' of this month&#39;s spending.'];
+        $out[] = [$top['icon'], 'neutral', t('Your biggest category is {category}, {pct} of this month\'s spending.',
+            ['category' => '<strong>' . e(dn($top['name'])) . '</strong>', 'pct' => e(pct($top['share']))])];
     }
 
     $big = row("SELECT t.amount, COALESCE(NULLIF(t.description,''), c.name, 'Uncategorized') AS title, t.date
@@ -153,7 +159,8 @@ function spending_insights(int $uid): array
                  WHERE t.user_id = ? AND t.type = 'expense' AND t.date BETWEEN ? AND ?
                  ORDER BY t.amount DESC LIMIT 1", [$uid, $from, $today]);
     if ($big) {
-        $out[] = ['receipt', 'neutral', 'Largest expense so far: <strong>' . e($big['title']) . '</strong> (' . e(money($big['amount'])) . ', ' . e(fmt_date($big['date'])) . ').'];
+        $out[] = ['receipt', 'neutral', t('Largest expense so far: {title} ({amount}, {date}).',
+            ['title' => '<strong>' . e(dn($big['title'])) . '</strong>', 'amount' => e(money($big['amount'])), 'date' => e(fmt_date($big['date']))])];
     }
 
     $dow = row("SELECT " . sql_dow('date') . " AS d, SUM(amount) AS total FROM transactions
@@ -161,14 +168,14 @@ function spending_insights(int $uid): array
                  GROUP BY " . sql_dow('date') . " ORDER BY total DESC LIMIT 1", [$uid, date('Y-m-d', strtotime('-90 days')), $today]);
     if ($dow) {
         $names = [1 => 'Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
-        $out[] = ['calendar-stats', 'neutral', 'You tend to spend the most on <strong>' . $names[(int) $dow['d']] . '</strong> (last 90 days).'];
+        $out[] = ['calendar-stats', 'neutral', t('You tend to spend the most on {day} (last 90 days).', ['day' => '<strong>' . te($names[(int) $dow['d']]) . '</strong>'])];
     }
 
     if ($now['income'] > 0 && $now['net'] > 0) {
-        $out[] = ['sparkles', 'income', 'So far you kept <strong>' . e(money_short($now['net'])) . '</strong> this month. Consider moving part of it to a savings goal.'];
+        $out[] = ['sparkles', 'income', t('So far you kept {amount} this month. Consider moving part of it to a savings goal.', ['amount' => '<strong>' . e(money_short($now['net'])) . '</strong>'])];
     }
     if (!$out) {
-        $out[] = ['notes', 'neutral', 'Record a few transactions this month and Finote will start spotting patterns for you.'];
+        $out[] = ['notes', 'neutral', te('Record a few transactions this month and Finote will start spotting patterns for you.')];
     }
     return $out;
 }
@@ -195,14 +202,14 @@ function month_heatmap(int $uid, int $year, int $month): array
 function heatmap_html(array $hm): string
 {
     $h = '<div class="heatmap">';
-    foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $d) {
-        $h .= '<span class="heatmap__dow">' . $d . '</span>';
+    foreach ([1, 2, 3, 4, 5, 6, 0] as $w) {   // Monday first
+        $h .= '<span class="heatmap__dow">' . DAYS_SHORT[lang()][$w] . '</span>';
     }
     for ($i = 1; $i < $hm['first_dow']; $i++) {
         $h .= '<span class="heatmap__day is-empty"></span>';
     }
     foreach ($hm['days'] as $d => $x) {
-        $title = fmt_date($x['date']) . ': ' . ($x['amount'] > 0 ? money($x['amount']) : 'no spending');
+        $title = fmt_date($x['date']) . ': ' . ($x['amount'] > 0 ? money($x['amount']) : t('no spending'));
         $h .= '<span class="heatmap__day' . ($x['date'] === today() ? ' is-today' : '') . '" data-l="' . $x['level'] . '" title="' . e($title) . '">'
             . $d . ($x['amount'] > 0 ? '<span>' . e(str_replace(['Rp ', ' '], '', money_short($x['amount']))) . '</span>' : '') . '</span>';
     }

@@ -1,17 +1,63 @@
 <?php
 /**
  * Privacy policy (public). Google asks for this address before "Sign in with Google" can be
- * published. Keep it true to what the code does (app/bootstrap.php, app/google.php, auth/).
+ * published. Keep it true to what the code does (app/bootstrap.php, app/google.php, auth/), and
+ * keep the English and the Indonesian text saying the same thing.
  */
 require __DIR__ . '/app/bootstrap.php';
 
-auth_start('Privacy policy', ['wide' => true]);
+auth_start(t('Privacy policy'), ['wide' => true]);
 ?>
         <div>
-            <h1 class="auth__title">Privacy policy</h1>
-            <p class="auth__sub">Last updated 18 December 2026</p>
+            <h1 class="auth__title"><?= te('Privacy policy') ?></h1>
+            <p class="auth__sub"><?= te('Last updated {date}', ['date' => '18 ' . month_name(12) . ' 2026']) ?></p>
         </div>
 
+<?php if (lang() === 'id'): ?>
+        <div class="legal">
+            <p>Finote adalah aplikasi keuangan pribadi yang dibuat sebagai proyek mahasiswa oleh Team Deadliners.
+                Halaman ini menjelaskan apa saja yang disimpan Finote tentang kamu dan alasannya. Finote tidak menjual
+                datamu, tidak menampilkan iklan, dan tidak memakai pelacakan atau analitik.</p>
+
+            <h2>Yang disimpan Finote</h2>
+            <ul>
+                <li><strong>Akunmu:</strong> nama, alamat email, dan kata sandi. Kata sandi hanya disimpan sebagai
+                    hash satu arah, jadi tidak ada yang bisa membacanya.</li>
+                <li><strong>Yang kamu catat:</strong> akun, transaksi, transfer, kategori, anggaran, target tabungan,
+                    dan utang. Semuanya milik akunmu dan tidak bisa dilihat pengguna lain.</li>
+                <li><strong>Masuk dengan Google:</strong> kalau kamu memakainya, Finote menerima ID akun Google, alamat
+                    email, dan namamu, tidak lebih. Finote tidak pernah melihat kata sandi Google-mu dan tidak punya
+                    akses ke Gmail, Drive, atau kontakmu.</li>
+                <li><strong>Catatan keamanan:</strong> saat ada yang mencoba masuk, membuat akun, atau mereset kata
+                    sandi, Finote mencatat email yang diketik, alamat jaringan (IP), dan waktunya, untuk mencegah orang
+                    menebak-nebak kata sandi. Catatan ini dihapus setelah satu hari.</li>
+                <li><strong>Reset kata sandi:</strong> kode 6 digit hanya disimpan sebagai hash dan hanya bisa dipakai
+                    sekali, selama 10 menit. Email reset dikirim lewat Gmail.</li>
+            </ul>
+
+            <h2>Cookie</h2>
+            <p>Satu cookie menjaga kamu tetap masuk. Cookie kedua hanya dipasang kalau kamu mencentang “Ingat saya”;
+                cookie ini berlaku 7 hari dan Finote hanya menyimpan hash-nya. Cookie ketiga mengingat bahasa yang kamu
+                pilih, kalau kamu memilihnya. Tidak ada cookie iklan atau pelacakan.</p>
+
+            <h2>Tempat datamu disimpan</h2>
+            <p>Aplikasi berjalan di Render dan databasenya di Supabase, keduanya di Singapura. Font berasal dari
+                Google Fonts, sedangkan grafik dan ikon dari jsDelivr. Browsermu memuat file-file itu langsung, jadi
+                layanan tersebut melihat alamat jaringanmu.</p>
+
+            <h2>Pilihanmu</h2>
+            <ul>
+                <li>Hubungkan atau putuskan Google di <em>Pengaturan → Keamanan</em>. Kamu juga bisa menghapus Finote
+                    dari daftar koneksi pihak ketiga di Akun Google-mu.</li>
+                <li><strong>Hapus akun Finote</strong> di <em>Pengaturan → Keamanan</em> langsung menghapus akunmu
+                    beserta semua isinya.</li>
+            </ul>
+
+            <h2>Pertanyaan</h2>
+            <p>Tanyakan ke Team Deadliners, atau kirim email ke alamat dukungan yang tertera untuk Finote di layar
+                masuk Google.</p>
+        </div>
+<?php else: ?>
         <div class="legal">
             <p>Finote is a personal finance app made as a student project by Team Deadliners. This page explains
                 what Finote keeps about you and why. Finote does not sell your data, show ads, or use tracking
@@ -35,7 +81,8 @@ auth_start('Privacy policy', ['wide' => true]);
 
             <h2>Cookies</h2>
             <p>One cookie keeps you signed in. A second one is set only when you tick “Remember me”; it lasts
-                7 days and Finote stores only a hash of it. There are no advertising or tracking cookies.</p>
+                7 days and Finote stores only a hash of it. A third one remembers the language you picked, if you
+                pick one. There are no advertising or tracking cookies.</p>
 
             <h2>Where your data lives</h2>
             <p>The app runs on Render and the database on Supabase, both in Singapore. Fonts come from Google
@@ -44,7 +91,6 @@ auth_start('Privacy policy', ['wide' => true]);
 
             <h2>Your choices</h2>
             <ul>
-                <li>Download your transactions as a CSV file from <em>Settings</em>.</li>
                 <li>Connect or disconnect Google in <em>Settings → Security</em>. You can also remove Finote from
                     the third-party connections in your Google Account.</li>
                 <li><strong>Delete account</strong> in <em>Settings → Security</em> removes your account and
@@ -54,6 +100,7 @@ auth_start('Privacy policy', ['wide' => true]);
             <h2>Questions</h2>
             <p>Ask Team Deadliners, or write to the support email shown for Finote on Google's sign-in screen.</p>
         </div>
+<?php endif; ?>
 
-        <p class="auth__switch"><a class="fw-700" href="<?= url('index.php') ?>">Back to Finote</a></p>
+        <p class="auth__switch"><a class="fw-700" href="<?= url('index.php') ?>"><?= te('Back to Finote') ?></a></p>
 <?php auth_end(false); ?>

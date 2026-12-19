@@ -9,5 +9,5 @@ verify_csrf();
 logout_user();
 session_start();
 session_regenerate_id(true);
-flash('success', 'You signed out.');
+flash('success', t('You signed out.'));
 redirect('auth/login.php');

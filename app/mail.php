@@ -20,16 +20,16 @@ function mail_ready(): bool
         && strlen((string) ($m['secret'] ?? '')) >= 24;
 }
 
-/** Email a password reset code. True when the mail service took it. */
+/** Email a password reset code, in the chosen language (en, id). True when the mail service took it. */
 function mail_reset_code(string $to, string $code, int $minutes): bool
 {
     $m = (array) config('mail', []);
     if (($m['driver'] ?? '') === 'log') {   // tests on this computer: nothing leaves it
-        $line = json_encode(['to' => $to, 'code' => $code, 'minutes' => $minutes, 'at' => now_dt()]) . "\n";
+        $line = json_encode(['to' => $to, 'code' => $code, 'minutes' => $minutes, 'lang' => lang(), 'at' => now_dt()]) . "\n";
         return @file_put_contents((string) $m['log_file'], $line, FILE_APPEND | LOCK_EX) !== false;
     }
     [$status, $body] = mail_post_json((string) $m['script_url'],
-        ['secret' => (string) $m['secret'], 'to' => $to, 'code' => $code, 'minutes' => $minutes]);
+        ['secret' => (string) $m['secret'], 'to' => $to, 'code' => $code, 'minutes' => $minutes, 'lang' => lang()]);
     $res = json_decode($body, true);
     if ($status === 200 && is_array($res) && ($res['ok'] ?? false) === true) {
         return true;

@@ -24,20 +24,20 @@ if (is_post()) {
     $password = (string) ($_POST['password'] ?? '');
 
     if ($tries >= 50) {
-        $errors['email'] = 'Too many sign-up attempts from this network. Try again in an hour.';
+        $errors['email'] = t('Too many sign-up attempts from this network. Try again in an hour.');
     } else {
         if ($name === '') {
-            $errors['fullname'] = 'Enter your name.';
+            $errors['fullname'] = t('Enter your name.');
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
-            $errors['email'] = 'Enter a valid email address.';
+            $errors['email'] = t('Enter a valid email address.');
         } elseif (scalar('SELECT COUNT(*) FROM users WHERE email = ?', [$email])) {
-            $errors['email'] = 'An account with this email already exists. Sign in instead.';
+            $errors['email'] = t('An account with this email already exists. Sign in instead.');
         }
         if (mb_strlen($password) < 8) {
-            $errors['password'] = 'Use at least 8 characters.';
+            $errors['password'] = t('Use at least 8 characters.');
         } elseif (strlen($password) > 72) {
-            $errors['password'] = 'Use 72 characters or fewer.';
+            $errors['password'] = t('Use 72 characters or fewer.');
         }
     }
 
@@ -48,49 +48,49 @@ if (is_post()) {
             return $id;
         });
         login_user(['id' => $uid]);
-        flash('success', 'Welcome to Finote, ' . explode(' ', $name)[0] . '! Your Cash account and categories are ready.');
-        redirect('pages/accounts.php');
+        flash('success', t('Welcome to Finote, {name}! Your Cash account and categories are ready.', ['name' => explode(' ', $name)[0]]));
+        redirect('pages/dashboard.php');
     }
 }
 
 $google = google_ready();
-auth_start('Create account', ['google_font' => $google]);
+auth_start(t('Create account'), ['google_font' => $google]);
 ?>
         <div>
-            <h1 class="auth__title">Create your account</h1>
-            <p class="auth__sub">Start tracking your money in a minute.</p>
+            <h1 class="auth__title"><?= te('Create your account') ?></h1>
+            <p class="auth__sub"><?= te('Start tracking your money in a minute.') ?></p>
         </div>
 
         <form method="post" class="form" novalidate>
             <?= csrf_field() ?>
             <div class="field">
-                <label class="label" for="fullname">Full name</label>
+                <label class="label" for="fullname"><?= te('Full name') ?></label>
                 <div>
-                    <input class="input<?= isset($errors['fullname']) ? ' is-invalid' : '' ?>" id="fullname" name="fullname" value="<?= e($name) ?>" placeholder="Your name" autocomplete="name" required autofocus></div>
+                    <input class="input<?= isset($errors['fullname']) ? ' is-invalid' : '' ?>" id="fullname" name="fullname" value="<?= e($name) ?>" placeholder="<?= te('Your name') ?>" autocomplete="name" required autofocus></div>
                 <?php if (isset($errors['fullname'])): ?><span class="error-text"><?= e($errors['fullname']) ?></span><?php endif; ?>
             </div>
             <div class="field">
-                <label class="label" for="email">Email</label>
+                <label class="label" for="email"><?= te('Email') ?></label>
                 <div>
-                    <input class="input<?= isset($errors['email']) ? ' is-invalid' : '' ?>" type="email" id="email" name="email" value="<?= e($email) ?>" placeholder="you@email.com" autocomplete="email" required></div>
+                    <input class="input<?= isset($errors['email']) ? ' is-invalid' : '' ?>" type="email" id="email" name="email" value="<?= e($email) ?>" placeholder="<?= te('you@email.com') ?>" autocomplete="email" required></div>
                 <?php if (isset($errors['email'])): ?><span class="error-text"><?= e($errors['email']) ?></span><?php endif; ?>
             </div>
             <div class="field">
-                    <label class="label" for="password">Password</label>
+                    <label class="label" for="password"><?= te('Password') ?></label>
                     <div class="password-field">
-                        <input class="input<?= isset($errors['password']) ? ' is-invalid' : '' ?>" type="password" id="password" name="password" placeholder="8+ characters" autocomplete="new-password" data-strength="meter" required>
-                        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="Show password"><i class="ti ti-eye"></i></button>
+                        <input class="input<?= isset($errors['password']) ? ' is-invalid' : '' ?>" type="password" id="password" name="password" placeholder="<?= te('8+ characters') ?>" autocomplete="new-password" data-strength="meter" required>
+                        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="<?= te('Show password') ?>"><i class="ti ti-eye"></i></button>
                     </div>
                     <div class="strength" id="meter"><i></i><i></i><i></i><i></i></div>
                     <span class="hint" data-strength-label></span>
                     <?php if (isset($errors['password'])): ?><span class="error-text"><?= e($errors['password']) ?></span><?php endif; ?>
                 </div>
-            <button type="submit" class="btn btn-primary btn-lg btn-block">Create account</button>
+            <button type="submit" class="btn btn-primary btn-lg btn-block"><?= te('Create account') ?></button>
             <?php if ($google): ?>
-                <div class="auth__or">or</div>
-                <?= google_button('Sign up with Google') ?>
+                <div class="auth__or"><?= te('or') ?></div>
+                <?= google_button(t('Sign up with Google')) ?>
             <?php endif; ?>
         </form>
 
-        <p class="auth__switch">Already have an account? <a class="fw-700" href="<?= url('auth/login.php') ?>">Sign in</a></p>
+        <p class="auth__switch"><?= te('Already have an account?') ?> <a class="fw-700" href="<?= url('auth/login.php') ?>"><?= te('Sign in') ?></a></p>
 <?php auth_end(); ?>

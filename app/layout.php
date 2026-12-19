@@ -19,32 +19,36 @@ declare(strict_types=1);
 function nav_items(): array
 {
     return [
-        'Overview' => [
-            'dashboard'    => ['Dashboard', 'smart-home', 'pages/dashboard.php'],
-            'transactions' => ['Transactions', 'arrows-exchange', 'pages/transactions.php'],
-            'accounts'     => ['Accounts', 'wallet', 'pages/accounts.php'],
+        t('Overview') => [
+            'dashboard'    => [t('Dashboard'), 'smart-home', 'pages/dashboard.php'],
+            'transactions' => [t('Transactions'), 'arrows-exchange', 'pages/transactions.php'],
+            'accounts'     => [t('Accounts'), 'wallet', 'pages/accounts.php'],
         ],
-        'Planning' => [
-            'budgets' => ['Budgets', 'chart-donut', 'pages/budgets.php'],
-            'savings' => ['Savings goals', 'pig-money', 'pages/savings.php'],
-            'debts'   => ['Debts', 'file-invoice', 'pages/debts.php'],
+        t('Planning') => [
+            'budgets' => [t('Budgets'), 'chart-donut', 'pages/budgets.php'],
+            'savings' => [t('Savings goals'), 'pig-money', 'pages/savings.php'],
+            'debts'   => [t('Debts'), 'file-invoice', 'pages/debts.php'],
         ],
-        'Insights' => [
-            'reports' => ['Reports', 'chart-histogram', 'pages/reports.php'],
-            'health'  => ['Money health', 'heart-rate-monitor', 'pages/health.php'],
+        t('Insights') => [
+            'reports' => [t('Reports'), 'chart-histogram', 'pages/reports.php'],
+            'health'  => [t('Money health'), 'heart-rate-monitor', 'pages/health.php'],
         ],
     ];
 }
 
-const MONEY_TIPS = [
-    ['Pay yourself first', 'Move money to savings on payday, before you start spending.'],
-    ['The 50/30/20 rule', 'Try 50% needs, 30% wants and 20% savings of your income.'],
-    ['Emergency fund', 'Aim for 3 to 6 months of spending kept somewhere easy to reach.'],
-    ['Small leaks add up', 'Rp 25.000 coffee a day is about Rp 750.000 a month.'],
-    ['Wait 24 hours', 'For anything you did not plan to buy, sleep on it first.'],
-    ['Review weekly', 'Five minutes every Sunday keeps your notes accurate.'],
-    ['Name your goals', 'A goal with a name and a date is much easier to save for.'],
-];
+/** The tip of the day in the sidebar: [title, text]. */
+function money_tips(): array
+{
+    return [
+        [t('Pay yourself first'), t('Move money to savings on payday, before you start spending.')],
+        [t('The 50/30/20 rule'), t('Try 50% needs, 30% wants and 20% savings of your income.')],
+        [t('Emergency fund'), t('Aim for 3 to 6 months of spending kept somewhere easy to reach.')],
+        [t('Small leaks add up'), t('Rp 25.000 coffee a day is about Rp 750.000 a month.')],
+        [t('Wait 24 hours'), t('For anything you did not plan to buy, sleep on it first.')],
+        [t('Review weekly'), t('Five minutes every Sunday keeps your notes accurate.')],
+        [t('Name your goals'), t('A goal with a name and a date is much easier to save for.')],
+    ];
+}
 
 /** opts: styles (extra css), theme ('light' | 'dark', app pages only) */
 function html_head(string $title, array $opts = []): void
@@ -52,7 +56,7 @@ function html_head(string $title, array $opts = []): void
     $theme = ($opts['theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
     ?>
 <!doctype html>
-<html lang="en" data-theme="<?= $theme ?>">
+<html lang="<?= lang() ?>" data-theme="<?= $theme ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -90,12 +94,13 @@ function page_start(string $title, string $active = '', array $opts = []): void
     $GLOBALS['__finote_page_opts'] = $opts;
     $GLOBALS['__finote_active'] = $active;
     $overdue = $user ? (int) scalar("SELECT COUNT(*) FROM debts WHERE user_id = ? AND status = 'active' AND due_date < ?", [$user['id'], today()]) : 0;
-    $tip = MONEY_TIPS[(int) date('z') % count(MONEY_TIPS)];
+    $tips = money_tips();
+    $tip = $tips[(int) date('z') % count($tips)];
     html_head($title, $opts + ['theme' => $user['theme'] ?? 'light']);
     ?>
 <body class="app-body">
 <div class="app">
-    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <aside class="sidebar" id="sidebar" aria-label="<?= te('Main navigation') ?>">
         <?= brand_html(url('pages/dashboard.php')) ?>
         <nav class="nav">
             <?php foreach (nav_items() as $group => $items): ?>
@@ -104,7 +109,7 @@ function page_start(string $title, string $active = '', array $opts = []): void
                     <a href="<?= url($href) ?>" class="nav__item<?= $key === $active ? ' is-active' : '' ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>>
                         <i class="ti ti-<?= e($icon) ?>" aria-hidden="true"></i>
                         <span><?= e($label) ?></span>
-                        <?php if ($key === 'debts' && $overdue > 0): ?><span class="nav__badge" title="Overdue"><?= $overdue ?></span><?php endif; ?>
+                        <?php if ($key === 'debts' && $overdue > 0): ?><span class="nav__badge" title="<?= te('Overdue') ?>"><?= $overdue ?></span><?php endif; ?>
                     </a>
                 <?php endforeach; ?>
             <?php endforeach; ?>
@@ -114,8 +119,9 @@ function page_start(string $title, string $active = '', array $opts = []): void
             <?= e($tip[1]) ?>
         </div>
         <div class="sidebar__foot">
+            <div class="sidebar__lang"><span><i class="ti ti-language" aria-hidden="true"></i><?= te('Language') ?></span><?= lang_switch_html() ?></div>
             <a href="<?= url('pages/profile.php') ?>" class="nav__item<?= $active === 'profile' ? ' is-active' : '' ?>">
-                <i class="ti ti-settings" aria-hidden="true"></i><span>Settings</span>
+                <i class="ti ti-settings" aria-hidden="true"></i><span><?= te('Settings') ?></span>
             </a>
             <div class="user-card">
                 <span class="avatar"><?= e(initials($user['fullname'] ?? 'U')) ?></span>
@@ -123,9 +129,9 @@ function page_start(string $title, string $active = '', array $opts = []): void
                     <strong><?= e($user['fullname'] ?? '') ?></strong>
                     <small><?= e($user['email'] ?? '') ?></small>
                 </span>
-                <form method="post" action="<?= url('auth/logout.php') ?>" data-confirm="Sign out of Finote?" data-confirm-label="Sign out" data-confirm-tone="primary">
+                <form method="post" action="<?= url('auth/logout.php') ?>" data-confirm="<?= te('Sign out of Finote?') ?>" data-confirm-label="<?= te('Sign out') ?>" data-confirm-tone="primary">
                     <?= csrf_field() ?>
-                    <button type="submit" class="btn btn-ghost btn-icon btn-sm" aria-label="Sign out" title="Sign out"><i class="ti ti-logout"></i></button>
+                    <button type="submit" class="btn btn-ghost btn-icon btn-sm" aria-label="<?= te('Sign out') ?>" title="<?= te('Sign out') ?>"><i class="ti ti-logout"></i></button>
                 </form>
             </div>
         </div>
@@ -134,14 +140,14 @@ function page_start(string $title, string $active = '', array $opts = []): void
 
     <div class="main">
         <header class="topbar">
-            <button type="button" class="btn btn-ghost btn-icon topbar__menu" data-sidebar-open aria-label="Open menu"><i class="ti ti-menu-2"></i></button>
+            <button type="button" class="btn btn-ghost btn-icon topbar__menu" data-sidebar-open aria-label="<?= te('Open menu') ?>"><i class="ti ti-menu-2"></i></button>
             <div class="topbar__title">
                 <h1><?= e($title) ?></h1>
                 <?php if (!empty($opts['subtitle'])): ?><p><?= e($opts['subtitle']) ?></p><?php endif; ?>
             </div>
             <div class="topbar__actions">
                 <?= $opts['actions'] ?? '' ?>
-                <span class="topbar__date"><i class="ti ti-calendar"></i><?= e(date('D, j M Y')) ?></span>
+                <span class="topbar__date"><i class="ti ti-calendar"></i><?= e(fmt_weekday_date(today())) ?></span>
             </div>
         </header>
         <main class="page" id="main">
@@ -158,7 +164,7 @@ function page_end(array $opts = []): void
     </div>
 </div>
     <?php if ($uid && empty($startOpts['no_fab'])): ?>
-        <button type="button" class="fab" data-open="tx-modal" data-title="New transaction" aria-label="Add a transaction"><i class="ti ti-plus"></i><span>Add</span></button>
+        <button type="button" class="fab" data-open="tx-modal" data-title="<?= te('New transaction') ?>" aria-label="<?= te('Add a transaction') ?>"><i class="ti ti-plus"></i><span><?= te('Add') ?></span></button>
     <?php endif; ?>
     <?php if ($uid) { echo tabbar_html((string) ($GLOBALS['__finote_active'] ?? '')); } ?>
     <?php if ($uid) { render_tx_modal($uid); } ?>
@@ -185,15 +191,15 @@ function tabbar_html(string $active): string
     $item = static function (string $key, string $label, string $icon, string $href) use ($active): string {
         $on = $key === $active;
         return '<a class="tabbar__item' . ($on ? ' is-active' : '') . '" href="' . url($href) . '"' . ($on ? ' aria-current="page"' : '') . '>'
-            . '<i class="ti ti-' . $icon . '" aria-hidden="true"></i><span>' . $label . '</span></a>';
+            . '<i class="ti ti-' . $icon . '" aria-hidden="true"></i><span>' . e($label) . '</span></a>';
     };
     $inBar = in_array($active, ['dashboard', 'transactions', 'budgets'], true);
-    return '<nav class="tabbar" aria-label="Quick menu">'
-        . $item('dashboard', 'Home', 'smart-home', 'pages/dashboard.php')
-        . $item('transactions', 'Activity', 'arrows-exchange', 'pages/transactions.php')
-        . '<button type="button" class="tabbar__add" data-open="tx-modal" data-title="New transaction" aria-label="Add a transaction"><i class="ti ti-plus" aria-hidden="true"></i></button>'
-        . $item('budgets', 'Budgets', 'chart-donut', 'pages/budgets.php')
-        . '<button type="button" class="tabbar__item' . ($inBar ? '' : ' is-active') . '" data-sidebar-open aria-label="Open menu"><i class="ti ti-menu-2" aria-hidden="true"></i><span>Menu</span></button>'
+    return '<nav class="tabbar" aria-label="' . te('Quick menu') . '">'
+        . $item('dashboard', t('Home'), 'smart-home', 'pages/dashboard.php')
+        . $item('transactions', t('Activity'), 'arrows-exchange', 'pages/transactions.php')
+        . '<button type="button" class="tabbar__add" data-open="tx-modal" data-title="' . te('New transaction') . '" aria-label="' . te('Add a transaction') . '"><i class="ti ti-plus" aria-hidden="true"></i></button>'
+        . $item('budgets', t('Budgets'), 'chart-donut', 'pages/budgets.php')
+        . '<button type="button" class="tabbar__item' . ($inBar ? '' : ' is-active') . '" data-sidebar-open aria-label="' . te('Open menu') . '"><i class="ti ti-menu-2" aria-hidden="true"></i><span>' . te('Menu') . '</span></button>'
         . '</nav>';
 }
 
@@ -221,22 +227,22 @@ function render_tx_modal(int $uid): void
             <input type="hidden" name="transfer_id" value="" data-clear>
             <div class="modal__head">
                 <div>
-                    <h2 class="modal__title" id="tx-modal-title" data-modal-title>New transaction</h2>
-                    <p class="modal__sub">Write it down now so you don't forget.</p>
+                    <h2 class="modal__title" id="tx-modal-title" data-modal-title><?= te('New transaction') ?></h2>
+                    <p class="modal__sub"><?= te('Write it down now so you don\'t forget.') ?></p>
                 </div>
-                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close aria-label="Close"><i class="ti ti-x"></i></button>
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close aria-label="<?= te('Close') ?>"><i class="ti ti-x"></i></button>
             </div>
             <div class="modal__body form">
                 <?php if (!$accounts): ?>
-                    <div class="callout callout--warning"><i class="ti ti-alert-triangle"></i><span>Add an account first on the <a href="<?= url('pages/accounts.php') ?>">Accounts</a> page.</span></div>
+                    <div class="callout callout--warning"><i class="ti ti-alert-triangle"></i><span><?= t('Add an account first on the {link} page.', ['link' => '<a href="' . url('pages/accounts.php') . '">' . te('Accounts') . '</a>']) ?></span></div>
                 <?php endif; ?>
-                <div class="seg" role="radiogroup" aria-label="Type" data-kind-seg>
-                    <label class="seg--expense"><input type="radio" name="kind" value="expense" checked><span><i class="ti ti-arrow-up-right"></i> Expense</span></label>
-                    <label class="seg--income"><input type="radio" name="kind" value="income"><span><i class="ti ti-arrow-down-left"></i> Income</span></label>
-                    <label class="seg--transfer"><input type="radio" name="kind" value="transfer"><span><i class="ti ti-arrows-exchange"></i> Transfer</span></label>
+                <div class="seg" role="radiogroup" aria-label="<?= te('Type') ?>" data-kind-seg>
+                    <label class="seg--expense"><input type="radio" name="kind" value="expense" checked><span><i class="ti ti-arrow-up-right"></i> <?= te('Expense') ?></span></label>
+                    <label class="seg--income"><input type="radio" name="kind" value="income"><span><i class="ti ti-arrow-down-left"></i> <?= te('Income') ?></span></label>
+                    <label class="seg--transfer"><input type="radio" name="kind" value="transfer"><span><i class="ti ti-arrows-exchange"></i> <?= te('Transfer') ?></span></label>
                 </div>
                 <div class="field">
-                    <label class="label" for="tx-amount">Amount</label>
+                    <label class="label" for="tx-amount"><?= te('Amount') ?></label>
                     <div class="input-money input-money--lg"><span>Rp</span><input class="input" id="tx-amount" type="text" inputmode="numeric" autocomplete="off" name="amount" placeholder="0" data-money required></div>
                     <div class="chips">
                         <?php foreach ([10000, 25000, 50000, 100000, 500000] as $q): ?>
@@ -246,41 +252,41 @@ function render_tx_modal(int $uid): void
                 </div>
                 <div class="form-row">
                     <div class="field">
-                        <label class="label" for="tx-account" data-account-label>Account</label>
+                        <label class="label" for="tx-account" data-account-label><?= te('Account') ?></label>
                         <select class="select" id="tx-account" name="account_id" required><?= account_options($accounts) ?></select>
                     </div>
                     <div class="field" data-show-for="expense income">
-                        <label class="label" for="tx-category">Category</label>
+                        <label class="label" for="tx-category"><?= te('Category') ?></label>
                         <select class="select" id="tx-category" name="category_id">
-                            <option value="">Uncategorized</option>
+                            <option value=""><?= te('Uncategorized') ?></option>
                             <?php foreach ($cats as $c): ?>
-                                <option value="<?= (int) $c['id'] ?>" data-type="<?= e($c['type']) ?>"><?= e($c['name']) ?></option>
+                                <option value="<?= (int) $c['id'] ?>" data-type="<?= e($c['type']) ?>"><?= e(dn($c['name'])) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="field" data-show-for="transfer" hidden>
-                        <label class="label" for="tx-to">To account</label>
+                        <label class="label" for="tx-to"><?= te('To account') ?></label>
                         <select class="select" id="tx-to" name="to_account_id"><?= account_options($accounts) ?></select>
                     </div>
                 </div>
                 <div class="field" data-show-for="transfer" hidden>
-                    <label class="label" for="tx-fee">Transfer fee <small>(optional, counted as an expense)</small></label>
+                    <label class="label" for="tx-fee"><?= te('Transfer fee') ?> <small><?= te('(optional, counted as an expense)') ?></small></label>
                     <?= money_input('fee', '', 'id="tx-fee"') ?>
                 </div>
                 <div class="form-row">
                     <div class="field">
-                        <label class="label" for="tx-date">Date</label>
+                        <label class="label" for="tx-date"><?= te('Date') ?></label>
                         <input class="input" type="date" id="tx-date" name="date" value="<?= e(today()) ?>" data-default-today required>
                     </div>
                     <div class="field">
-                        <label class="label" for="tx-desc">Note <small>(optional)</small></label>
-                        <input class="input" id="tx-desc" name="description" maxlength="255" placeholder="e.g. Lunch with friends">
+                        <label class="label" for="tx-desc"><?= te('Note') ?> <small><?= te('(optional)') ?></small></label>
+                        <input class="input" id="tx-desc" name="description" maxlength="255" placeholder="<?= te('e.g. Lunch with friends') ?>">
                     </div>
                 </div>
             </div>
             <div class="modal__foot">
-                <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-                <button type="submit" class="btn btn-primary"><i class="ti ti-check"></i> Save</button>
+                <button type="button" class="btn btn-secondary" data-close><?= te('Cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><i class="ti ti-check"></i> <?= te('Save') ?></button>
             </div>
         </form>
     </div>
@@ -294,16 +300,17 @@ function render_shared_overlays(): void
     ?>
 <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 <script nonce="<?= csp_nonce() ?>">window.FINOTE_FLASH = <?= js_json(take_flashes()) ?>;</script>
+<?php if (lang() !== 'en'): ?><script type="application/json" id="finote-i18n"><?= js_json(js_strings()) ?></script><?php endif; ?>
 <div class="modal" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
         <div class="modal__body confirm">
             <span class="confirm__icon" aria-hidden="true"><i class="ti ti-alert-triangle"></i></span>
-            <h2 id="confirm-title" class="confirm__title">Are you sure?</h2>
+            <h2 id="confirm-title" class="confirm__title"><?= te('Are you sure?') ?></h2>
             <p class="confirm__text" data-confirm-text></p>
         </div>
         <div class="modal__foot">
-            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-            <button type="button" class="btn btn-danger" data-confirm-ok>Delete</button>
+            <button type="button" class="btn btn-secondary" data-close><?= te('Cancel') ?></button>
+            <button type="button" class="btn btn-danger" data-confirm-ok><?= te('Delete') ?></button>
         </div>
     </div>
 </div>
@@ -317,6 +324,7 @@ function auth_start(string $title, array $opts = []): void
     ?>
 <body class="auth-body">
 <main class="auth">
+    <div class="auth__lang"><?= lang_switch_html() ?></div>
     <?= brand_html(url('index.php'), 'brand brand--lg') ?>
     <section class="auth__panel<?= !empty($opts['wide']) ? ' auth__panel--wide' : '' ?>">
     <?php
@@ -327,7 +335,7 @@ function auth_end(bool $privacyLink = true): void
     ?>
     </section>
     <?php if ($privacyLink): ?>
-    <p class="auth__legal"><a href="<?= url('privacy.php') ?>">Privacy</a></p>
+    <p class="auth__legal"><a href="<?= url('privacy.php') ?>"><?= te('Privacy') ?></a></p>
     <?php endif; ?>
 </main>
     <?php render_shared_overlays(); ?>
@@ -416,10 +424,10 @@ function month_switcher(int $year, int $month, string $param = 'month'): string
     unset($todayQ[$param], $todayQ['page']);
     $todayLink = e($self . ($todayQ ? '?' . http_build_query($todayQ) : ''));
     return '<div class="month-switch">'
-        . '<a class="btn btn-ghost btn-icon btn-sm" href="' . $link($py, $pm) . '" aria-label="Previous month">' . icon('chevron-left') . '</a>'
+        . '<a class="btn btn-ghost btn-icon btn-sm" href="' . $link($py, $pm) . '" aria-label="' . te('Previous month') . '">' . icon('chevron-left') . '</a>'
         . '<span class="month-switch__label">' . e(month_name($month) . ' ' . $year) . '</span>'
-        . '<a class="btn btn-ghost btn-icon btn-sm" href="' . $link($ny, $nm) . '" aria-label="Next month">' . icon('chevron-right') . '</a>'
-        . ($isCurrent ? '' : '<a class="btn btn-ghost btn-sm" href="' . $todayLink . '">This month</a>')
+        . '<a class="btn btn-ghost btn-icon btn-sm" href="' . $link($ny, $nm) . '" aria-label="' . te('Next month') . '">' . icon('chevron-right') . '</a>'
+        . ($isCurrent ? '' : '<a class="btn btn-ghost btn-sm" href="' . $todayLink . '">' . te('This month') . '</a>')
         . '</div>';
 }
 
@@ -433,14 +441,14 @@ function options(array $items, $selected = null, ?string $placeholder = null): s
     return $h;
 }
 
-/** Account <select> options with live balance in the label. */
+/** Account <select> options with live balance in the label. $placeholder: English, shown translated (null: none). */
 function account_options(array $accounts, $selected = null, ?string $placeholder = 'Choose account'): string
 {
-    $h = $placeholder !== null ? '<option value="">' . e($placeholder) . '</option>' : '';
+    $h = $placeholder !== null ? '<option value="">' . te($placeholder) . '</option>' : '';
     foreach ($accounts as $a) {
         $h .= '<option value="' . (int) $a['id'] . '" data-balance="' . e((string) round((float) $a['balance'])) . '"'
             . ((string) $a['id'] === (string) $selected ? ' selected' : '') . '>'
-            . e($a['name'] . ' · ' . money($a['balance'])) . '</option>';
+            . e(dn($a['name']) . ' · ' . money($a['balance'])) . '</option>';
     }
     return $h;
 }
@@ -450,8 +458,8 @@ function color_picker(string $name, ?string $selected = 'green'): string
 {
     $h = '<div class="swatches" role="radiogroup">';
     foreach (PALETTE as $key => $label) {
-        $h .= '<label class="swatch c-' . $key . '" title="' . e($label) . '"><input type="radio" name="' . e($name) . '" value="' . $key . '"'
-            . ($key === palette_key($selected, 'green') ? ' checked' : '') . '><span></span><span class="sr-only">' . e($label) . '</span></label>';
+        $h .= '<label class="swatch c-' . $key . '" title="' . te($label) . '"><input type="radio" name="' . e($name) . '" value="' . $key . '"'
+            . ($key === palette_key($selected, 'green') ? ' checked' : '') . '><span></span><span class="sr-only">' . te($label) . '</span></label>';
     }
     return $h . '</div>';
 }
@@ -488,9 +496,9 @@ function pagination(int $page, int $pages): string
         $q['page'] = $p;
         return e($self . '?' . http_build_query($q));
     };
-    $h = '<nav class="pagination" aria-label="Pages">';
-    $h .= $page > 1 ? '<a class="btn btn-secondary btn-sm" href="' . $link($page - 1) . '">' . icon('chevron-left') . ' Previous</a>' : '<span></span>';
-    $h .= '<span class="pagination__info">Page ' . $page . ' of ' . $pages . '</span>';
-    $h .= $page < $pages ? '<a class="btn btn-secondary btn-sm" href="' . $link($page + 1) . '">Next ' . icon('chevron-right') . '</a>' : '<span></span>';
+    $h = '<nav class="pagination" aria-label="' . te('Pages') . '">';
+    $h .= $page > 1 ? '<a class="btn btn-secondary btn-sm" href="' . $link($page - 1) . '">' . icon('chevron-left') . ' ' . te('Previous') . '</a>' : '<span></span>';
+    $h .= '<span class="pagination__info">' . te('Page {page} of {pages}', ['page' => $page, 'pages' => $pages]) . '</span>';
+    $h .= $page < $pages ? '<a class="btn btn-secondary btn-sm" href="' . $link($page + 1) . '">' . te('Next') . ' ' . icon('chevron-right') . '</a>' : '<span></span>';
     return $h . '</nav>';
 }

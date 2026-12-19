@@ -536,3 +536,46 @@ a.dash-health { display: flex; }
     .tab .ti { display: none; }
     .tab { padding: 0 8px; }
 }
+/* =============================================================================
+   LANGUAGE: the EN | ID switch (sidebar, sign-in pages, landing page) and the
+   Settings -> Language card. English is the default; the choice is a cookie.
+   ============================================================================= */
+.lang-switch { display: inline-flex; align-items: center; gap: 2px; padding: 3px; flex: none; border-radius: 999px; background: rgba(255, 255, 255, .72); border: 1px solid var(--border); }
+.lang-switch a { min-width: 36px; height: 28px; padding: 0 10px; display: inline-grid; place-items: center; border-radius: 999px; color: var(--text-2); font-size: 12px; font-weight: 800; letter-spacing: .05em; line-height: 1; text-decoration: none; transition: background .15s, color .15s; -webkit-tap-highlight-color: transparent; }
+.lang-switch a:hover { color: var(--text); background: rgba(30, 127, 92, .08); }
+.lang-switch a.is-active, .lang-switch a.is-active:hover { background: var(--g-brand); color: #fff; box-shadow: 0 8px 16px -10px rgba(15, 92, 67, .9); }
+.lang-switch a:focus-visible { outline: none; box-shadow: var(--ring); }
+
+.sidebar__lang { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 999px; background: rgba(255, 255, 255, .6); border: 1px solid var(--border); }
+.sidebar__lang > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.sidebar__lang > span .ti { font-size: 18px; color: var(--primary); }
+.sidebar__lang .lang-switch { background: var(--surface); }
+
+.auth { position: relative; }
+.auth__lang { position: absolute; top: 18px; right: 18px; z-index: 2; }
+.auth__lang .lang-switch { box-shadow: 0 10px 24px -18px rgba(15, 70, 48, .5); }
+
+.dropdown__lang { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px 2px 10px; }
+.dropdown__lang > span { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--text); }
+.dropdown__lang > span .ti { font-size: 18px; color: var(--text-2); }
+
+.lang-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 230px)); gap: 16px; }
+.lang-pick__opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 22px; border: 2px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; text-decoration: none; transition: border-color .15s, box-shadow .15s; -webkit-tap-highlight-color: transparent; }
+.lang-pick__opt:hover { border-color: var(--border-strong); color: var(--text); }
+.lang-pick__opt.is-active, .lang-pick__opt.is-active:hover { border-color: var(--primary); box-shadow: var(--ring); }
+.lang-pick__opt:focus-visible { outline: none; box-shadow: var(--ring); }
+.lang-pick__code { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 14px; background: var(--primary-soft); color: var(--primary-ink); font-size: 13px; font-weight: 800; letter-spacing: .05em; }
+.lang-pick__opt.is-active .lang-pick__code { background: var(--g-brand); color: #fff; }
+.lang-pick__name { min-width: 0; line-height: 1.25; }
+.lang-pick__check { margin-left: auto; flex: none; font-size: 20px; color: var(--primary); }
+@media (max-width: 720px) {
+    .lang-pick { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .lang-pick__opt { padding: 10px; gap: 10px; border-radius: 18px; }
+    .lang-pick__code { width: 34px; height: 34px; border-radius: 12px; font-size: 12px; }
+    .lang-pick__name { font-size: 13px; }
+}
+
+[data-theme="dark"] .lang-switch { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .08); }
+[data-theme="dark"] .lang-switch a:hover { color: var(--text); background: rgba(61, 190, 139, .12); }
+[data-theme="dark"] .sidebar__lang { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .07); }
+[data-theme="dark"] .sidebar__lang .lang-switch { background: rgba(255, 255, 255, .05); }

@@ -15,16 +15,16 @@ if (is_post()) {
         $tid = input_id('transfer_id');
         if ($tid && owned('transfers', $tid, $uid)) {
             q('DELETE FROM transfers WHERE id = ? AND user_id = ?', [$tid, $uid]); // fee row cascades
-            flash('success', 'Transfer deleted.');
+            flash('success', t('Transfer deleted.'));
         } elseif ($id && ($tx = owned('transactions', $id, $uid))) {
             if ($tx['transfer_id']) {
-                flash('error', 'This is a transfer fee. Edit or delete the transfer instead.');
+                flash('error', t('This is a transfer fee. Edit or delete the transfer instead.'));
             } else {
                 q('DELETE FROM transactions WHERE id = ? AND user_id = ?', [$id, $uid]);
-                flash('success', 'Transaction deleted.');
+                flash('success', t('Transaction deleted.'));
             }
         } else {
-            flash('error', 'That entry no longer exists.');
+            flash('error', t('That entry no longer exists.'));
         }
         redirect_back('pages/transactions.php');
     }
@@ -40,13 +40,13 @@ if (is_post()) {
         $err = null;
 
         if (!in_array($kind, ['expense', 'income', 'transfer'], true)) {
-            $err = 'Choose expense, income or transfer.';
+            $err = t('Choose expense, income or transfer.');
         } elseif (!$amount || $amount <= 0) {
             $err = money_error(input('amount'));
         } elseif (!valid_date($date)) {
-            $err = 'Pick a valid date.';
+            $err = t('Pick a valid date.');
         } elseif (!owned('accounts', $accountId, $uid)) {
-            $err = 'Choose an account.';
+            $err = t('Choose an account.');
         }
 
         $catId = null;
@@ -58,18 +58,18 @@ if (is_post()) {
             if ($fee === null && trim((string) input('fee')) !== '') {
                 $err = money_error(input('fee'), 'a fee');
             } elseif (($fee ?? 0) >= $amount) {
-                $err = 'The fee must be smaller than the amount transferred.';
+                $err = t('The fee must be smaller than the amount transferred.');
             } elseif (!owned('accounts', $toId, $uid)) {
-                $err = 'Choose the account the money goes to.';
+                $err = t('Choose the account the money goes to.');
             } elseif ($toId === $accountId) {
-                $err = 'Pick two different accounts for a transfer.';
+                $err = t('Pick two different accounts for a transfer.');
             }
         } elseif (!$err) {
             $catId = input_id('category_id') ?: null;
             if ($catId) {
                 $cat = owned('categories', $catId, $uid);
                 if (!$cat || $cat['type'] !== $kind) {
-                    $err = 'That category does not match the type.';
+                    $err = t('That category does not match the type.');
                 }
             }
         }
@@ -77,11 +77,11 @@ if (is_post()) {
         if (!$err && $id) {
             $old = owned('transactions', $id, $uid);
             if (!$old || $old['transfer_id'] || $old['type'] === 'adjustment') {
-                $err = 'That transaction cannot be edited here.';
+                $err = t('That transaction cannot be edited here.');
             }
         }
         if (!$err && $tid && !owned('transfers', $tid, $uid)) {
-            $err = 'That transfer no longer exists.';
+            $err = t('That transfer no longer exists.');
         }
         if ($err) {
             flash('error', $err);
@@ -120,9 +120,9 @@ if (is_post()) {
         });
 
         $label = ['expense' => 'Expense', 'income' => 'Income', 'transfer' => 'Transfer'][$kind];
-        $msg = $label . ' of ' . money($amount) . (($id || $tid) ? ' updated.' : ' saved.');
+        $msg = t($label . ' of {amount} ' . (($id || $tid) ? 'updated.' : 'saved.'), ['amount' => money($amount)]);
         if ($date > today()) {
-            $msg .= ' It is scheduled for ' . fmt_date($date) . '.';
+            $msg .= ' ' . t('It is scheduled for {date}.', ['date' => fmt_date($date)]);
         }
         flash('success', $msg);
 
@@ -132,8 +132,8 @@ if (is_post()) {
             foreach (budget_status($uid, $y, $m) as $b) {
                 if ((int) $b['category_id'] === $catId && $b['state'] !== 'ok') {
                     flash('warning', $b['state'] === 'over'
-                        ? $b['name'] . ' budget is over by ' . money(-$b['remaining']) . '.'
-                        : $b['name'] . ' budget is ' . pct($b['pct']) . ' used. ' . money($b['remaining']) . ' left.');
+                        ? t('{category} budget is over by {amount}.', ['category' => dn($b['name']), 'amount' => money(-$b['remaining'])])
+                        : t('{category} budget is {pct} used. {amount} left.', ['category' => dn($b['name']), 'pct' => pct($b['pct']), 'amount' => money($b['remaining'])]));
                 }
             }
         }
@@ -183,9 +183,14 @@ if ($categoryF) {
     $params[] = $categoryF;
 }
 if ($search !== '') {
-    $sql .= " AND (LOWER(l.title) LIKE ? ESCAPE '!' OR LOWER(l.category) LIKE ? ESCAPE '!')";
+    // Finote's own names are stored in English: also find them by the name shown (e.g. "makan").
+    $names = data_names_matching($search);
+    $in = implode(', ', array_fill(0, count($names), '?'));
+    $sql .= " AND (LOWER(l.title) LIKE ? ESCAPE '!' OR LOWER(l.category) LIKE ? ESCAPE '!'"
+        . ($names ? " OR l.title IN ($in) OR l.category IN ($in)" : '') . ')';
     $params[] = like_param($search);
     $params[] = like_param($search);
+    array_push($params, ...$names, ...$names);
 }
 $sql .= ' ORDER BY l.date DESC, l.created_at DESC, l.ref_id DESC LIMIT 600';
 $list = rows($sql, $params);
@@ -206,35 +211,33 @@ $totals = period_totals($uid, $from, $to);
 $today = today();
 $filtered = $type || $accountF || $categoryF || $search !== '';
 
-$exportUrl = url('api/export.php', ['month' => ym($year, $month)]);
-page_start('Transactions', 'transactions', [
-    'subtitle' => 'Every rupiah in and out',
-    'actions'  => '<a class="btn btn-secondary" href="' . e($exportUrl) . '">' . icon('download') . ' Export CSV</a>'
-        . '<button type="button" class="btn btn-primary" data-open="tx-modal" data-title="New transaction">' . icon('plus') . ' New</button>',
+page_start(t('Transactions'), 'transactions', [
+    'subtitle' => t('Every rupiah in and out'),
+    'actions'  => '<button type="button" class="btn btn-primary" data-open="tx-modal" data-title="' . te('New transaction') . '">' . icon('plus') . ' ' . te('New') . '</button>',
 ]);
 ?>
 <div class="row-between wrap">
     <?= month_switcher($year, $month) ?>
-    <span class="text-sm text-3"><?= count($list) ?> entr<?= count($list) === 1 ? 'y' : 'ies' ?> shown<span class="hide-sm"> · press <kbd class="badge badge-outline">N</kbd> to add</span></span>
+    <span class="text-sm text-3"><?= e(tn(count($list), '{n} entry shown', '{n} entries shown')) ?><span class="hide-sm"> · <?= t('press {key} to add', ['key' => '<kbd class="badge badge-outline">N</kbd>']) ?></span></span>
 </div>
 
 <div class="grid grid-4">
     <div class="card stat">
-        <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span>Income</span>
+        <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Income') ?></span>
         <span class="stat__value text-income"><?= e(money($totals['income'])) ?></span>
     </div>
     <div class="card stat">
-        <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span>Spending</span>
+        <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('Spending') ?></span>
         <span class="stat__value text-expense"><?= e(money($totals['expense'])) ?></span>
     </div>
     <div class="card stat">
-        <span class="stat__label"><span class="icon-tile icon-tile--sm is-primary"><?= icon('scale') ?></span>Net</span>
+        <span class="stat__label"><span class="icon-tile icon-tile--sm is-primary"><?= icon('scale') ?></span><?= te('Net') ?></span>
         <span class="stat__value"><?= amount_html($totals['net'], 'auto') ?></span>
     </div>
     <div class="card stat">
-        <span class="stat__label"><span class="icon-tile icon-tile--sm is-warning"><?= icon('percentage') ?></span>Kept</span>
+        <span class="stat__label"><span class="icon-tile icon-tile--sm is-warning"><?= icon('percentage') ?></span><?= te('Kept') ?></span>
         <span class="stat__value"><?= $totals['savings_rate'] === null ? '-' : e(pct($totals['savings_rate'])) ?></span>
-        <span class="stat__meta">of income this month</span>
+        <span class="stat__meta"><?= te('of income this month') ?></span>
     </div>
 </div>
 
@@ -243,30 +246,30 @@ page_start('Transactions', 'transactions', [
         <input type="hidden" name="month" value="<?= e(ym($year, $month)) ?>">
         <div class="input-icon">
             <i class="ti ti-search"></i>
-            <input class="input" type="search" name="q" value="<?= e($search) ?>" placeholder="Search note or category">
+            <input class="input" type="search" name="q" value="<?= e($search) ?>" placeholder="<?= te('Search note or category') ?>">
         </div>
-        <select class="select" name="type" data-autosubmit aria-label="Type">
-            <?= options(['' => 'All types', 'expense' => 'Expenses', 'income' => 'Income', 'transfer' => 'Transfers', 'other' => 'Savings, debts, adjustments'], $type) ?>
+        <select class="select" name="type" data-autosubmit aria-label="<?= te('Type') ?>">
+            <?= options(['' => t('All types'), 'expense' => t('Expenses'), 'income' => t('Income'), 'transfer' => t('Transfers'), 'other' => t('Savings, debts, adjustments')], $type) ?>
         </select>
-        <select class="select" name="account" data-autosubmit aria-label="Account">
-            <?= options(array_map('strval', $accountNames), $accountF ?: '', 'All accounts') ?>
+        <select class="select" name="account" data-autosubmit aria-label="<?= te('Account') ?>">
+            <?= options(array_map(fn($n) => dn((string) $n), $accountNames), $accountF ?: '', t('All accounts')) ?>
         </select>
-        <select class="select" name="category" data-autosubmit aria-label="Category">
-            <option value="">All categories</option>
+        <select class="select" name="category" data-autosubmit aria-label="<?= te('Category') ?>">
+            <option value=""><?= te('All categories') ?></option>
             <?php foreach ($cats as $c): ?>
-                <option value="<?= (int) $c['id'] ?>"<?= (int) $c['id'] === $categoryF ? ' selected' : '' ?>><?= e($c['name']) ?> (<?= e($c['type']) ?>)</option>
+                <option value="<?= (int) $c['id'] ?>"<?= (int) $c['id'] === $categoryF ? ' selected' : '' ?>><?= e(dn($c['name'])) ?> (<?= te($c['type'] === 'income' ? 'income' : 'expense') ?>)</option>
             <?php endforeach; ?>
         </select>
-        <button class="btn btn-secondary" type="submit"><?= icon('filter') ?> Apply</button>
-        <?php if ($filtered): ?><a class="btn btn-ghost" href="?month=<?= e(ym($year, $month)) ?>">Clear</a><?php endif; ?>
+        <button class="btn btn-secondary" type="submit"><?= icon('filter') ?> <?= te('Apply') ?></button>
+        <?php if ($filtered): ?><a class="btn btn-ghost" href="?month=<?= e(ym($year, $month)) ?>"><?= te('Clear') ?></a><?php endif; ?>
     </form>
 </div>
 
 <div class="card">
     <?php if (!$list): ?>
-        <?= empty_state('receipt-off', $filtered ? 'Nothing matches these filters' : 'No transactions this month',
-            $filtered ? 'Try another filter or clear the search.' : 'Add your first expense or income for ' . month_name($month) . '.',
-            '<button type="button" class="btn btn-primary" data-open="tx-modal" data-title="New transaction">' . icon('plus') . ' Add transaction</button>') ?>
+        <?= empty_state('receipt-off', t($filtered ? 'Nothing matches these filters' : 'No transactions this month'),
+            $filtered ? t('Try another filter or clear the search.') : t('Add your first expense or income for {month}.', ['month' => month_name($month)]),
+            '<button type="button" class="btn btn-primary" data-open="tx-modal" data-title="' . te('New transaction') . '">' . icon('plus') . ' ' . te('Add transaction') . '</button>') ?>
     <?php else: ?>
         <div class="list">
         <?php foreach ($groups as $date => $items):
@@ -278,7 +281,7 @@ page_start('Transactions', 'transactions', [
             } ?>
             <div class="list-group">
                 <div class="list-group__head">
-                    <span><?= e(fmt_day($date)) ?><?= $date > $today ? ' · scheduled' : '' ?></span>
+                    <span><?= e(fmt_day($date)) ?><?= $date > $today ? ' · ' . te('scheduled') : '' ?></span>
                     <span><?= $dayNet != 0 ? amount_html($dayNet, 'auto') : '' ?></span>
                 </div>
                 <?php foreach ($items as $r):
@@ -300,42 +303,42 @@ page_start('Transactions', 'transactions', [
                     }
                     if ($isTransfer) {
                         $tile = '<span class="icon-tile icon-tile--md is-primary">' . icon('arrows-exchange') . '</span>';
-                        $meta = e($r['account_name'] . ' → ' . ($r['other_account_name'] ?? '?'));
+                        $meta = e(dn($r['account_name']) . ' → ' . dn($r['other_account_name'] ?? '?'));
                         $amountHtml = amount_html(-$delta, 'transfer', false);
                     } elseif ($r['src'] === 'tx') {
                         $tile = $r['kind'] === 'adjustment' ? '<span class="icon-tile icon-tile--md is-neutral">' . icon('adjustments') . '</span>'
                             : icon_tile($r['icon'] ?: 'tag', $r['color'] ?: 'slate');
-                        $meta = e($r['category'] ?? ($r['kind'] === 'adjustment' ? 'Adjustment' : 'Uncategorized')) . '<span class="sep"></span>' . e($r['account_name']);
+                        $meta = e($r['category'] !== null ? dn($r['category']) : t($r['kind'] === 'adjustment' ? 'Adjustment' : 'Uncategorized')) . '<span class="sep"></span>' . e(dn($r['account_name']));
                         $amountHtml = amount_html($delta, $r['kind'] === 'adjustment' ? 'neutral' : $r['kind']);
                     } else {
                         $tile = $r['src'] === 'saving' ? icon_tile($r['icon'] ?: 'pig-money', $r['color'] ?: 'teal') : '<span class="icon-tile icon-tile--md is-warning">' . icon('file-invoice') . '</span>';
-                        $meta = e(ledger_kind_label($r['kind'])) . '<span class="sep"></span>' . e($r['account_name']);
+                        $meta = e(ledger_kind_label($r['kind'])) . '<span class="sep"></span>' . e(dn($r['account_name']));
                         $amountHtml = amount_html($delta, 'neutral');
                     } ?>
                     <div class="list-row<?= $scheduled ? ' is-scheduled' : '' ?>">
                         <?= $tile ?>
                         <div class="list-row__main">
-                            <span class="list-row__title"><?= e($r['title']) ?></span>
-                            <span class="list-row__meta"><?= $meta ?><?= $isFee ? '<span class="sep"></span>transfer fee' : '' ?></span>
+                            <span class="list-row__title"><?= e(dn($r['title'])) ?></span>
+                            <span class="list-row__meta"><?= $meta ?><?= $isFee ? '<span class="sep"></span>' . te('transfer fee') : '' ?></span>
                         </div>
                         <div class="list-row__actions">
                             <?php if ($fill): ?>
-                                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-open="tx-modal" data-title="Edit <?= $isTransfer ? 'transfer' : 'transaction' ?>" data-fill='<?= attr_json($fill) ?>' aria-label="Edit"><?= icon('pencil') ?></button>
-                                <form method="post" class="inline-form" data-confirm="Delete this <?= $isTransfer ? 'transfer' : 'transaction' ?>? Balances will be recalculated.">
+                                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-open="tx-modal" data-title="<?= te($isTransfer ? 'Edit transfer' : 'Edit transaction') ?>" data-fill='<?= attr_json($fill) ?>' aria-label="<?= te('Edit') ?>"><?= icon('pencil') ?></button>
+                                <form method="post" class="inline-form" data-confirm="<?= te($isTransfer ? 'Delete this transfer? Balances will be recalculated.' : 'Delete this transaction? Balances will be recalculated.') ?>">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="action" value="delete">
                                     <?php foreach ($deleteFields as $k => $v): ?><input type="hidden" name="<?= e($k) ?>" value="<?= (int) $v ?>"><?php endforeach; ?>
-                                    <button type="submit" class="btn btn-danger-ghost btn-icon btn-sm" aria-label="Delete"><?= icon('trash') ?></button>
+                                    <button type="submit" class="btn btn-danger-ghost btn-icon btn-sm" aria-label="<?= te('Delete') ?>"><?= icon('trash') ?></button>
                                 </form>
                             <?php elseif ($r['src'] === 'saving'): ?>
-                                <a class="btn btn-ghost btn-sm" href="<?= url('pages/savings.php', ['goal' => $r['goal_id']]) ?>">Open goal</a>
+                                <a class="btn btn-ghost btn-sm" href="<?= url('pages/savings.php', ['goal' => $r['goal_id']]) ?>"><?= te('Open goal') ?></a>
                             <?php elseif ($r['src'] === 'debt'): ?>
-                                <a class="btn btn-ghost btn-sm" href="<?= url('pages/debt-detail.php', ['id' => $r['debt_id']]) ?>">Open</a>
+                                <a class="btn btn-ghost btn-sm" href="<?= url('pages/debt-detail.php', ['id' => $r['debt_id']]) ?>"><?= te('Open') ?></a>
                             <?php endif; ?>
                         </div>
                         <div class="list-row__end">
                             <?= $amountHtml ?>
-                            <?php if ($scheduled): ?><?= badge('Scheduled', 'neutral', 'clock') ?><?php endif; ?>
+                            <?php if ($scheduled): ?><?= badge(t('Scheduled'), 'neutral', 'clock') ?><?php endif; ?>
                         </div>
                     </div>
                 <?php endforeach; ?>
