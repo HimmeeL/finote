@@ -21,8 +21,8 @@ Features:
   cushion and debt load, each with a tip; a 50/30/20 check; an emergency-fund target; a savings simulator.
 - **Dashboard**: money-flow diagram (income splitting into categories), insights (month-end forecast,
   change vs the same day last month, biggest category and expense), safe to spend per day.
-- **English and Indonesian**: English by default; the *EN | ID* switch (sign-in pages, landing page,
-  sidebar, Settings -> Language) remembers the choice in a cookie for a year. Every sign-in opens the Dashboard.
+- **English and Indonesian**: English by default; *Settings -> Language* inside the app, an *EN | ID*
+  switch on the landing and sign-in pages. The choice is kept in a cookie for a year. Every sign-in opens the Dashboard.
 - **Reports**: monthly/yearly view, spending-pace chart vs last month, spending calendar heatmap with
   no-spend days, category comparison, biggest expenses, print button.
 - **Budgets**: copy last month, suggested budgets from your 3-month average.

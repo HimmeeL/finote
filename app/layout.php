@@ -119,7 +119,6 @@ function page_start(string $title, string $active = '', array $opts = []): void
             <?= e($tip[1]) ?>
         </div>
         <div class="sidebar__foot">
-            <div class="sidebar__lang"><span><i class="ti ti-language" aria-hidden="true"></i><?= te('Language') ?></span><?= lang_switch_html() ?></div>
             <a href="<?= url('pages/profile.php') ?>" class="nav__item<?= $active === 'profile' ? ' is-active' : '' ?>">
                 <i class="ti ti-settings" aria-hidden="true"></i><span><?= te('Settings') ?></span>
             </a>

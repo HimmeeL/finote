@@ -537,19 +537,14 @@ a.dash-health { display: flex; }
     .tab { padding: 0 8px; }
 }
 /* =============================================================================
-   LANGUAGE: the EN | ID switch (sidebar, sign-in pages, landing page) and the
-   Settings -> Language card. English is the default; the choice is a cookie.
+   LANGUAGE: the EN | ID switch (sign-in pages, landing page) and, inside the
+   app, the Settings -> Language card. English is the default; the choice is a cookie.
    ============================================================================= */
 .lang-switch { display: inline-flex; align-items: center; gap: 2px; padding: 3px; flex: none; border-radius: 999px; background: rgba(255, 255, 255, .72); border: 1px solid var(--border); }
 .lang-switch a { min-width: 36px; height: 28px; padding: 0 10px; display: inline-grid; place-items: center; border-radius: 999px; color: var(--text-2); font-size: 12px; font-weight: 800; letter-spacing: .05em; line-height: 1; text-decoration: none; transition: background .15s, color .15s; -webkit-tap-highlight-color: transparent; }
 .lang-switch a:hover { color: var(--text); background: rgba(30, 127, 92, .08); }
 .lang-switch a.is-active, .lang-switch a.is-active:hover { background: var(--g-brand); color: #fff; box-shadow: 0 8px 16px -10px rgba(15, 92, 67, .9); }
 .lang-switch a:focus-visible { outline: none; box-shadow: var(--ring); }
-
-.sidebar__lang { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 999px; background: rgba(255, 255, 255, .6); border: 1px solid var(--border); }
-.sidebar__lang > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
-.sidebar__lang > span .ti { font-size: 18px; color: var(--primary); }
-.sidebar__lang .lang-switch { background: var(--surface); }
 
 .auth { position: relative; }
 .auth__lang { position: absolute; top: 18px; right: 18px; z-index: 2; }
@@ -574,8 +569,3 @@ a.dash-health { display: flex; }
     .lang-pick__code { width: 34px; height: 34px; border-radius: 12px; font-size: 12px; }
     .lang-pick__name { font-size: 13px; }
 }
-
-[data-theme="dark"] .lang-switch { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .08); }
-[data-theme="dark"] .lang-switch a:hover { color: var(--text); background: rgba(61, 190, 139, .12); }
-[data-theme="dark"] .sidebar__lang { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .07); }
-[data-theme="dark"] .sidebar__lang .lang-switch { background: rgba(255, 255, 255, .05); }
