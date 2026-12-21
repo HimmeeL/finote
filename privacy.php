@@ -33,11 +33,15 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                     menebak-nebak kata sandi. Catatan ini dihapus setelah satu hari.</li>
                 <li><strong>Reset kata sandi:</strong> kode 6 digit hanya disimpan sebagai hash dan hanya bisa dipakai
                     sekali, selama 10 menit. Email reset dikirim lewat Gmail.</li>
+                <li><strong>Aplikasi AI:</strong> kalau kamu menyambungkan aplikasi AI seperti Claude (Pengaturan → AI),
+                    aplikasi itu hanya bisa membaca dan mencatat data Finote-mu setelah kamu menekan Izinkan. Finote menyimpan
+                    nama aplikasinya, kapan terakhir dipakai, dan hash token aksesnya. Yang dilihat aplikasi itu diurus oleh
+                    pembuatnya menurut kebijakan privasinya sendiri. Kamu bisa memutusnya kapan saja.</li>
             </ul>
 
             <h2>Cookie</h2>
-            <p>Satu cookie menjaga kamu tetap masuk. Cookie kedua hanya dipasang kalau kamu mencentang “Ingat saya”;
-                cookie ini berlaku 7 hari dan Finote hanya menyimpan hash-nya. Cookie ketiga mengingat bahasa yang kamu
+            <p>Satu cookie menjaga kamu tetap masuk. Cookie kedua hanya dipasang kalau kamu mencentang “Tetap masuk”;
+                cookie ini membuatmu tetap masuk sampai kamu keluar, dan Finote hanya menyimpan hash-nya. Cookie ketiga mengingat bahasa yang kamu
                 pilih, kalau kamu memilihnya. Tidak ada cookie iklan atau pelacakan.</p>
 
             <h2>Tempat datamu disimpan</h2>
@@ -77,11 +81,15 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                     guessing. These notes are removed after one day.</li>
                 <li><strong>Password reset:</strong> the 6-digit code is stored only as a hash and works once, for
                     10 minutes. Reset emails are sent through Gmail.</li>
+                <li><strong>AI apps:</strong> if you connect an AI app such as Claude (Settings → AI), it can read and
+                    record your Finote data only after you press Allow. Finote keeps the app's name, when it was last
+                    used and a hash of its access token. What the app sees is handled by its maker under its own
+                    privacy policy. You can disconnect it any time.</li>
             </ul>
 
             <h2>Cookies</h2>
-            <p>One cookie keeps you signed in. A second one is set only when you tick “Remember me”; it lasts
-                7 days and Finote stores only a hash of it. A third one remembers the language you picked, if you
+            <p>One cookie keeps you signed in. A second one is set only when you tick “Keep me signed in”; it keeps
+                you signed in until you sign out, and Finote stores only a hash of it. A third one remembers the language you picked, if you
                 pick one. There are no advertising or tracking cookies.</p>
 
             <h2>Where your data lives</h2>

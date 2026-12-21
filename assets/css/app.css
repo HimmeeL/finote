@@ -647,6 +647,33 @@ body.modal-open { overflow: hidden; }
 /* .input.input--code: stays 22px where phones set fields to 16px (22px doesn't zoom either) */
 .input.input--code { font-size: 22px; font-weight: 700; letter-spacing: .32em; text-align: center; font-variant-numeric: tabular-nums; }
 .input--code::placeholder { letter-spacing: .32em; opacity: .35; }
+/* "Allow access" page for an AI app (oauth/authorize.php) */
+.consent__head { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.consent__icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 10px; border-radius: 16px; background: var(--primary-soft); color: var(--primary-ink); font-size: 26px; }
+.consent__app { color: var(--primary-ink); overflow-wrap: anywhere; }
+.consent__list { list-style: none; display: flex; flex-direction: column; gap: 10px; padding: 0; margin: 0; }
+.consent__list li { display: flex; gap: 10px; align-items: flex-start; color: var(--text-2); font-size: 14px; }
+.consent__list .ti { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--surface-3); color: var(--text); font-size: 16px; }
+.consent__list span { padding-top: 4px; }
+.consent__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.consent__actions .btn-lg { margin-top: 0; }
+/* Settings -> AI */
+.copy-field { display: flex; gap: 8px; flex-wrap: wrap; }
+.copy-field .input { flex: 1 1 240px; min-width: 0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+.ai-steps__title { font-size: 14px; font-weight: 800; }
+.ai-steps { list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 10px; padding: 0; margin: 0; }
+.ai-steps li { counter-increment: step; position: relative; padding-left: 36px; color: var(--text-2); line-height: 1.55; }
+.ai-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); font-size: 12px; font-weight: 800; }
+.ai-steps strong { color: var(--text); }
+.ai-steps q { color: var(--text); font-style: italic; }
+/* Settings -> AI: connected apps (a narrow column: everything stacks beside the icon) */
+.ai-app { align-items: flex-start; }
+.ai-app .list-row__main { gap: 3px; }
+.ai-app .list-row__title { white-space: normal; overflow-wrap: anywhere; }
+.ai-app__where { font-size: 13px; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+.ai-app .list-row__meta { white-space: normal; }
+.ai-app__action { margin-top: 8px; }
+.code-line { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-3); color: var(--text); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nowrap { white-space: nowrap; }
 /* "Continue with Google": Google's own look (its branding guidelines): white, a grey outline, dark
    text in Roboto Medium, and the four-colour G on white. The shape is a pill like Finote's buttons. */

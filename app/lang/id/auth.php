@@ -15,7 +15,7 @@ return [
     'you@email.com' => 'kamu@email.com',
     'Password' => 'Kata sandi',
     'Your password' => 'Kata sandimu',
-    'Remember me for 7 days' => 'Ingat saya selama 7 hari',
+    'Keep me signed in' => 'Tetap masuk',
     'Forgot password?' => 'Lupa kata sandi?',
     'or' => 'atau',
     'New to Finote?' => 'Baru di Finote?',

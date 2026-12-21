@@ -132,6 +132,24 @@ function csp_nonce(): string
     return $nonce ??= base64_encode(random_bytes(18));
 }
 
+/**
+ * The Content-Security-Policy header. Scripts: only Finote's own files, Chart.js, and inline blocks
+ * carrying this response's nonce, so injected markup could never run JavaScript.
+ * $formTargets: more sites a form on this page may send the browser to (the "Allow access" page
+ * of an AI app sends it back to that app). Calling it again replaces the header.
+ */
+function send_csp(array $formTargets = []): void
+{
+    // form-action: Finote's own forms, plus the redirect of "Continue with Google" to Google's sign-in page
+    $form = array_merge(["'self'", 'https://accounts.google.com'], google_test_server() !== '' ? [google_test_server()] : [], $formTargets);
+    header("Content-Security-Policy: default-src 'self'; "
+        . "script-src 'self' 'nonce-" . csp_nonce() . "' " . CDN_CHARTS . '; '
+        . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com " . CDN_ICONS_DIR . '; '
+        . "font-src 'self' data: https://fonts.gstatic.com " . CDN_ICONS_DIR . '; '
+        . "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; "
+        . "frame-ancestors 'none'; base-uri 'self'; form-action " . implode(' ', $form) . "; object-src 'none'");
+}
+
 // Security headers for every page.
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
     if (is_https()) {
@@ -140,16 +158,7 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
-    // Scripts: only Finote's own files, Chart.js, and inline blocks carrying this response's nonce,
-    // so injected markup could never run JavaScript.
-    header("Content-Security-Policy: default-src 'self'; "
-        . "script-src 'self' 'nonce-" . csp_nonce() . "' " . CDN_CHARTS . '; '
-        . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com " . CDN_ICONS_DIR . '; '
-        . "font-src 'self' data: https://fonts.gstatic.com " . CDN_ICONS_DIR . '; '
-        . "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; "
-        // form-action: Finote's own forms, plus the redirect of "Continue with Google" to Google's sign-in page
-        . "frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com"
-        . (google_test_server() !== '' ? ' ' . google_test_server() : '') . "; object-src 'none'");
+    send_csp();
 }
 
 // ---------------------------------------------------------------------------
@@ -403,6 +412,19 @@ function redirect_back(string $fallback = 'pages/dashboard.php'): never
 // ---------------------------------------------------------------------------
 // Output helpers
 // ---------------------------------------------------------------------------
+/** Base64url without padding (tokens, PKCE, JSON Web Tokens). */
+function b64url(string $bytes): string
+{
+    return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+}
+
+/** The bytes of a base64url text, or '' when it isn't one. */
+function b64url_decode(string $s): string
+{
+    $s = strtr($s, '-_', '+/');
+    return (string) base64_decode($s . str_repeat('=', (4 - strlen($s) % 4) % 4), true);
+}
+
 function e($value): string
 {
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
@@ -650,7 +672,8 @@ function clear_old(): void
 const SESSION_IDLE = 7200;   // a session ends after 2 hours without activity
 const SESSION_MAX  = 43200;  // and 12 hours after it began, whatever happens
                              // (with "Remember me" a new one then starts by itself, see below)
-const REMEMBER_DAYS = 7;     // "Remember me" lasts 7 days from sign-in (visits don't extend it), or until Sign out
+const REMEMBER_DAYS = 400;   // "Remember me" lasts until Sign out: use moves its end 400 days ahead again
+                             // (the longest a browser keeps a cookie)
 
 /**
  * Ties a signed-in session to this database and to the user's current password: changing or
@@ -707,6 +730,7 @@ function refresh_session_auth(int $userId): void
     $_SESSION['seen_at'] = time();
     // "Remember me" tokens made with the old password stop working everywhere; this device gets a new one.
     remember_try(fn () => remember_forget_all($userId));
+    remember_try(fn () => ai_forget_all($userId));   // AI apps connect again too
     if ($remembered) {
         remember_try(fn () => remember_issue($userId));
     } else {
@@ -732,8 +756,23 @@ function require_login(): array
 function guest_only(): void
 {
     if (current_user()) {
-        redirect('pages/dashboard.php');
+        redirect_after_login();
     }
+}
+
+/**
+ * Where a sign-in goes: the Dashboard, or back to an AI app's "Allow access" page when that page
+ * sent the visitor to sign in first (oauth/authorize.php keeps its address for 30 minutes).
+ */
+function redirect_after_login(): never
+{
+    $next = $_SESSION['after_login'] ?? null;
+    unset($_SESSION['after_login']);
+    if (is_array($next) && time() - (int) ($next['at'] ?? 0) < 1800
+        && is_string($next['path'] ?? null) && str_starts_with($next['path'], 'oauth/authorize.php?')) {
+        redirect($next['path']);
+    }
+    redirect('pages/dashboard.php');
 }
 
 function login_user(array $user, bool $remember = false): void
@@ -763,13 +802,14 @@ function logout_user(): void
 }
 
 // ---------------------------------------------------------------------------
-// "Remember me": stay signed in on this device for 7 days (or until Sign out)
+// "Remember me": stay signed in on this device until Sign out
 // ---------------------------------------------------------------------------
 // The browser keeps a random "selector.validator" in an HttpOnly cookie. The database keeps the
 // selector and only the SHA-256 hash of the validator, so a copy of the table cannot sign anyone
-// in. A token stops working on Sign out, when the password is changed or reset (it is tied to
-// the password like a session), and REMEMBER_DAYS days after the sign-in: visits don't extend it, so
-// after a week everyone signs in again (a lecturer's advice: long-lived tokens are a risk).
+// in. A token stops working on Sign out and when the password is changed or reset (it is tied to
+// the password like a session). Finote is now used by its owner on their own devices, so (their
+// choice, 2026-12-21) a token has no fixed end: using it, at most once a day, moves its end
+// REMEMBER_DAYS days ahead again. Only a device left unused for that long has to sign in again.
 
 /**
  * Remember me is a convenience: if its database work fails, signing in and out still work (the
@@ -824,8 +864,8 @@ function missing_table(PDOException $e): bool
 }
 
 /**
- * Tables added after the first release (remember_tokens, reset_codes, google_accounts) make themselves the first
- * time they are needed, so an existing database needs no manual step. q() on such a table: if it
+ * Tables added after the first release (remember_tokens, reset_codes, google_accounts, ai_grants) make
+ * themselves the first time they are needed, so an existing database needs no manual step. q() on such a table: if it
  * isn't there yet, it is made and the query runs again.
  */
 function auto_q(string $table, string $sql, array $params = []): PDOStatement
@@ -930,6 +970,61 @@ function auto_table_create(string $table): void
                 CONSTRAINT fk_ga_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             SQL],
+        // AI apps the user allowed in (app/ai.php). Only SHA-256 hashes of codes and tokens are kept.
+        'ai_grants' => $pg ? [<<<'SQL'
+            CREATE TABLE IF NOT EXISTS ai_grants (
+                id                 INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                user_id            INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                client_key         CHAR(64) NOT NULL,
+                client_name        VARCHAR(100) NOT NULL,
+                redirect_uri       VARCHAR(255) NOT NULL,
+                resource           VARCHAR(255) NOT NULL,
+                code_hash          CHAR(64) NULL UNIQUE,
+                code_challenge     VARCHAR(128) NULL,
+                code_expires_at    TIMESTAMP NULL,
+                access_hash        CHAR(64) NULL UNIQUE,
+                access_expires_at  TIMESTAMP NULL,
+                access_used_at     TIMESTAMP NULL,
+                refresh_hash       CHAR(64) NULL UNIQUE,
+                prev_refresh_hash  CHAR(64) NULL,
+                window_at          TIMESTAMP NULL,
+                window_calls       INTEGER NOT NULL DEFAULT 0,
+                created_at         TIMESTAMP NOT NULL,
+                connected_at       TIMESTAMP NULL,
+                last_used_at       TIMESTAMP NULL
+            )
+            SQL,
+            'CREATE INDEX IF NOT EXISTS idx_ag_user ON ai_grants (user_id)',
+            'CREATE INDEX IF NOT EXISTS idx_ag_prev ON ai_grants (prev_refresh_hash)',
+        ] : [<<<'SQL'
+            CREATE TABLE IF NOT EXISTS ai_grants (
+                id                 INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+                user_id            INT UNSIGNED NOT NULL,
+                client_key         CHAR(64) NOT NULL,
+                client_name        VARCHAR(100) NOT NULL,
+                redirect_uri       VARCHAR(255) NOT NULL,
+                resource           VARCHAR(255) NOT NULL,
+                code_hash          CHAR(64) NULL,
+                code_challenge     VARCHAR(128) NULL,
+                code_expires_at    DATETIME NULL,
+                access_hash        CHAR(64) NULL,
+                access_expires_at  DATETIME NULL,
+                access_used_at     DATETIME NULL,
+                refresh_hash       CHAR(64) NULL,
+                prev_refresh_hash  CHAR(64) NULL,
+                window_at          DATETIME NULL,
+                window_calls       INT UNSIGNED NOT NULL DEFAULT 0,
+                created_at         DATETIME NOT NULL,
+                connected_at       DATETIME NULL,
+                last_used_at       DATETIME NULL,
+                UNIQUE KEY uq_ag_code (code_hash),
+                UNIQUE KEY uq_ag_access (access_hash),
+                UNIQUE KEY uq_ag_refresh (refresh_hash),
+                KEY idx_ag_user (user_id),
+                KEY idx_ag_prev (prev_refresh_hash),
+                CONSTRAINT fk_ag_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            SQL],
     ][$table] ?? null;
     if ($ddl === null) {
         throw new InvalidArgumentException("No definition for table $table");
@@ -996,7 +1091,7 @@ function remember_resume(): ?array
     $good = $t
         && hash_equals((string) $t['validator_hash'], hash('sha256', $validator))
         && strtotime((string) $t['expires_at']) > $now
-        // a token from when Remember me lasted 30 days: its end date is too far away, so it ends now
+        // never further away than a renewal can put it
         && strtotime((string) $t['expires_at']) <= $now + REMEMBER_DAYS * 86400 + 3600
         && hash_equals((string) $t['fp'], session_fingerprint((int) $t['user_id'], (string) $t['password']));
     if (!$good) {
@@ -1006,9 +1101,11 @@ function remember_resume(): ?array
         }
         return null;
     }
-    // The end date stays where it is (7 days after the sign-in); only the last use is noted, once a day.
+    // In use: once a day the end moves REMEMBER_DAYS days ahead again, in the database and the cookie.
     if (strtotime((string) ($t['last_used_at'] ?? '')) < $now - 86400) {
-        q('UPDATE remember_tokens SET last_used_at = ? WHERE id = ?', [now_dt(), $t['token_id']]);
+        $expires = $now + REMEMBER_DAYS * 86400;
+        q('UPDATE remember_tokens SET last_used_at = ?, expires_at = ? WHERE id = ?', [now_dt(), date('Y-m-d H:i:s', $expires), $t['token_id']]);
+        remember_set_cookie($selector . '.' . $validator, $expires);
     }
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int) $t['user_id'];
@@ -1040,6 +1137,18 @@ function remember_forget_all(int $userId): void
 {
     try {
         q('DELETE FROM remember_tokens WHERE user_id = ?', [$userId]);
+    } catch (PDOException $e) {
+        if (!missing_table($e)) {
+            throw $e;
+        }
+    }
+}
+
+/** Every AI app connected to this account is disconnected (password changed or reset; see app/ai.php). */
+function ai_forget_all(int $userId): void
+{
+    try {
+        q('DELETE FROM ai_grants WHERE user_id = ?', [$userId]);
     } catch (PDOException $e) {
         if (!missing_table($e)) {
             throw $e;

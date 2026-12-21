@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/google.php';
+require __DIR__ . '/../app/ai.php';
 $user = require_login();
 $uid = (int) $user['id'];
 // An account made with "Sign in with Google" has no password until one is set. Where a password
@@ -105,11 +106,17 @@ if (is_post()) {
             unset($_SESSION['google_ok']);
             flash('success', t('Google is disconnected. Sign in with your email and password.'));
         }
+    } elseif ($action === 'ai_disconnect') {   // Settings -> AI: that app's tokens stop working
+        if (ai_disconnect($uid, input_id('id'))) {
+            flash('success', t('Disconnected. That app can no longer use your Finote.'));
+        } else {
+            flash('info', t('That app was already disconnected.'));
+        }
     }
     redirect('pages/profile.php', input('tab') ? ['tab' => input('tab')] : []);
 }
 
-$tab = in_array(input('tab'), ['profile', 'categories', 'security'], true) ? input('tab') : 'profile';
+$tab = in_array(input('tab'), ['profile', 'categories', 'security', 'ai'], true) ? input('tab') : 'profile';
 $cats = categories_for($uid);
 $usage = [];
 foreach (rows('SELECT category_id, COUNT(*) n FROM transactions WHERE user_id = ? AND category_id IS NOT NULL GROUP BY category_id', [$uid]) as $r) {
@@ -122,7 +129,10 @@ $gReady = google_ready();
 $gLink = google_link_of($uid);
 $gFresh = google_recent();
 
-page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories and security'), 'google_font' => $gReady]);
+$aiApps = $tab === 'ai' ? ai_connections($uid) : [];
+$mcpUrl = ai_mcp_url();
+
+page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories, security and AI apps'), 'google_font' => $gReady]);
 ?>
 <?php if ($gReady): /* the Google buttons below submit this form */ ?>
 <form method="post" id="google-form" hidden><?= csrf_field() ?><input type="hidden" name="action" value="google"><input type="hidden" name="tab" value="<?= e($tab) ?>"></form>
@@ -131,6 +141,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories 
     <a class="tab<?= $tab === 'profile' ? ' is-active' : '' ?>" href="?tab=profile"><?= icon('user') ?> <?= te('Profile') ?></a>
     <a class="tab<?= $tab === 'categories' ? ' is-active' : '' ?>" href="?tab=categories"><?= icon('category') ?> <?= te('Categories') ?> <span class="count"><?= count($cats) ?></span></a>
     <a class="tab<?= $tab === 'security' ? ' is-active' : '' ?>" href="?tab=security"><?= icon('lock') ?> <?= te('Security') ?></a>
+    <a class="tab<?= $tab === 'ai' ? ' is-active' : '' ?>" href="?tab=ai"><?= icon('sparkles') ?> <?= te('AI') ?></a>
 </nav>
 
 <?php if ($tab === 'profile'): ?>
@@ -274,6 +285,79 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories 
                     <button type="submit" class="btn btn-primary"><?= icon('check') ?> <?= te('Save') ?></button>
                 </div>
             </form>
+        </div>
+    </div>
+
+<?php elseif ($tab === 'ai'): ?>
+    <?php /* AI apps (MCP): app/ai.php, app/mcp.php */ ?>
+    <div class="grid grid-main">
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2 class="card__title"><?= icon('sparkles') ?> <?= te('Use Finote from an AI app') ?></h2>
+                    <p class="card__sub"><?= te('Ask Claude to record your income and expenses, or to answer questions about your money. It works only after you allow it, and only on your Finote.') ?></p>
+                </div>
+            </div>
+            <div class="card__body stack-lg">
+                <div class="field">
+                    <label class="label" for="mcp-url"><?= te('Connector address') ?></label>
+                    <div class="copy-field">
+                        <input class="input" id="mcp-url" value="<?= e($mcpUrl) ?>" readonly spellcheck="false">
+                        <button type="button" class="btn btn-secondary" data-copy="mcp-url"><?= icon('copy') ?> <?= te('Copy') ?></button>
+                    </div>
+                    <?php if (preg_match('#^http://(localhost|127\.0\.0\.1)[:/]#', $mcpUrl)): ?>
+                    <span class="hint"><?= te('This Finote runs on your computer, so only apps on this computer, such as Claude Code, can reach it.') ?></span>
+                    <?php endif; ?>
+                </div>
+                <div class="stack-sm">
+                    <h3 class="ai-steps__title"><?= te('Claude on the web, desktop or phone') ?></h3>
+                    <ol class="ai-steps">
+                        <li><?= t('Open <strong>Settings → Connectors</strong> and choose <strong>Add custom connector</strong>.') ?></li>
+                        <li><?= te('Name it Finote, paste the address above and add it.') ?></li>
+                        <li><?= te('Press Connect, sign in to Finote if asked, then press Allow.') ?></li>
+                        <li><?= te('In a chat, turn on Finote and ask, for example:') ?> <q><?= te('Record lunch, 35,000 from Cash.') ?></q></li>
+                    </ol>
+                </div>
+                <div class="stack-sm">
+                    <h3 class="ai-steps__title"><?= te('Claude Code') ?></h3>
+                    <pre class="code-line"><code>claude mcp add --transport http finote <?= e($mcpUrl) ?></code></pre>
+                    <span class="hint"><?= te('Then type /mcp in Claude Code and choose Authenticate.') ?></span>
+                </div>
+                <?php if (getenv('RENDER')): /* Render's free plan */ ?>
+                <div class="callout" role="note"><?= icon('moon') ?><span><?= te('Finote\'s free server sleeps after 15 minutes without visitors. If the AI app can\'t reach Finote, open Finote in your browser, wait a minute, and try again.') ?></span></div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2 class="card__title"><?= icon('plug-connected') ?> <?= te('Connected apps') ?></h2>
+                    <p class="card__sub"><?= te('They can see your accounts, transactions, budgets, goals and debts, and add, change or delete income, expenses and transfers. Changing your password disconnects them all.') ?></p>
+                </div>
+            </div>
+            <?php if (!$aiApps): ?>
+                <?= empty_state('plug-connected-x', t('No AI app is connected yet'), t('Follow the steps to connect Claude.')) ?>
+            <?php else: ?>
+            <div class="list">
+                <?php foreach ($aiApps as $app): $to = ai_redirect_label((string) $app['redirect_uri']); ?>
+                <div class="list-row ai-app">
+                    <?= icon_tile($to['local'] ? 'terminal-2' : 'sparkles', $to['local'] ? 'slate' : 'teal') ?>
+                    <div class="list-row__main">
+                        <span class="list-row__title"><?= e($app['client_name']) ?></span>
+                        <span class="ai-app__where"><?= $to['local'] ? te('On your computer') : e($to['host']) ?></span>
+                        <span class="list-row__meta"><?= te('Connected {date}', ['date' => fmt_date(substr((string) $app['connected_at'], 0, 10))]) ?></span>
+                        <?php if ($app['last_used_at']): ?>
+                        <span class="list-row__meta"><?= te('Last used {date}', ['date' => fmt_date(substr((string) $app['last_used_at'], 0, 10))]) ?></span>
+                        <?php endif; ?>
+                        <form method="post" class="ai-app__action" data-confirm="<?= te('Disconnect {app}? It will no longer be able to use your Finote.', ['app' => $app['client_name']]) ?>" data-confirm-label="<?= te('Disconnect') ?>">
+                            <?= csrf_field() ?><input type="hidden" name="action" value="ai_disconnect"><input type="hidden" name="tab" value="ai"><input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
+                            <button class="btn btn-secondary btn-sm" type="submit"><?= icon('unlink') ?> <?= te('Disconnect') ?></button>
+                        </form>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
         </div>
     </div>
 

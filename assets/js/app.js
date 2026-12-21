@@ -9,6 +9,7 @@
    - <form data-confirm="Delete this?" data-confirm-label="Delete" data-confirm-tone="danger|primary">
    - <input data-money>                 live thousand separators (1.250.000)
    - <select data-autosubmit>           submits its form on change
+   - <button data-copy="field-id">      copies that input's text (toast "Copied.")
    - <div class="dropdown"><button data-dropdown>..</button><div class="dropdown__menu">..</div></div>
    - [data-tx-form]                     expense / income / transfer form (fields toggle by kind)
    - window.Finote.toast(type, message) / Finote.rp(n) / Finote.rpShort(n) / Finote.parseRp(s)
@@ -395,6 +396,30 @@
         meter.dataset.level = v ? Math.max(1, s) : 0;
         const label = meter.parentElement.querySelector('[data-strength-label]');
         if (label) label.textContent = v ? t(['Weak', 'Weak', 'Fair', 'Good', 'Strong'][s]) : '';
+    });
+
+    // ---- Copy buttons: <button data-copy="field-id"> copies that field's text -------
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-copy]');
+        const field = btn && document.getElementById(btn.dataset.copy);
+        if (!field) return;
+        const copied = () => toast('success', t('Copied.'));
+        const byHand = () => { field.focus(); field.select(); };   // still selected for Ctrl+C
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(field.value).then(copied, byHand);
+        } else {
+            byHand();
+            try { if (document.execCommand('copy')) copied(); } catch (_) { /* selected: copy by hand */ }
+        }
+    });
+
+    // ---- Tab bars that scroll sideways (phones): the chosen tab is in view -----------
+    $$('.tabs').forEach((bar) => {
+        const on = $('.tab.is-active', bar);
+        if (!on || bar.scrollWidth <= bar.clientWidth) return;
+        const b = bar.getBoundingClientRect();
+        const a = on.getBoundingClientRect();
+        bar.scrollLeft += (a.left + a.width / 2) - (b.left + b.width / 2);
     });
 
     // ---- Print buttons (no inline onclick: the CSP blocks inline handlers) --------

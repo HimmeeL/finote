@@ -49,7 +49,7 @@ if (is_post()) {
         });
         login_user(['id' => $uid]);
         flash('success', t('Welcome to Finote, {name}! Your Cash account and categories are ready.', ['name' => explode(' ', $name)[0]]));
-        redirect('pages/dashboard.php');
+        redirect_after_login();
     }
 }
 

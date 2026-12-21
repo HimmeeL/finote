@@ -37,10 +37,10 @@ if (is_post()) {
             if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
                 q('UPDATE users SET password = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
             }
-            login_user($user, $remember);   // Remember me: signed in on this device for 7 days (or until Sign out)
+            login_user($user, $remember);   // Remember me: signed in on this device until Sign out
             flash('success', t('Welcome back, {name}.', ['name' => explode(' ', $user['fullname'])[0]]));
             google_link_pending((int) $user['id'], $email);   // Google was waiting for this password sign-in
-            redirect('pages/dashboard.php');
+            redirect_after_login();   // the Dashboard, or back to an AI app's "Allow access" page
         }
         // Same message for unknown email and wrong password (don't reveal who has an account).
         $error = t('Email or password is incorrect.') . (google_ready() ? ' ' . t('Signed up with Google? Use the Google button.') : '');
@@ -83,7 +83,7 @@ auth_start(t('Sign in'), ['google_font' => $google]);
                 </div>
                 <?php /* below the box, so Tab goes from Email straight to Password */ ?>
                 <div class="auth__row">
-                    <label class="checkbox text-sm"><input type="checkbox" name="remember" value="1"<?= $remember ? ' checked' : '' ?>> <?= te('Remember me for 7 days') ?></label>
+                    <label class="checkbox text-sm"><input type="checkbox" name="remember" value="1"<?= $remember ? ' checked' : '' ?>> <?= te('Keep me signed in') ?></label>
                     <a class="text-sm fw-600" href="<?= url('auth/forgot-password.php') ?>"><?= te('Forgot password?') ?></a>
                 </div>
             </div>

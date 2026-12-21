@@ -658,6 +658,157 @@ function system_category(int $uid, string $name = 'Fees & charges', string $type
         [$uid, $name, $type, 'receipt-tax', 'slate']);
 }
 
+// ---------------------------------------------------------------------------
+// Saving an income, expense or transfer: the Transactions page and AI apps (app/mcp.php) both use
+// these, so every way in follows the same rules.
+// ---------------------------------------------------------------------------
+
+/**
+ * Check one entry before it is saved. $in: kind (expense | income | transfer), amount (whole rupiah,
+ * or null when it couldn't be read), amount_input (what was typed, for the message), date,
+ * description, account_id, category_id (income and expense), to_account_id, fee, fee_input
+ * (transfer), and id (an income or expense being edited) or transfer_id (a transfer being edited).
+ * Returns ['error' => message] or the entry ready for write_money_entry().
+ */
+function check_money_entry(int $uid, array $in): array
+{
+    $kind = (string) ($in['kind'] ?? '');
+    $amount = $in['amount'] ?? null;
+    $date = (string) ($in['date'] ?? '');
+    $desc = mb_substr(trim((string) ($in['description'] ?? '')), 0, 255);
+    $accountId = (int) ($in['account_id'] ?? 0);
+    $id = (int) ($in['id'] ?? 0);
+    $tid = (int) ($in['transfer_id'] ?? 0);
+    $err = null;
+
+    if (!in_array($kind, ['expense', 'income', 'transfer'], true)) {
+        $err = t('Choose expense, income or transfer.');
+    } elseif (!$amount || $amount <= 0) {
+        $err = money_error($in['amount_input'] ?? '');
+    } elseif (!valid_date($date)) {
+        $err = t('Pick a valid date.');
+    } elseif (!owned('accounts', $accountId, $uid)) {
+        $err = t('Choose an account.');
+    }
+
+    $catId = null;
+    $toId = 0;
+    $fee = 0;
+    if (!$err && $kind === 'transfer') {
+        $toId = (int) ($in['to_account_id'] ?? 0);
+        $fee = $in['fee'] ?? null;
+        if ($fee === null && trim((string) ($in['fee_input'] ?? '')) !== '') {
+            $err = money_error($in['fee_input'], 'a fee');
+        } elseif (($fee ?? 0) >= $amount) {
+            $err = t('The fee must be smaller than the amount transferred.');
+        } elseif (!owned('accounts', $toId, $uid)) {
+            $err = t('Choose the account the money goes to.');
+        } elseif ($toId === $accountId) {
+            $err = t('Pick two different accounts for a transfer.');
+        }
+    } elseif (!$err) {
+        $catId = (int) ($in['category_id'] ?? 0) ?: null;
+        if ($catId) {
+            $cat = owned('categories', $catId, $uid);
+            if (!$cat || $cat['type'] !== $kind) {
+                $err = t('That category does not match the type.');
+            }
+        }
+    }
+    // The record being edited must be ours
+    if (!$err && $id) {
+        $old = owned('transactions', $id, $uid);
+        if (!$old || $old['transfer_id'] || $old['type'] === 'adjustment') {
+            $err = t('That transaction cannot be edited here.');
+        }
+    }
+    if (!$err && $tid && !owned('transfers', $tid, $uid)) {
+        $err = t('That transfer no longer exists.');
+    }
+    if ($err) {
+        return ['error' => $err];
+    }
+    return ['kind' => $kind, 'amount' => (int) $amount, 'date' => $date, 'description' => $desc, 'account_id' => $accountId,
+            'category_id' => $catId, 'to_account_id' => $toId, 'fee' => (int) ($fee ?? 0), 'id' => $id, 'transfer_id' => $tid];
+}
+
+/**
+ * Save an entry from check_money_entry(). Call it inside db_transaction(). Returns where it was
+ * saved: ['id' => the income or expense] or ['transfer_id' => the transfer], plus 'updated'.
+ */
+function write_money_entry(int $uid, array $e): array
+{
+    ['kind' => $kind, 'amount' => $amount, 'date' => $date, 'description' => $desc, 'account_id' => $accountId,
+     'category_id' => $catId, 'to_account_id' => $toId, 'fee' => $fee, 'id' => $id, 'transfer_id' => $tid] = $e;
+    $updated = $id || $tid;
+    if ($kind === 'transfer') {
+        if ($id) {
+            q('DELETE FROM transactions WHERE id = ? AND user_id = ?', [$id, $uid]);
+        }
+        if ($tid) {
+            q('UPDATE transfers SET from_account_id = ?, to_account_id = ?, amount = ?, description = ?, date = ? WHERE id = ? AND user_id = ?',
+                [$accountId, $toId, $amount, $desc ?: null, $date, $tid, $uid]);
+            q('DELETE FROM transactions WHERE transfer_id = ? AND user_id = ?', [$tid, $uid]);
+        } else {
+            $tid = insert_id('INSERT INTO transfers (user_id, from_account_id, to_account_id, amount, description, date) VALUES (?, ?, ?, ?, ?, ?)',
+                [$uid, $accountId, $toId, $amount, $desc ?: null, $date]);
+        }
+        if ($fee > 0) {
+            q("INSERT INTO transactions (user_id, account_id, category_id, transfer_id, type, amount, description, date) VALUES (?, ?, ?, ?, 'expense', ?, 'Transfer fee', ?)",
+                [$uid, $accountId, system_category($uid), $tid, $fee, $date]);
+        }
+        return ['transfer_id' => $tid, 'updated' => $updated];
+    }
+    if ($tid) {
+        q('DELETE FROM transfers WHERE id = ? AND user_id = ?', [$tid, $uid]);
+    }
+    if ($id) {
+        q('UPDATE transactions SET account_id = ?, category_id = ?, type = ?, amount = ?, description = ?, date = ? WHERE id = ? AND user_id = ?',
+            [$accountId, $catId, $kind, $amount, $desc ?: null, $date, $id, $uid]);
+    } else {
+        $id = insert_id('INSERT INTO transactions (user_id, account_id, category_id, type, amount, description, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$uid, $accountId, $catId, $kind, $amount, $desc ?: null, $date]);
+    }
+    return ['id' => $id, 'updated' => $updated];
+}
+
+/**
+ * Delete an income or expense ($id), or a transfer with its fee ($tid). Returns what happened:
+ * 'transfer', 'transaction', 'fee' (a transfer's fee: not deleted, the transfer owns it) or 'missing'.
+ */
+function delete_money_entry(int $uid, int $id, int $tid): string
+{
+    if ($tid && owned('transfers', $tid, $uid)) {
+        q('DELETE FROM transfers WHERE id = ? AND user_id = ?', [$tid, $uid]); // fee row cascades
+        return 'transfer';
+    }
+    if ($id && ($tx = owned('transactions', $id, $uid))) {
+        if ($tx['transfer_id']) {
+            return 'fee';
+        }
+        q('DELETE FROM transactions WHERE id = ? AND user_id = ?', [$id, $uid]);
+        return 'transaction';
+    }
+    return 'missing';
+}
+
+/** After spending: a warning when the category's budget for that month is nearly used or over, else null. */
+function budget_alert(int $uid, ?int $catId, string $date): ?string
+{
+    if (!$catId) {
+        return null;
+    }
+    [$y, $m] = [(int) date('Y', strtotime($date)), (int) date('n', strtotime($date))];
+    foreach (budget_status($uid, $y, $m) as $b) {
+        if ((int) $b['category_id'] === $catId && $b['state'] !== 'ok') {
+            return $b['state'] === 'over'
+                ? t('{category} budget is over by {amount}.', ['category' => dn($b['name']), 'amount' => money(-$b['remaining'])])
+                : t('{category} budget is {pct} used. {amount} left.', ['category' => dn($b['name']), 'pct' => pct($b['pct']), 'amount' => money($b['remaining'])]);
+        }
+    }
+    return null;
+}
+
 require_once __DIR__ . '/defaults.php';
 
 /** New users get the default categories and a Cash account. */

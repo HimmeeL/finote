@@ -31,6 +31,7 @@ if ($reset && is_post()) {
         });
         if ($done) {
             remember_try(fn () => remember_forget_all((int) $reset['user_id']));   // "Remember me" ends on every device
+            remember_try(fn () => ai_forget_all((int) $reset['user_id']));         // and AI apps connect again
             flash('success', t('Password changed. Sign in with your new password.'));
             redirect('auth/login.php');
         }

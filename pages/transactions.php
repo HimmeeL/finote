@@ -11,131 +11,42 @@ if (is_post()) {
     $action = input('action');
 
     if ($action === 'delete') {
-        $id = input_id('id');
-        $tid = input_id('transfer_id');
-        if ($tid && owned('transfers', $tid, $uid)) {
-            q('DELETE FROM transfers WHERE id = ? AND user_id = ?', [$tid, $uid]); // fee row cascades
-            flash('success', t('Transfer deleted.'));
-        } elseif ($id && ($tx = owned('transactions', $id, $uid))) {
-            if ($tx['transfer_id']) {
-                flash('error', t('This is a transfer fee. Edit or delete the transfer instead.'));
-            } else {
-                q('DELETE FROM transactions WHERE id = ? AND user_id = ?', [$id, $uid]);
-                flash('success', t('Transaction deleted.'));
-            }
-        } else {
-            flash('error', t('That entry no longer exists.'));
-        }
+        $done = delete_money_entry($uid, input_id('id'), input_id('transfer_id'));   // app/finance.php
+        match ($done) {
+            'transfer'    => flash('success', t('Transfer deleted.')),
+            'transaction' => flash('success', t('Transaction deleted.')),
+            'fee'         => flash('error', t('This is a transfer fee. Edit or delete the transfer instead.')),
+            default       => flash('error', t('That entry no longer exists.')),
+        };
         redirect_back('pages/transactions.php');
     }
 
     if ($action === 'save') {
-        $kind = input('kind');
-        $amount = parse_money(input('amount'));
-        $date = input('date');
-        $desc = mb_substr((string) input('description'), 0, 255);
-        $accountId = input_id('account_id');
-        $id = input_id('id');
-        $tid = input_id('transfer_id');
-        $err = null;
-
-        if (!in_array($kind, ['expense', 'income', 'transfer'], true)) {
-            $err = t('Choose expense, income or transfer.');
-        } elseif (!$amount || $amount <= 0) {
-            $err = money_error(input('amount'));
-        } elseif (!valid_date($date)) {
-            $err = t('Pick a valid date.');
-        } elseif (!owned('accounts', $accountId, $uid)) {
-            $err = t('Choose an account.');
-        }
-
-        $catId = null;
-        $toId = 0;
-        $fee = 0;
-        if (!$err && $kind === 'transfer') {
-            $toId = input_id('to_account_id');
-            $fee = parse_money(input('fee'));
-            if ($fee === null && trim((string) input('fee')) !== '') {
-                $err = money_error(input('fee'), 'a fee');
-            } elseif (($fee ?? 0) >= $amount) {
-                $err = t('The fee must be smaller than the amount transferred.');
-            } elseif (!owned('accounts', $toId, $uid)) {
-                $err = t('Choose the account the money goes to.');
-            } elseif ($toId === $accountId) {
-                $err = t('Pick two different accounts for a transfer.');
-            }
-        } elseif (!$err) {
-            $catId = input_id('category_id') ?: null;
-            if ($catId) {
-                $cat = owned('categories', $catId, $uid);
-                if (!$cat || $cat['type'] !== $kind) {
-                    $err = t('That category does not match the type.');
-                }
-            }
-        }
-        // The record being edited must be ours
-        if (!$err && $id) {
-            $old = owned('transactions', $id, $uid);
-            if (!$old || $old['transfer_id'] || $old['type'] === 'adjustment') {
-                $err = t('That transaction cannot be edited here.');
-            }
-        }
-        if (!$err && $tid && !owned('transfers', $tid, $uid)) {
-            $err = t('That transfer no longer exists.');
-        }
-        if ($err) {
-            flash('error', $err);
+        // The same checks and saving as for AI apps (app/finance.php)
+        $entry = check_money_entry($uid, [
+            'kind' => input('kind'), 'amount' => parse_money(input('amount')), 'amount_input' => input('amount'),
+            'date' => input('date'), 'description' => (string) input('description'), 'account_id' => input_id('account_id'),
+            'category_id' => input_id('category_id'), 'to_account_id' => input_id('to_account_id'),
+            'fee' => parse_money(input('fee')), 'fee_input' => input('fee'),
+            'id' => input_id('id'), 'transfer_id' => input_id('transfer_id'),
+        ]);
+        if (isset($entry['error'])) {
+            flash('error', $entry['error']);
             redirect_back('pages/transactions.php');
         }
-
-        db_transaction(function () use ($uid, $kind, $amount, $date, $desc, $accountId, $catId, $toId, $fee, $id, $tid) {
-            if ($kind === 'transfer') {
-                if ($id) {
-                    q('DELETE FROM transactions WHERE id = ? AND user_id = ?', [$id, $uid]);
-                }
-                if ($tid) {
-                    q('UPDATE transfers SET from_account_id = ?, to_account_id = ?, amount = ?, description = ?, date = ? WHERE id = ? AND user_id = ?',
-                        [$accountId, $toId, $amount, $desc ?: null, $date, $tid, $uid]);
-                    q('DELETE FROM transactions WHERE transfer_id = ? AND user_id = ?', [$tid, $uid]);
-                } else {
-                    $tid = insert_id('INSERT INTO transfers (user_id, from_account_id, to_account_id, amount, description, date) VALUES (?, ?, ?, ?, ?, ?)',
-                        [$uid, $accountId, $toId, $amount, $desc ?: null, $date]);
-                }
-                if (($fee ?? 0) > 0) {
-                    q("INSERT INTO transactions (user_id, account_id, category_id, transfer_id, type, amount, description, date) VALUES (?, ?, ?, ?, 'expense', ?, 'Transfer fee', ?)",
-                        [$uid, $accountId, system_category($uid), $tid, $fee, $date]);
-                }
-                return;
-            }
-            if ($tid) {
-                q('DELETE FROM transfers WHERE id = ? AND user_id = ?', [$tid, $uid]);
-            }
-            if ($id) {
-                q('UPDATE transactions SET account_id = ?, category_id = ?, type = ?, amount = ?, description = ?, date = ? WHERE id = ? AND user_id = ?',
-                    [$accountId, $catId, $kind, $amount, $desc ?: null, $date, $id, $uid]);
-            } else {
-                q('INSERT INTO transactions (user_id, account_id, category_id, type, amount, description, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                    [$uid, $accountId, $catId, $kind, $amount, $desc ?: null, $date]);
-            }
-        });
+        $saved = db_transaction(fn () => write_money_entry($uid, $entry));
+        ['kind' => $kind, 'amount' => $amount, 'date' => $date, 'category_id' => $catId] = $entry;
 
         $label = ['expense' => 'Expense', 'income' => 'Income', 'transfer' => 'Transfer'][$kind];
-        $msg = t($label . ' of {amount} ' . (($id || $tid) ? 'updated.' : 'saved.'), ['amount' => money($amount)]);
+        $msg = t($label . ' of {amount} ' . ($saved['updated'] ? 'updated.' : 'saved.'), ['amount' => money($amount)]);
         if ($date > today()) {
             $msg .= ' ' . t('It is scheduled for {date}.', ['date' => fmt_date($date)]);
         }
         flash('success', $msg);
 
         // Budget warning right after spending
-        if ($kind === 'expense' && $catId) {
-            [$y, $m] = [(int) date('Y', strtotime($date)), (int) date('n', strtotime($date))];
-            foreach (budget_status($uid, $y, $m) as $b) {
-                if ((int) $b['category_id'] === $catId && $b['state'] !== 'ok') {
-                    flash('warning', $b['state'] === 'over'
-                        ? t('{category} budget is over by {amount}.', ['category' => dn($b['name']), 'amount' => money(-$b['remaining'])])
-                        : t('{category} budget is {pct} used. {amount} left.', ['category' => dn($b['name']), 'pct' => pct($b['pct']), 'amount' => money($b['remaining'])]));
-                }
-            }
+        if ($kind === 'expense' && ($alert = budget_alert($uid, $catId, $date))) {
+            flash('warning', $alert);
         }
         redirect_back('pages/transactions.php');
     }

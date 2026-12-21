@@ -25,8 +25,8 @@ CREATE DATABASE IF NOT EXISTS finote CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 USE finote;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries, savings_goals, budgets,
-                     transactions, transfers, categories, accounts, users;
+DROP TABLE IF EXISTS ai_grants, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
+                     savings_goals, budgets, transactions, transfers, categories, accounts, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- -----------------------------------------------------------------------------
@@ -98,6 +98,37 @@ CREATE TABLE google_accounts (
     UNIQUE KEY uq_ga_sub (google_sub),
     UNIQUE KEY uq_ga_user (user_id),
     CONSTRAINT fk_ga_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- AI apps the user allowed in (Settings -> AI, app/ai.php): one row per app. Only SHA-256 hashes of
+-- the one-time code and the tokens are kept. The previous refresh token is remembered so an app
+-- that missed the newest one can still refresh once, and so a stolen one is noticed.
+CREATE TABLE ai_grants (
+    id                 INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id            INT UNSIGNED NOT NULL,
+    client_key         CHAR(64) NOT NULL,          -- SHA-256 of the app's client_id
+    client_name        VARCHAR(100) NOT NULL,
+    redirect_uri       VARCHAR(255) NOT NULL,
+    resource           VARCHAR(255) NOT NULL,      -- the /mcp address the tokens are for
+    code_hash          CHAR(64) NULL,
+    code_challenge     VARCHAR(128) NULL,          -- PKCE
+    code_expires_at    DATETIME NULL,
+    access_hash        CHAR(64) NULL,
+    access_expires_at  DATETIME NULL,
+    access_used_at     DATETIME NULL,
+    refresh_hash       CHAR(64) NULL,
+    prev_refresh_hash  CHAR(64) NULL,
+    window_at          DATETIME NULL,              -- tool calls in the current 10 minutes
+    window_calls       INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at         DATETIME NOT NULL,
+    connected_at       DATETIME NULL,
+    last_used_at       DATETIME NULL,
+    UNIQUE KEY uq_ag_code (code_hash),
+    UNIQUE KEY uq_ag_access (access_hash),
+    UNIQUE KEY uq_ag_refresh (refresh_hash),
+    KEY idx_ag_user (user_id),
+    KEY idx_ag_prev (prev_refresh_hash),
+    CONSTRAINT fk_ag_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------

@@ -62,17 +62,6 @@ function google_redirect_uri(): ?string
     return (is_https() ? 'https' : 'http') . '://' . $host . url('auth/google.php');
 }
 
-function b64url(string $bytes): string
-{
-    return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
-}
-
-function b64url_decode(string $s): string
-{
-    $s = strtr($s, '-_', '+/');
-    return (string) base64_decode($s . str_repeat('=', (4 - strlen($s) % 4) % 4), true);
-}
-
 /**
  * Off to Google's sign-in page. $mode: 'login' (Sign in page), 'signup' (Create account page) or
  * 'settings' (signed in: connect Google, or confirm it's you with the connected Google account).
@@ -183,7 +172,7 @@ function google_finish_login(array $flow, array $id): never
         q('UPDATE google_accounts SET email = ?, last_login_at = ? WHERE id = ?', [$id['email'], now_dt(), $linked['link_id']]);
         google_sign_in((int) $linked['id'], (bool) $flow['remember']);
         flash('success', t('Welcome back, {name}.', ['name' => explode(' ', (string) $linked['fullname'])[0]]));
-        redirect('pages/dashboard.php');
+        redirect_after_login();
     }
     $user = row('SELECT id FROM users WHERE email = ?', [$id['email']]);
     if ($user) {
@@ -217,7 +206,7 @@ function google_finish_login(array $flow, array $id): never
     }
     google_sign_in($uid, (bool) $flow['remember']);
     flash('success', t('Welcome to Finote, {name}! Your Cash account and categories are ready.', ['name' => explode(' ', $id['name'])[0]]));
-    redirect('pages/dashboard.php');
+    redirect_after_login();
 }
 
 /** Settings (signed in): connect Google, or confirm it's you with the connected Google account. */

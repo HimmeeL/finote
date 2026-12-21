@@ -231,7 +231,7 @@ function js_strings(): array
     }
     $out = [];
     foreach (['Dismiss', 'Please confirm', 'Are you sure?', 'Delete', 'From account', 'Account', 'Show password',
-              'Hide password', 'Weak', 'Fair', 'Good', 'Strong', 'A {price} laptop in {n} months.'] as $k) {
+              'Hide password', 'Weak', 'Fair', 'Good', 'Strong', 'A {price} laptop in {n} months.', 'Copied.'] as $k) {
         $out[$k] = t($k);
     }
     return $out;

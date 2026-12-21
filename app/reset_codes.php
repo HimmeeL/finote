@@ -69,6 +69,7 @@ function reset_code_use(int $userId, string $code, string $newPassword): bool
     });
     if ($done) {
         remember_try(fn () => remember_forget_all($userId));   // "Remember me" ends on every device
+        remember_try(fn () => ai_forget_all($userId));         // and AI apps connect again
     }
     return $done;
 }

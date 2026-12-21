@@ -122,10 +122,47 @@ How it is kept safe:
 - An account without a password confirms with Google again (within 10 minutes) before setting a
   password, changing its email or being deleted. Google can be disconnected only once the account
   has a password.
-- Google sign-ups count toward the same sign-up limit per network (50 per hour). *Remember me*
-  works the same way (7 days).
+- Google sign-ups count toward the same sign-up limit per network (50 per hour). *Keep me signed
+  in* works the same way (until Sign out).
 - Automated tests point Finote at a fake Google with `GOOGLE_TEST_SERVER` (only accepted as
   `http://127.0.0.1:port`). Never set it on Render.
+
+## AI apps (MCP): ask Claude to record your money
+
+Finote is an MCP server (Model Context Protocol), so an AI app such as Claude can read and add the
+signed-in user's records: *"Catat makan siang 35rb pakai GoPay"*, *"How much did I spend on food
+this month?"*. *Settings -> AI* shows the address and the steps, and lists the connected apps
+with *Disconnect*.
+
+- **Connect Claude** (web, desktop, phone): *Settings -> Connectors -> Add custom connector*, name
+  Finote, address `https://finote-uvwf.onrender.com/mcp`, then *Connect*: Finote's "Allow access"
+  page opens; sign in and press *Allow*. **Claude Code**:
+  `claude mcp add --transport http finote https://finote-uvwf.onrender.com/mcp`, then `/mcp`.
+- **Tools**: `get_overview` (today's date, accounts with balances, categories with IDs, the month's
+  totals, budgets, goals, debts), `list_transactions`, `add_transactions` (1 to 100 entries, all or
+  none), `update_transaction`, `delete_transaction`. They save through the same
+  `check_money_entry()` / `write_money_entry()` as the Transactions page (`app/finance.php`), so
+  the rules are the same. Savings, debts and balance adjustments are read-only for AI apps.
+- **Protocol** (`mcp.php`, `app/mcp.php`): one POST per JSON-RPC message, JSON answers, no
+  sessions. Both MCP generations work: 2026-07-28 (`server/discover`, `_meta` in every request,
+  `MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name` headers checked against the body) and
+  2025-03-26 to 2025-11-25 (`initialize` first).
+- **Signing in** (`app/ai.php`, `oauth/`): OAuth 2.1 with PKCE (S256 only). `/mcp` without a token
+  answers 401 with `WWW-Authenticate: Bearer resource_metadata=...`; the app reads
+  `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`,
+  registers itself (`oauth/register.php`, nothing stored: the client_id carries its name and return
+  addresses), sends the user to `oauth/authorize.php` and trades the one-time code at
+  `oauth/token.php`. Return addresses: only `https://claude.ai/api/mcp/auth_callback` (and the
+  claude.com one) and apps on the user's own computer (`http://localhost` / `http://127.0.0.1`,
+  any port, with a warning on the Allow page). Add another AI app's address to `AI_REDIRECTS`.
+- **Tokens**: random, only their SHA-256 is stored (`ai_grants`, made on first use with Row Level
+  Security on Supabase). Codes work once within 5 minutes (used twice, the connection ends);
+  access tokens 30 days; refresh tokens change on every use. The one before the newest still works
+  until the newest access token is used, because a slow wake-up of Render's free server can cut off
+  the answer that carried it. A connection unused for 400 days ends. At most 200 tool calls per app
+  per 10 minutes. Changing or resetting the password disconnects every app.
+- **Render's free server sleeps** after 15 minutes; Claude waits only 10 seconds for the sign-in
+  steps. Open Finote in the browser first if connecting fails, then try again.
 
 ## Run it on a laptop (Laragon)
 
@@ -161,6 +198,8 @@ pages/                    dashboard, transactions, accounts(+detail), budgets, s
 app/bootstrap.php         config, database (MySQL or PostgreSQL), security, Remember me, formatting helpers
 app/mail.php              email through the Apps Script web app (HTTPS)
 app/google.php            Sign in with Google (OpenID Connect + PKCE) and its buttons
+app/ai.php, oauth/        AI apps signing in (OAuth 2.1 + PKCE): discovery, register, Allow page, tokens
+mcp.php, app/mcp.php      the MCP server for AI apps (/mcp) and its tools
 app/i18n.php              languages: t()/te()/tn()/dn(), the EN | ID switch, dates in the chosen language
 app/lang/id/              Indonesian texts, one file per part of the app ([English => Indonesian])
 app/http.php              HTTPS POST helper (uses the Windows certificate store on Windows)
@@ -203,9 +242,10 @@ Hardening added after the December 2026 security review:
   (`CDN_*_SRI` in `app/bootstrap.php`). When you upgrade either one, update its hash too.
 - **Sessions** sign out after 2 hours idle or 12 hours in total. They are tied to the database and
   to the password, so changing or resetting a password signs out every other device.
-- **Remember me** (tick box on Sign in) keeps that device signed in for **7 days** from the sign-in,
-  or until **Sign out**. Visits don't extend it, so after a week everyone signs in again (tokens
-  from the old 30-day rule end too). The browser holds a random `selector.validator` in an
+- **Keep me signed in** (the Remember me tick box on Sign in) keeps that device signed in **until
+  Sign out**. Finote is used by its owner on their own devices, so the token has no fixed end:
+  using it (at most once a day) moves its end 400 days ahead again, the longest a browser keeps a
+  cookie. The browser holds a random `selector.validator` in an
   HttpOnly, SameSite=Lax cookie (`__Host-finote_remember` over HTTPS); the `remember_tokens`
   table stores only the SHA-256 of the validator, compared in constant time. Tokens are tied to
   the password like sessions: changing or resetting it ends every token (the device that changed
@@ -213,7 +253,8 @@ Hardening added after the December 2026 security review:
 - Changing the sign-in **email needs the current password** (or, for an account that only uses
   Google, a fresh Google check). Every sign-up attempt counts toward the per-network limit (50 per
   hour).
-- **Forms can only be sent to Finote itself** and to `accounts.google.com` (CSP `form-action`).
+- **Forms can only be sent to Finote itself** and to `accounts.google.com` (CSP `form-action`); the
+  "Allow access" page of an AI app also to that app's return address.
 - **HTTPS from the laptop**: Laragon's `php.ini` points `curl.cainfo` at a file that doesn't exist,
   so on Windows Finote uses the Windows certificate store instead (`app/http.php`). Certificates
   are still checked.
