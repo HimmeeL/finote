@@ -666,6 +666,17 @@ body.modal-open { overflow: hidden; }
 .ai-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); font-size: 12px; font-weight: 800; }
 .ai-steps strong { color: var(--text); }
 .ai-steps q { color: var(--text); font-style: italic; }
+/* Settings: the version line at the bottom of every tab */
+.app-version { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; margin: 4px 0 0; color: var(--text-3); font-size: 12.5px; }
+.app-version > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.app-version > span + span::before { content: "·"; }   /* one line on wide screens */
+.app-version .ti { font-size: 15px; }
+.app-version .sep { font-style: normal; }
+.app-version .sep::before { content: "·"; }
+@media (max-width: 720px) {   /* phones: two lines, no dot left hanging at a line end */
+    .app-version { flex-direction: column; }
+    .app-version > span + span::before { content: none; }
+}
 /* Settings -> AI: connected apps (a narrow column: everything stacks beside the icon) */
 .ai-app { align-items: flex-start; }
 .ai-app .list-row__main { gap: 3px; }

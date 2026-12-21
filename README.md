@@ -132,7 +132,8 @@ How it is kept safe:
 Finote is an MCP server (Model Context Protocol), so an AI app such as Claude can read and add the
 signed-in user's records: *"Catat makan siang 35rb pakai GoPay"*, *"How much did I spend on food
 this month?"*. *Settings -> AI* shows the address and the steps, and lists the connected apps
-with *Disconnect*.
+with *Disconnect*. The desktop app shows the website's address too (`APP_URL`) when it uses the
+website's database (`DB_DRIVER=pgsql`): Claude can't reach a laptop, and the data is the same.
 
 - **Connect Claude** (web, desktop, phone): *Settings -> Connectors -> Add custom connector*, name
   Finote, address `https://finote-uvwf.onrender.com/mcp`, then *Connect*: Finote's "Allow access"
@@ -280,3 +281,22 @@ Search **Finote** in the Start menu, or run `Finote.exe`. It starts PHP (and Lar
 `DB_DRIVER` is `mysql`), opens Finote in its own window and stops what it started when the window
 closes. Opening it again brings the open window to the front instead of opening a second one.
 If you move this folder, run `launcher/build.ps1` again to refresh the Start menu shortcut.
+
+The desktop app has no copy of its own: it runs the files in this folder, so it always has the
+newest code (even before a deploy). A window that stayed open shows a change after Ctrl+R.
+
+## Versions
+
+The bottom of *Settings* shows the version, its release date, where it runs (*Website* or *Desktop
+app*) and the commit (on Render from `RENDER_GIT_COMMIT`, on the laptop from `.git`). The same
+line on both means the same code. With every release, raise `FINOTE_VERSION` and `FINOTE_RELEASED`
+in `app/bootstrap.php`.
+
+| Version | Released    | What changed |
+|---------|-------------|--------------|
+| 1.4.1   | 21 Dec 2026 | Version in Settings; the desktop app shows the website's AI address |
+| 1.4.0   | 21 Dec 2026 | AI apps (MCP): Claude reads and records your money; *Keep me signed in* until Sign out |
+| 1.3.0   | 19 Dec 2026 | English and Indonesian; every sign-in opens the Dashboard |
+| 1.2.0   | 18 Dec 2026 | Sign in with Google, privacy page, phone layout with a bottom tab bar |
+| 1.1.0   | 9 Dec 2026  | Security hardening, Remember me, password reset by email code, short link |
+| 1.0.0   | 2 Dec 2026  | Aurora redesign, dark mode, online on Render + Supabase |

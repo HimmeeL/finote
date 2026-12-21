@@ -11,6 +11,11 @@ declare(strict_types=1);
 
 define('FINOTE_ROOT', dirname(__DIR__));
 
+// Finote's version, shown at the bottom of Settings (the website and the desktop app show the same
+// one when they run the same code). Raise both with every release: README -> Versions.
+const FINOTE_VERSION = '1.4.1';
+const FINOTE_RELEASED = '2026-12-21';
+
 $GLOBALS['__finote_config'] = require FINOTE_ROOT . '/config/config.php';
 
 function config(string $key, $default = null)
@@ -388,6 +393,38 @@ function asset(string $path): string
     $file = FINOTE_ROOT . '/assets/' . ltrim($path, '/');
     $v = is_file($file) ? (string) filemtime($file) : '1';
     return url('assets/' . ltrim($path, '/')) . '?v=' . $v;
+}
+
+/**
+ * The commit this copy runs, 7 characters ('' when unknown): Render's deploy (RENDER_GIT_COMMIT),
+ * or the Git checkout of this folder (the desktop app runs straight from it).
+ */
+function finote_build(): string
+{
+    $sha = (string) getenv('RENDER_GIT_COMMIT');
+    $git = FINOTE_ROOT . '/.git';
+    if ($sha === '' && is_file($git . '/HEAD')) {
+        $sha = trim((string) file_get_contents($git . '/HEAD'));
+        if (preg_match('#^ref: (refs/[A-Za-z0-9._/-]+)$#', $sha, $m) && !str_contains($m[1], '..')) {
+            $sha = is_file($git . '/' . $m[1]) ? trim((string) file_get_contents($git . '/' . $m[1])) : '';
+            if ($sha === '' && is_file($git . '/packed-refs')) {
+                foreach (file($git . '/packed-refs', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+                    if (str_ends_with($line, ' ' . $m[1])) {
+                        $sha = explode(' ', $line)[0];
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    return preg_match('/^[0-9a-f]{7,40}$/', $sha) ? substr($sha, 0, 7) : '';
+}
+
+/** True on this computer (the desktop app, Finote.exe, or a test server); false on the website. */
+function finote_on_this_computer(): bool
+{
+    $host = strtolower((string) parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
+    return in_array($host, ['127.0.0.1', 'localhost'], true);
 }
 
 function redirect(string $path, array $query = []): never

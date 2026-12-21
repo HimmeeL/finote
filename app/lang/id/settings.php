@@ -80,4 +80,10 @@ return [
     'Confirmed with Google.' => 'Sudah dikonfirmasi lewat Google.',
     "First, confirm it's you with Google." => 'Konfirmasi dulu lewat Google bahwa ini kamu.',
     'Delete my account' => 'Hapus akun saya',
+    // Version line at the bottom of Settings
+    'Version {version}' => 'Versi {version}',
+    'Released {date}' => 'Rilis {date}',
+    'Desktop app' => 'Aplikasi desktop',
+    'Website' => 'Website',
+    'build {code}' => 'build {code}',
 ];

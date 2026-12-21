@@ -130,7 +130,8 @@ $gLink = google_link_of($uid);
 $gFresh = google_recent();
 
 $aiApps = $tab === 'ai' ? ai_connections($uid) : [];
-$mcpUrl = ai_mcp_url();
+$mcpUrl = ai_connect_url();
+$sharedSite = $mcpUrl !== ai_mcp_url();   // the desktop app, showing the website's address (same data)
 
 page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories, security and AI apps'), 'google_font' => $gReady]);
 ?>
@@ -305,7 +306,9 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                         <input class="input" id="mcp-url" value="<?= e($mcpUrl) ?>" readonly spellcheck="false">
                         <button type="button" class="btn btn-secondary" data-copy="mcp-url"><?= icon('copy') ?> <?= te('Copy') ?></button>
                     </div>
-                    <?php if (preg_match('#^http://(localhost|127\.0\.0\.1)[:/]#', $mcpUrl)): ?>
+                    <?php if ($sharedSite): ?>
+                    <span class="hint"><?= te('This is the website\'s address. The desktop app uses the same data, so what Claude records shows up here too.') ?></span>
+                    <?php elseif (ai_is_loopback($mcpUrl)): ?>
                     <span class="hint"><?= te('This Finote runs on your computer, so only apps on this computer, such as Claude Code, can reach it.') ?></span>
                     <?php endif; ?>
                 </div>
@@ -323,8 +326,8 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                     <pre class="code-line"><code>claude mcp add --transport http finote <?= e($mcpUrl) ?></code></pre>
                     <span class="hint"><?= te('Then type /mcp in Claude Code and choose Authenticate.') ?></span>
                 </div>
-                <?php if (getenv('RENDER')): /* Render's free plan */ ?>
-                <div class="callout" role="note"><?= icon('moon') ?><span><?= te('Finote\'s free server sleeps after 15 minutes without visitors. If the AI app can\'t reach Finote, open Finote in your browser, wait a minute, and try again.') ?></span></div>
+                <?php if (str_ends_with((string) parse_url($mcpUrl, PHP_URL_HOST), '.onrender.com')): /* Render's free plan */ ?>
+                <div class="callout" role="note"><?= icon('moon') ?><span><?= te('Finote\'s free server sleeps after 15 minutes without visitors. If the AI app can\'t reach Finote, open the Finote website in your browser, wait a minute, and try again.') ?></span></div>
                 <?php endif; ?>
             </div>
         </div>
@@ -428,4 +431,10 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
         </div>
     </div>
 <?php endif; ?>
+
+<?php $build = finote_build(); /* the same release on the website and in the desktop app shows the same line */ ?>
+<p class="app-version">
+    <span><?= icon('info-circle') ?> <?= te('Version {version}', ['version' => FINOTE_VERSION]) ?> <i class="sep"></i> <?= te('Released {date}', ['date' => fmt_date(FINOTE_RELEASED)]) ?></span>
+    <span><?= te(finote_on_this_computer() ? 'Desktop app' : 'Website') ?><?php if ($build !== ''): ?> <i class="sep"></i> <?= te('build {code}', ['code' => $build]) ?><?php endif; ?></span>
+</p>
 <?php page_end(); ?>

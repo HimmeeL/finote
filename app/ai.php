@@ -45,6 +45,21 @@ function ai_mcp_url(): string
     return ai_origin() . url('mcp');
 }
 
+/**
+ * The address Settings -> AI tells the user to paste. The desktop app (Finote.exe) runs on this
+ * computer, where Claude can't reach it; with DB_DRIVER=pgsql it shares the website's database,
+ * so it shows the website's address (APP_URL) instead. Otherwise: this copy's own address.
+ */
+function ai_connect_url(): string
+{
+    $here = ai_mcp_url();
+    $site = rtrim((string) config('app_url'), '/');
+    if (ai_is_loopback($here) && config('db_driver') === 'pgsql' && preg_match('#^https://[a-z0-9.-]+$#i', $site) === 1) {
+        return $site . '/mcp';
+    }
+    return $here;
+}
+
 /** The sign-in side's name ("issuer"): this site. */
 function ai_issuer(): string
 {

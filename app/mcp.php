@@ -18,7 +18,7 @@
 
 const MCP_MODERN = ['2026-07-28'];
 const MCP_LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
-const MCP_SERVER = ['name' => 'finote', 'title' => 'Finote', 'version' => '1.0.0'];
+const MCP_SERVER = ['name' => 'finote', 'title' => 'Finote', 'version' => FINOTE_VERSION];
 
 /** A tool's arguments were wrong: the message goes back to the AI so it can fix them. */
 class McpInputError extends RuntimeException
