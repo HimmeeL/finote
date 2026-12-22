@@ -686,6 +686,81 @@ function net_worth(int $uid): array
     ];
 }
 
+/**
+ * Net worth month by month, for the Dashboard chart: how it stood at the end of each month, from the first
+ * month with anything recorded ($months of them at most), and today as the last point, which is exactly
+ * net_worth()['net']. Opening balances count from the start: that money was there before it was written
+ * down. Dollars and crypto have the rate of their time, Hyperliquid its own history.
+ * [['label' => 'Nov', 'date' => '2026-11-30', 'net' => 12500000.0], ...]
+ */
+function net_worth_series(int $uid, int $months = 12): array
+{
+    $today = today();
+    $moved = [];   // month => [[what, id, change], ...]
+    [$ledger, $params] = ledger_sql($uid);
+    $ym = sql_ym('l.date');
+    foreach (rows("SELECT l.account_id AS id, $ym AS ym, SUM(l.delta) AS v FROM ($ledger) l
+                    WHERE l.date <= ? GROUP BY l.account_id, $ym", array_merge($params, [$today])) as $r) {
+        $moved[$r['ym']][] = ['account', (int) $r['id'], (float) $r['v']];
+    }
+    $ym = sql_ym('date');
+    foreach (rows("SELECT $ym AS ym, SUM(CASE type WHEN 'deposit' THEN amount ELSE -amount END) AS v FROM savings_entries
+                    WHERE user_id = ? AND date <= ? GROUP BY $ym", [$uid, $today]) as $r) {
+        $moved[$r['ym']][] = ['savings', 0, (float) $r['v']];
+    }
+    $ym = sql_ym('e.date');
+    foreach (rows("SELECT e.debt_id AS id, d.type, $ym AS ym, SUM(CASE e.kind WHEN 'payment' THEN -e.amount ELSE e.amount END) AS v
+                     FROM debt_entries e JOIN debts d ON d.id = e.debt_id
+                    WHERE e.user_id = ? AND d.status <> 'cancelled' AND e.date <= ?
+                    GROUP BY e.debt_id, d.type, $ym", [$uid, $today]) as $r) {
+        $moved[$r['ym']][] = [$r['type'], (int) $r['id'], (float) $r['v']];
+    }
+    if (!$moved) {
+        return [];
+    }
+    ksort($moved);
+    $first = (string) array_key_first($moved);
+
+    $currency = [];
+    $have = ['account' => [], 'savings' => [0.0], 'debt' => [], 'receivable' => []];
+    foreach (accounts_with_balance($uid, true) as $a) {
+        $have['account'][(int) $a['id']] = $a['opening'];
+        $currency[(int) $a['id']] = $a['currency'];
+    }
+    $out = [];
+    for ($i = $months - 1; $i >= 1; $i--) {
+        [$y, $m] = shift_month((int) date('Y'), (int) date('n'), -$i);
+        $month = ym($y, $m);
+        if ($month < $first) {
+            continue;
+        }
+        foreach ($moved as $when => $changes) {
+            if ((string) $when > $month) {
+                break;
+            }
+            foreach ($changes as [$what, $id, $change]) {
+                $have[$what][$id] = ($have[$what][$id] ?? 0.0) + $change;
+            }
+            unset($moved[$when]);
+        }
+        $end = month_bounds($y, $m)[1];
+        $usdc = hyperliquid_at_month_end($uid, $month);   // null for everyone but the owner: no rate is asked then
+        $net = $have['savings'][0] + ($usdc === null ? 0.0 : to_rupiah($usdc, 'USDC', $end) ?? 0.0);
+        foreach ($have['account'] as $id => $balance) {
+            $net += to_rupiah($balance, $currency[$id] ?? 'IDR', $end) ?? 0.0;
+        }
+        foreach ($have['receivable'] as $left) {
+            $net += max(0.0, $left);
+        }
+        foreach ($have['debt'] as $left) {
+            $net -= max(0.0, $left);
+        }
+        $out[] = ['label' => month_name($m, true) . ($m === 1 || !$out ? ' ' . substr((string) $y, 2) : ''), 'date' => $end, 'net' => $net];
+    }
+    $out[] = ['label' => month_name((int) date('n'), true) . (date('n') === '1' || !$out ? ' ' . date('y') : ''), 'date' => $today, 'net' => net_worth($uid)['net']];
+    return $out;
+}
+
 /** Future-dated transactions/transfers and debts due in the next $days days. */
 function upcoming_items(int $uid, int $days = 30): array
 {

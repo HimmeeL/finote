@@ -38,8 +38,6 @@ return [
     "Let's get things back on track." => 'Yuk, rapikan lagi keuanganmu.',
 
     // Insights
-    'At this pace you will spend about {amount} this month (last month: {last}).' => 'Dengan laju ini, pengeluaranmu bulan ini sekitar {amount} (bulan lalu: {last}).',
-    'At this pace you will spend about {amount} this month.' => 'Dengan laju ini, pengeluaranmu bulan ini sekitar {amount}.',
     'You have spent {pct} more than by this day last month.' => 'Pengeluaranmu {pct} lebih banyak dibanding tanggal yang sama bulan lalu.',
     'You have spent {pct} less than by this day last month.' => 'Pengeluaranmu {pct} lebih sedikit dibanding tanggal yang sama bulan lalu.',
     '{category} is up by {amount} compared with the same days last month.' => '{category} naik {amount} dibanding hari-hari yang sama bulan lalu.',

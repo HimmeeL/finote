@@ -92,6 +92,97 @@ function financial_health(int $uid): array
 }
 
 /**
+ * How this month will probably end: today's total balance and what is still to come until its last day,
+ * all in rupiah.
+ *   now, end, days        the balance today, the estimate, and the days left after today
+ *   income, spending      ['planned' => entries already written down for the coming days,
+ *                          'usual' => what normally still comes on top of those]
+ *   savings, other        planned moves into savings (minus: out of it); other planned changes (debts)
+ *   debts                 what has to be paid back by then, overdue ones included
+ *   owed                  what others should have paid by then: not counted, it may not arrive
+ *   basis                 where 'usual' comes from: 'months' ($months of them: the average of the same days
+ *                         in the last three months), 'days' (this month's daily average without its
+ *                         largest expense, while there is no earlier month) or null (under a week of notes)
+ *   spent                 everything spent this month once it is over
+ */
+function month_outlook(int $uid): array
+{
+    $today = today();
+    $day = (int) date('j');
+    [$y, $m] = [(int) date('Y'), (int) date('n')];
+    [$from, $to] = month_bounds($y, $m);
+    $days = (int) date('t') - $day;
+    $so = period_totals($uid, $from, $today);
+
+    // Already written down for the coming days (a transfer is on both sides, so it adds up to nothing)
+    [$ledger, $params] = ledger_sql($uid);
+    $rp = account_currencies($uid) ? 'l.rp' : 'l.delta';
+    $plan = ['income' => 0.0, 'expense' => 0.0, 'savings' => 0.0, 'other' => 0.0];
+    foreach (rows("SELECT l.kind, SUM($rp) AS v FROM ($ledger) l WHERE l.date > ? AND l.date <= ? AND l.src <> 'transfer'
+                    GROUP BY l.kind", array_merge($params, [$today, $to])) as $r) {
+        $plan[isset($plan[$r['kind']]) ? $r['kind'] : (str_starts_with($r['kind'], 'savings') ? 'savings' : 'other')] += (float) $r['v'];
+    }
+
+    // What usually still happens in these days: the same days of the last three months in which Finote was used
+    $first = scalar("SELECT MIN(date) FROM transactions WHERE user_id = ? AND type IN ('income','expense')", [$uid]);
+    $first = $first ? substr((string) $first, 0, 10) : null;
+    $past = [];
+    [$y3, $m3] = shift_month($y, $m, -3);
+    foreach ($first ? rows('SELECT ' . sql_ym('date') . " AS ym,
+                          SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
+                          SUM(CASE WHEN type = 'income' AND EXTRACT(DAY FROM date) > $day THEN amount ELSE 0 END) AS income_rest,
+                          SUM(CASE WHEN type = 'expense' AND EXTRACT(DAY FROM date) > $day THEN amount ELSE 0 END) AS expense_rest
+                     FROM transactions
+                    WHERE user_id = ? AND type IN ('income','expense') AND date >= ? AND date < ?
+                    GROUP BY " . sql_ym('date'), [$uid, month_bounds($y3, $m3)[0], $from]) : [] as $r) {
+        $past[$r['ym']] = array_map('floatval', $r);
+    }
+    $sum = ['income' => 0.0, 'income_rest' => 0.0, 'expense_rest' => 0.0];
+    $months = 0;
+    for ($i = 1; $i <= 3 && $first && $days > 0; $i++) {
+        [$py, $pm] = shift_month($y, $m, -$i);
+        $length = (int) substr(month_bounds($py, $pm)[1], 8);
+        if ($day >= $length || $first > sprintf('%04d-%02d-%02d', $py, $pm, $day + 1)) {
+            continue;   // that month had no such days, or Finote wasn't used yet
+        }
+        $months++;
+        foreach ($sum as $k => $v) {
+            $sum[$k] = $v + ($past[ym($py, $pm)][$k] ?? 0.0);
+        }
+    }
+    $usualIn = $usualOut = 0.0;
+    $basis = null;
+    if ($months) {
+        $basis = 'months';
+        $usualOut = $sum['expense_rest'] / $months;
+        // money that already came in earlier this month doesn't come a second time
+        $usualIn = min($sum['income_rest'] / $months, max(0.0, $sum['income'] / $months - $so['income']));
+    } elseif ($first && ($noted = (int) round((strtotime($today) - strtotime(max($first, $from))) / 86400) + 1) >= 7) {
+        $basis = 'days';
+        $largest = (float) scalar("SELECT MAX(amount) FROM transactions WHERE user_id = ? AND type = 'expense' AND date BETWEEN ? AND ?", [$uid, $from, $today]);
+        $usualOut = ($so['expense'] - $largest) / $noted * $days;
+    }
+    // planned entries are part of the usual: only what goes beyond them is added, rounded because it is a guess
+    $guess = static fn (float $v): float => max(0.0, round($v, $v >= 1_000_000 ? -4 : -3));
+    $income = ['planned' => $plan['income'], 'usual' => $guess($usualIn - $plan['income'])];
+    $spending = ['planned' => -$plan['expense'], 'usual' => $guess($usualOut + $plan['expense'])];
+
+    $due = ['debt' => 0.0, 'receivable' => 0.0];
+    foreach (debts_with_balance($uid, null, 'active') as $d) {
+        if ($d['due_date'] && $d['due_date'] <= $to) {
+            $due[$d['type']] += $d['remaining'];
+        }
+    }
+    $now = net_worth($uid)['money'];
+    return [
+        'now' => $now, 'days' => $days, 'to' => $to, 'income' => $income, 'spending' => $spending,
+        'savings' => -$plan['savings'], 'other' => $plan['other'], 'debts' => $due['debt'], 'owed' => $due['receivable'],
+        'basis' => $basis, 'months' => $months, 'spent' => $so['expense'] + array_sum($spending),
+        'end' => $now + array_sum($income) - array_sum($spending) + $plan['savings'] + $plan['other'] - $due['debt'],
+    ];
+}
+
+/**
  * Plain-language observations about this month.
  * Each item: [icon, tone (income|expense|warning|primary|neutral), html].
  */
@@ -101,24 +192,15 @@ function spending_insights(int $uid): array
     $y = (int) date('Y');
     $m = (int) date('n');
     $day = (int) date('j');
-    $daysIn = (int) date('t');
     $today = today();
     [$from] = month_bounds($y, $m);
     [$py, $pm] = shift_month($y, $m, -1);
-    [$pFrom, $pTo] = month_bounds($py, $pm);
+    [$pFrom] = month_bounds($py, $pm);
     $pSameDay = sprintf('%04d-%02d-%02d', $py, $pm, min($day, (int) date('t', strtotime($pFrom))));
 
     $now = period_totals($uid, $from, $today);
     $prevSame = period_totals($uid, $pFrom, $pSameDay);
-    $prevFull = period_totals($uid, $pFrom, $pTo);
 
-    if ($now['expense'] > 0) {
-        $projected = $now['expense'] / $day * $daysIn;
-        $vars = ['amount' => '<strong>' . e(money_short($projected)) . '</strong>', 'last' => e(money_short($prevFull['expense']))];
-        $out[] = ['trending-up', 'primary', $prevFull['expense'] > 0
-            ? t('At this pace you will spend about {amount} this month (last month: {last}).', $vars)
-            : t('At this pace you will spend about {amount} this month.', $vars)];
-    }
     if ($prevSame['expense'] > 0 && $now['expense'] > 0) {
         $chg = ($now['expense'] - $prevSame['expense']) / $prevSame['expense'] * 100;
         if (abs($chg) >= 5) {

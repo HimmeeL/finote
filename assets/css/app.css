@@ -234,6 +234,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .fw-700 { font-weight: 700; }
 .fw-800 { font-weight: 800; }
 .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nowrap { white-space: nowrap; }
+@media (max-width: 104.9375em) { .only-wide { display: none !important; } }
+@media (min-width: 105em) { .not-wide { display: none !important; } }
 .divider { height: 1px; background: var(--border); border: 0; margin: .25rem 0; }
 .inline-form { display: inline; }
 
