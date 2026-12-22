@@ -13,7 +13,7 @@ define('FINOTE_ROOT', dirname(__DIR__));
 
 // Finote's version, shown at the bottom of Settings (the website and the desktop app show the same
 // one when they run the same code). Raise both with every release: README -> Versions.
-const FINOTE_VERSION = '1.5.0';
+const FINOTE_VERSION = '1.6.0';
 const FINOTE_RELEASED = '2026-12-22';
 
 $GLOBALS['__finote_config'] = require FINOTE_ROOT . '/config/config.php';
@@ -67,12 +67,13 @@ function finote_fatal(Throwable $e): void
     $title = $tr($dbDown ? 'Finote can\'t reach the database' : 'Something went wrong');
     $text = $tr($dbDown ? 'Check your internet connection, then try again. If you use Supabase, open your project once to wake it up.'
                         : 'Nothing was saved. Go back and try again.');
-    $detail = config('debug') ? '<pre style="white-space:pre-wrap;font-size:12px;color:#667">' . htmlspecialchars($e->getMessage()) . '</pre>' : '';
+    $detail = config('debug') ? '<pre style="white-space:pre-wrap;font-size:.75rem;color:#667">' . htmlspecialchars($e->getMessage()) . '</pre>' : '';
     echo '<!doctype html><html lang="' . (function_exists('lang') ? lang() : 'en') . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Finote</title>'
+        . '<style>html{font-size:100%;font-size:max(100%,min(40% + .5vw,1.6vh))}</style>'   // the same scale as assets/css/app.css
         . '<body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#F6F8F5;color:#17211C">'
-        . '<div style="max-width:440px;padding:32px;background:#fff;border-radius:24px;box-shadow:0 20px 50px -30px #0f462f80;text-align:center">'
-        . '<h1 style="font-size:22px;margin:0 0 8px">' . $title . '</h1><p style="color:#546159;margin:0 0 20px">' . $text . '</p>' . $detail
-        . '<a href="' . htmlspecialchars(function_exists('url') ? url('pages/dashboard.php') : '/', ENT_QUOTES) . '" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#1E7F5C;color:#fff;text-decoration:none;font-weight:700">' . $tr('Back to Finote') . '</a></div></body>';
+        . '<div style="box-sizing:border-box;max-width:27.5rem;margin:1rem;padding:2rem;background:#fff;border-radius:1.5rem;box-shadow:0 1.25rem 3.125rem -1.875rem #0f462f80;text-align:center">'
+        . '<h1 style="font-size:1.375rem;margin:0 0 .5rem">' . $title . '</h1><p style="color:#546159;margin:0 0 1.25rem">' . $text . '</p>' . $detail
+        . '<a href="' . htmlspecialchars(function_exists('url') ? url('pages/dashboard.php') : '/', ENT_QUOTES) . '" style="display:inline-block;padding:.75rem 1.375rem;border-radius:99rem;background:#1E7F5C;color:#fff;text-decoration:none;font-weight:700">' . $tr('Back to Finote') . '</a></div></body>';
     exit;
 }
 

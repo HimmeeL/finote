@@ -75,7 +75,7 @@ return [
     'Reactivate' => 'Aktifkan lagi',
     'Cancel / forgive' => 'Batalkan / ikhlaskan',
     'Delete this whole record and all its entries?' => 'Hapus seluruh catatan ini beserta semua isinya?',
-    'Entry' => 'Catatan',
+    'Entry' => 'Jenis',
     'Delete this entry?' => 'Hapus catatan ini?',
     'New entry' => 'Catatan baru',
     'Repayment' => 'Pembayaran',

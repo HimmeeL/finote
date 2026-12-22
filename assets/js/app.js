@@ -564,13 +564,15 @@
     });
 
     // ---- Tab bars that scroll sideways (phones): the chosen tab is in view -----------
-    $$('.tabs').forEach((bar) => {
+    const showTabs = () => $$('.tabs').forEach((bar) => {
         const on = $('.tab.is-active', bar);
         if (!on || bar.scrollWidth <= bar.clientWidth) return;
         const b = bar.getBoundingClientRect();
         const a = on.getBoundingClientRect();
         bar.scrollLeft += (a.left + a.width / 2) - (b.left + b.width / 2);
     });
+    showTabs();
+    document.fonts?.ready.then(showTabs);   // the names get their real width with the font
 
     // ---- Print buttons (no inline onclick: the CSP blocks inline handlers) --------
     document.addEventListener('click', (e) => {

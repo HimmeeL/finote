@@ -19,8 +19,12 @@ Features:
   with one-tap amount chips; a budget warning appears right after an expense that pushes a budget over 75%.
 - **Money health** (`pages/health.php`): a 0-100 score from saving rate, budget discipline, emergency
   cushion and debt load, each with a tip; a 50/30/20 check; an emergency-fund target; a savings simulator.
-- **Dashboard**: money-flow diagram (income splitting into categories), insights (month-end forecast,
-  change vs the same day last month, biggest category and expense), safe to spend per day.
+- **Dashboard**: net worth month by month, where the money is (by account type), the balance expected
+  at the end of the month, money-flow diagram (income splitting into categories), insights (change vs
+  the same day last month, biggest category and expense), safe to spend per day.
+- **Dollars and crypto** next to rupiah (see *Other currencies*), and for the owner the balance on
+  Hyperliquid (see *Hyperliquid balance*).
+- **Every screen size**, from a small phone to a 4K monitor (see *Screen sizes*).
 - **English and Indonesian**: English by default; *Settings -> Language* inside the app, an *EN | ID*
   switch on the landing and sign-in pages. The choice is kept in a cookie for a year. Every sign-in opens the Dashboard.
 - **Reports**: monthly/yearly view, spending-pace chart vs last month, spending calendar heatmap with
@@ -32,6 +36,55 @@ Features:
   starting categories and an empty Cash account come back. The sign-in, profile, Google link, AI apps
   and settings stay. Needs the password (or a fresh Google confirmation) and one more confirm;
   `clear_user_data()` in `app/finance.php` deletes only that user's rows, in one transaction.
+
+## Screen sizes
+
+Every size in the CSS is in `rem`, so one line in `assets/css/app.css` scales the whole site:
+`html { font-size: max(100%, min(40% + .5vw, 1.6vh)); }`. Up to 1920 px wide nothing changes (16 px,
+or whatever size the browser is set to); above that everything grows together: 19.2 px at 2560 x 1440,
+25.6 px at 3840 x 2160. The height counts too, so a wide but low window doesn't get huge text.
+Breakpoints are in `em`, charts and diagrams read the same root size (`unit()` in `charts.js`), and
+from 1680 px (`@media (min-width: 105em)`) the pages place more side by side instead of leaving a gap.
+New CSS: use `rem`; `px` only for hairline borders and pill corners (`999px`).
+
+## Other currencies
+
+An account has one currency, chosen when it is made: rupiah, US dollar, USDC, USDT, BTC, ETH or HYPE
+(`CURRENCIES` in `app/currency.php`). It can't be changed later, because its history is written in it.
+
+- What happens on such an account is kept in **its own currency** (`foreign_amounts`): 100 USDC stays
+  100 USDC. Beside it, `transactions.amount` / `transfers.amount` hold what that was worth in rupiah
+  on that day, so budgets, reports and insights keep adding up in rupiah.
+- **Balances** are worked out in the account's currency and valued in rupiah at the newest rate. A
+  transfer between two currencies asks for both amounts, so buying USDC keeps the price really paid.
+- **Rates** come from a public price list without a key: Coinbase, or CoinGecko when that doesn't
+  answer (some networks in Indonesia block Coinbase). The request says nothing about the user, one
+  request serves everybody for ten minutes, and nobody with only rupiah causes one. One rate per day
+  is kept (`exchange_rates`), so past months are valued with the rate of their time. Without any rate
+  Finote says so and leaves that money out of the total.
+- Savings goals and debts use rupiah accounts.
+- Adding a currency: one row in `CURRENCIES` and its name in both price lists (`fx_fetch()`).
+
+The tables `account_currency`, `foreign_amounts` and `exchange_rates` create themselves on first use;
+the existing tables are unchanged, and rupiah accounts have no row in the new ones.
+
+## Hyperliquid balance (one account, read-only)
+
+*Settings -> Hyperliquid* exists for **one** Finote account only: the user id in
+`HYPERLIQUID_OWNER_ID` (default: the owner's account in the shared database, nobody in any other
+database, `0` switches it off). For everybody else there is no tab and no button, and a request made by
+hand does nothing: every function in `app/hyperliquid.php` asks `hyperliquid_allowed()` first.
+
+- It takes the wallet's **public address** and the Finote password (or a fresh Google check). Finote
+  never asks for a private key or seed phrase: one pasted by mistake is stopped in the browser and
+  refused by the server, and nothing in the code can sign, so it can't trade, transfer or withdraw.
+- The balance (perps with open profit or loss, spot, vaults, staking, plus sub-accounts) shows in USDC
+  and rupiah on Accounts and the Dashboard and counts in the total balance and net worth, but not in
+  the emergency cushion of Money health. Money on HyperEVM or in other wallets isn't included.
+- Read from `api.hyperliquid.xyz/info` when a page opens, at most every two minutes. When it doesn't
+  answer, the last known balance is shown with its time.
+- The address is shown shortened, is never logged and is not given to AI apps. (On Hyperliquid itself,
+  anyone who knows an address can see its balance.)
 
 ## Online: Render + Supabase
 
@@ -194,6 +247,12 @@ website's database (`DB_DRIVER=pgsql`): Claude can't reach a laptop, and the dat
 - **Adjustments** (Accounts → Adjust balance) fix a balance to match your real bank/e-wallet
   balance without counting as income or spending.
 - Amounts go up to Rp 999.999.999.999 per entry.
+- **Net worth by month** (Dashboard) is worked out from the same history: every account, savings and
+  debt as it stood at each month's end, at that time's rates. The last point is today's net worth.
+- **End of the month** (Dashboard) = balance now + what is already scheduled + what usually still
+  happens in the remaining days (average of the same days in the last three months; with less history,
+  this month's daily average without its largest expense, after a week of notes) - debts due by then.
+  The card shows the sum line by line. Money others owe is mentioned, not counted.
 
 ## Folder layout
 
@@ -208,9 +267,11 @@ app/ai.php, oauth/        AI apps signing in (OAuth 2.1 + PKCE): discovery, regi
 mcp.php, app/mcp.php      the MCP server for AI apps (/mcp) and its tools
 app/i18n.php              languages: t()/te()/tn()/dn(), the EN | ID switch, dates in the chosen language
 app/lang/id/              Indonesian texts, one file per part of the app ([English => Indonesian])
-app/http.php              HTTPS POST helper (uses the Windows certificate store on Windows)
+app/http.php              HTTPS GET/POST helper (uses the Windows certificate store on Windows)
 app/reset_codes.php       6-digit password reset codes
 app/finance.php           every money calculation (the single source of truth)
+app/currency.php          dollars and crypto: writing and reading amounts, exchange rates
+app/hyperliquid.php       the owner's Hyperliquid balance (read-only)
 app/insights.php          money health score, insights, spending heatmap (built on finance.php)
 app/visuals.php           money-flow diagram and score gauge
 app/layout.php            page shell (sidebar, topbar) and UI components
@@ -299,6 +360,7 @@ in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
+| 1.6.0   | 22 Dec 2026 | Accounts in dollars and crypto; the owner's Hyperliquid balance; net worth by month, money by account type and end-of-month estimate on the Dashboard; adapts to every screen size up to 4K |
 | 1.5.0   | 22 Dec 2026 | *Clear all data* in Settings -> Security: start over like a new account |
 | 1.4.1   | 21 Dec 2026 | Version in Settings; the desktop app shows the website's AI address |
 | 1.4.0   | 21 Dec 2026 | AI apps (MCP): Claude reads and records your money; *Keep me signed in* until Sign out |
