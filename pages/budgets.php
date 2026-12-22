@@ -130,7 +130,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
                 <span class="<?= $b['remaining'] < 0 ? 'text-expense fw-700' : 'text-2' ?>"><?= $b['remaining'] < 0 ? te('{amount} over', ['amount' => money(-$b['remaining'])]) : te('{amount} left', ['amount' => money($b['remaining'])]) ?></span>
                 <span class="text-3"><?= $b['per_day'] > 0 && $isCurrent ? '≈ ' . te('{amount}/day', ['amount' => money_short($b['per_day'])]) : e(pct($b['pct'])) ?></span>
             </div>
-            <div class="row" style="justify-content:flex-end;gap:4px">
+            <div class="row" style="justify-content:flex-end;gap:.25rem">
                 <a class="btn btn-ghost btn-sm" href="<?= url('pages/transactions.php', ['month' => ym($year, $month), 'category' => $b['category_id']]) ?>"><?= icon('list') ?> <?= te('Details') ?></a>
                 <button type="button" class="btn btn-ghost btn-sm" data-open="budget-modal" data-title="<?= te('Edit budget') ?>" data-fill='<?= attr_json(['id' => $b['id'], 'category_id' => $b['category_id'], 'amount' => $b['amount']]) ?>'><?= icon('pencil') ?> <?= te('Edit') ?></button>
                 <form method="post" class="inline-form" data-confirm="<?= te('Remove the {name} budget? Your transactions stay.', ['name' => dn($b['name'])]) ?>">
@@ -151,9 +151,9 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
             </div>
         </div>
         <div class="card__body">
-            <div class="grid grid-auto" style="gap:10px">
+            <div class="grid grid-auto" style="gap:.625rem">
                 <?php foreach (array_slice($suggest, 0, 6) as $c): ?>
-                    <div class="row card card__body" style="padding:12px 14px">
+                    <div class="row card card__body" style="padding:.75rem .875rem">
                         <?= icon_tile($c['icon'], $c['color'], 'sm') ?>
                         <div class="grow"><strong class="truncate" style="display:block"><?= e(dn($c['name'])) ?></strong><span class="text-xs text-3"><?= te('avg {amount}/month', ['amount' => money($avg[(int) $c['id']])]) ?></span></div>
                         <button type="button" class="btn btn-soft btn-sm" data-open="budget-modal" data-title="<?= te('New budget') ?>" data-fill='<?= attr_json(['category_id' => $c['id'], 'amount' => $avg[(int) $c['id']]]) ?>'><?= icon('plus') ?> <?= te('Use') ?></button>

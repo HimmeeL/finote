@@ -264,7 +264,8 @@
             const view = root.clientHeight;
             const full = root.scrollHeight;
             const track = bar.clientHeight;
-            const size = Math.min(track, Math.max(36, Math.round(track * view / Math.max(full, 1))));
+            const least = 2.25 * (parseFloat(getComputedStyle(root).fontSize) || 16);   // 36px on a laptop
+            const size = Math.min(track, Math.max(least, Math.round(track * view / Math.max(full, 1))));
             return { max: full - view, room: track - size, size };
         };
         const draw = () => {

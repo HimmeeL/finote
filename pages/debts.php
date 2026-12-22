@@ -96,7 +96,7 @@ page_start(t('Debts & receivables'), 'debts', [
                                 <span class="sep"></span><span class="list-row__due"><?= $days < 0 ? '<span class="text-expense fw-700">' . e(tn(abs($days), '{n} day overdue', '{n} days overdue')) . '</span>' : ($days === 0 ? '<span class="text-warning fw-700">' . te('Due today') . '</span>' : e(tn($days, 'Due in {n} day', 'Due in {n} days'))) ?></span>
                             <?php endif; ?>
                         </span>
-                        <div style="max-width:320px;margin-top:6px"><?= progress_bar($d['pct_paid'], $d['status'] === 'settled' ? 'done' : 'primary') ?></div>
+                        <div style="max-width:20rem;margin-top:.375rem"><?= progress_bar($d['pct_paid'], $d['status'] === 'settled' ? 'done' : 'primary') ?></div>
                     </div>
                     <div class="list-row__end">
                         <span class="amount <?= $tab === 'debt' ? 'amount--expense' : 'amount--income' ?>"><?= e(money($d['remaining'])) ?></span>

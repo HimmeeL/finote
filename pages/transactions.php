@@ -182,7 +182,7 @@ page_start(t('Transactions'), 'transactions', [
             $filtered ? t('Try another filter or clear the search.') : t('Add your first expense or income for {month}.', ['month' => month_name($month)]),
             '<button type="button" class="btn btn-primary" data-open="tx-modal" data-title="' . te('New transaction') . '">' . icon('plus') . ' ' . te('Add transaction') . '</button>') ?>
     <?php else: ?>
-        <div class="list">
+        <div class="list tx-list">
         <?php foreach ($groups as $date => $items):
             $dayNet = 0;
             foreach ($items as $r) {
@@ -214,23 +214,23 @@ page_start(t('Transactions'), 'transactions', [
                     }
                     if ($isTransfer) {
                         $tile = '<span class="icon-tile icon-tile--md is-primary">' . icon('arrows-exchange') . '</span>';
-                        $meta = e(dn($r['account_name']) . ' → ' . dn($r['other_account_name'] ?? '?'));
+                        $meta = '<span>' . e(dn($r['account_name']) . ' → ' . dn($r['other_account_name'] ?? '?')) . '</span>';
                         $amountHtml = amount_html(-$delta, 'transfer', false);
                     } elseif ($r['src'] === 'tx') {
                         $tile = $r['kind'] === 'adjustment' ? '<span class="icon-tile icon-tile--md is-neutral">' . icon('adjustments') . '</span>'
                             : icon_tile($r['icon'] ?: 'tag', $r['color'] ?: 'slate');
-                        $meta = e($r['category'] !== null ? dn($r['category']) : t($r['kind'] === 'adjustment' ? 'Adjustment' : 'Uncategorized')) . '<span class="sep"></span>' . e(dn($r['account_name']));
+                        $meta = '<span>' . e($r['category'] !== null ? dn($r['category']) : t($r['kind'] === 'adjustment' ? 'Adjustment' : 'Uncategorized')) . '</span><span class="sep"></span><span>' . e(dn($r['account_name'])) . '</span>';
                         $amountHtml = amount_html($delta, $r['kind'] === 'adjustment' ? 'neutral' : $r['kind']);
                     } else {
                         $tile = $r['src'] === 'saving' ? icon_tile($r['icon'] ?: 'pig-money', $r['color'] ?: 'teal') : '<span class="icon-tile icon-tile--md is-warning">' . icon('file-invoice') . '</span>';
-                        $meta = e(ledger_kind_label($r['kind'])) . '<span class="sep"></span>' . e(dn($r['account_name']));
+                        $meta = '<span>' . e(ledger_kind_label($r['kind'])) . '</span><span class="sep"></span><span>' . e(dn($r['account_name'])) . '</span>';
                         $amountHtml = amount_html($delta, 'neutral');
                     } ?>
                     <div class="list-row<?= $scheduled ? ' is-scheduled' : '' ?>">
                         <?= $tile ?>
                         <div class="list-row__main">
                             <span class="list-row__title"><?= e(dn($r['title'])) ?></span>
-                            <span class="list-row__meta"><?= $meta ?><?= $isFee ? '<span class="sep"></span>' . te('transfer fee') : '' ?></span>
+                            <span class="list-row__meta"><?= $meta ?><?= $isFee ? '<span class="sep"></span><span>' . te('transfer fee') . '</span>' : '' ?></span>
                         </div>
                         <div class="list-row__actions">
                             <?php if ($fill): ?>

@@ -33,7 +33,7 @@ page_start(t('Money health'), 'health', ['subtitle' => t('A quick check-up of yo
         <?= gauge_html($h['score']) ?>
         <div class="stack-sm">
             <span class="badge badge-color c-<?= e($h['tone']) ?>" style="align-self:flex-start"><?= icon('heart-rate-monitor') ?> <?= e($h['grade']) ?></span>
-            <h2 style="font-size:24px;font-weight:800;letter-spacing:-0.03em">
+            <h2 style="font-size:1.5rem;font-weight:800;letter-spacing:-0.03em">
                 <?= te($h['score'] >= 80 ? 'Your finances are in great shape.' : ($h['score'] >= 60 ? 'You are doing well, with room to grow.' : ($h['score'] >= 40 ? 'A fair start. A few habits will lift this.' : 'Let\'s get things back on track.'))) ?>
             </h2>
             <p class="text-2"><?= te('The score combines how much you save, how well you keep to budgets, how long your savings would last, and how much you owe. It updates every time you record something.') ?></p>
@@ -115,12 +115,12 @@ page_start(t('Money health'), 'health', ['subtitle' => t('A quick check-up of yo
             <div class="field"><label class="label" for="sim-years"><?= te('Years') ?></label><input class="input" type="number" id="sim-years" min="1" max="40" value="3"></div>
             <div class="field"><label class="label" for="sim-rate"><?= te('Return per year') ?> <small>(%)</small></label><input class="input" type="number" id="sim-rate" min="0" max="30" step="0.5" value="5"></div>
         </div>
-        <div class="grid grid-3" style="margin-top:18px">
+        <div class="grid grid-3" style="margin-top:1.125rem">
             <div class="card stat"><span class="stat__label"><?= te('You put in') ?></span><span class="stat__value" data-sim-in>-</span></div>
             <div class="card stat"><span class="stat__label"><?= te('Growth') ?></span><span class="stat__value text-income" data-sim-growth>-</span></div>
             <div class="card stat card-hero"><span class="stat__label"><?= te('Total at the end') ?></span><span class="stat__value" data-sim-total>-</span></div>
         </div>
-        <p class="hint" style="margin-top:10px"><?= te('Illustration only. Returns are compounded monthly and are not guaranteed (e.g. deposito about 3-5%, reksa dana pasar uang about 4-6% a year).') ?></p>
+        <p class="hint" style="margin-top:.625rem"><?= te('Illustration only. Returns are compounded monthly and are not guaranteed (e.g. deposito about 3-5%, reksa dana pasar uang about 4-6% a year).') ?></p>
     </div>
 </div>
 <?php page_end(['inline' => <<<'JS'

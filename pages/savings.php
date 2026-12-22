@@ -151,7 +151,7 @@ page_start(t('Savings goals'), 'savings', [
             <div class="row">
                 <?= icon_tile($focus['icon'], $focus['color'], 'lg') ?>
                 <div>
-                    <h2 class="card__title" style="font-size:18px"><?= e($focus['name']) ?></h2>
+                    <h2 class="card__title" style="font-size:1.125rem"><?= e($focus['name']) ?></h2>
                     <p class="card__sub"><?= $focus['target'] ? te('{saved} of {target}', ['saved' => money($focus['saved']), 'target' => money($focus['target'])]) : e(money($focus['saved'])) ?><?= $focus['kept_in'] ? ' · ' . te('kept in {place}', ['place' => $focus['kept_in']]) : '' ?></p>
                 </div>
             </div>

@@ -12,6 +12,8 @@
     if (!window.Chart) return;
     const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const registry = [];
+    /** Layout unit: 1 on phones and laptops, more on big screens (the root text size in app.css). Sizes below are × u. */
+    const unit = () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
 
     function colors() {
         return {
@@ -22,9 +24,9 @@
     }
 
     function applyDefaults() {
-        const c = colors();
+        const c = colors(), u = unit();
         Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
-        Chart.defaults.font.size = 12;
+        Chart.defaults.font.size = 12 * u;
         Chart.defaults.color = c.text3;
         Chart.defaults.borderColor = c.grid;
         Chart.defaults.plugins.legend.display = false;
@@ -33,9 +35,9 @@
         Chart.defaults.plugins.tooltip.bodyColor = c.text2;
         Chart.defaults.plugins.tooltip.borderColor = c.border;
         Chart.defaults.plugins.tooltip.borderWidth = 1;
-        Chart.defaults.plugins.tooltip.padding = 12;
-        Chart.defaults.plugins.tooltip.cornerRadius = 10;
-        Chart.defaults.plugins.tooltip.boxPadding = 4;
+        Chart.defaults.plugins.tooltip.padding = 12 * u;
+        Chart.defaults.plugins.tooltip.cornerRadius = 10 * u;
+        Chart.defaults.plugins.tooltip.boxPadding = 4 * u;
         Chart.defaults.plugins.tooltip.usePointStyle = true;
         Chart.defaults.maintainAspectRatio = false;
         Chart.defaults.animation.duration = 500;
@@ -62,27 +64,27 @@
         const canvas = typeof el === 'string' ? document.getElementById(el) : el;
         if (!canvas) return null;
         const entry = { canvas, build, chart: null };
-        entry.chart = new Chart(canvas, build(colors()));
+        entry.chart = new Chart(canvas, build(colors(), unit()));
         registry.push(entry);
         return entry.chart;
     }
 
     /** cfg: { labels, datasets: [{label, data, color: 'income'|'expense'|'primary'|hex}] , stacked } */
     function bar(el, cfg) {
-        return make(el, (c) => ({
+        return make(el, (c, u) => ({
             type: 'bar',
             data: {
                 labels: cfg.labels,
                 datasets: cfg.datasets.map((d) => ({
                     label: d.label, data: d.data,
-                    backgroundColor: fade(c[d.color] || d.color, 0.45), borderRadius: 9, borderSkipped: false,
-                    maxBarThickness: 24, categoryPercentage: 0.62, barPercentage: 0.9,
+                    backgroundColor: fade(c[d.color] || d.color, 0.45), borderRadius: 9 * u, borderSkipped: false,
+                    maxBarThickness: 24 * u, categoryPercentage: 0.62, barPercentage: 0.9,
                 })),
             },
             options: {
                 interaction: { mode: 'index', intersect: false },
                 scales: {
-                    x: { grid: { display: false }, border: { display: false }, stacked: !!cfg.stacked, ticks: { maxRotation: 0, autoSkipPadding: 10 } },
+                    x: { grid: { display: false }, border: { display: false }, stacked: !!cfg.stacked, ticks: { maxRotation: 0, autoSkipPadding: 10 * u } },
                     y: { grid: { color: c.grid }, border: { display: false }, ticks: { callback: rpTick, maxTicksLimit: 5 }, beginAtZero: true, stacked: !!cfg.stacked },
                 },
                 plugins: { tooltip: { callbacks: { label: rpLabel } } },
@@ -91,9 +93,9 @@
     }
 
     function doughnut(el, labels, values, colorList) {
-        return make(el, (c) => ({
+        return make(el, (c, u) => ({
             type: 'doughnut',
-            data: { labels, datasets: [{ data: values, backgroundColor: colorList, borderWidth: 0, spacing: 4, borderRadius: 8, hoverOffset: 6 }] },
+            data: { labels, datasets: [{ data: values, backgroundColor: colorList, borderWidth: 0, spacing: 4 * u, borderRadius: 8 * u, hoverOffset: 6 * u }] },
             options: {
                 cutout: '72%',
                 plugins: {
@@ -112,16 +114,16 @@
 
     /** cfg: { labels, datasets: [{label, data, color, fill, dashed}] } */
     function line(el, cfg) {
-        return make(el, (c) => ({
+        return make(el, (c, u) => ({
             type: 'line',
             data: {
                 labels: cfg.labels,
                 datasets: cfg.datasets.map((d) => {
                     const col = c[d.color] || d.color;
                     return {
-                        label: d.label, data: d.data, borderColor: col, borderWidth: 2.5, tension: 0.35,
-                        pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: col, spanGaps: true,
-                        borderDash: d.dashed ? [6, 6] : [],
+                        label: d.label, data: d.data, borderColor: col, borderWidth: 2.5 * u, tension: 0.35,
+                        pointRadius: 0, pointHoverRadius: 5 * u, pointBackgroundColor: col, spanGaps: true,
+                        borderDash: d.dashed ? [6 * u, 6 * u] : [],
                         fill: d.fill ? 'origin' : false, backgroundColor: d.fill ? fade(col, 0, 0.35) : col,
                     };
                 }),
@@ -130,7 +132,7 @@
                 interaction: { mode: 'index', intersect: false },
                 scales: {
                     // flat labels; a phone shows fewer of them instead of tilting them
-                    x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: window.innerWidth < 720 ? 5 : 8, maxRotation: 0, autoSkipPadding: 14 } },
+                    x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: matchMedia('(max-width: 45em)').matches ? 5 : 8, maxRotation: 0, autoSkipPadding: 14 * u } },
                     y: { grid: { color: c.grid }, border: { display: false }, ticks: { callback: rpTick, maxTicksLimit: 5 }, beginAtZero: true },
                 },
                 plugins: { tooltip: { callbacks: { label: rpLabel } } },
@@ -138,6 +140,17 @@
         }));
     }
 
+    // The window moved to another monitor or was resized across sizes: draw again with the new text size.
+    let drawnAt = unit(), waiting = 0;
+    window.addEventListener('resize', () => {
+        clearTimeout(waiting);
+        waiting = setTimeout(() => {
+            if (Math.abs(unit() - drawnAt) < 0.01) return;
+            drawnAt = unit();
+            applyDefaults();
+            registry.forEach((r) => { r.chart.destroy(); r.chart = new Chart(r.canvas, r.build(colors(), drawnAt)); });
+        }, 200);
+    });
 
     window.Finote = window.Finote || {};
     window.Finote.charts = { colors, bar, doughnut, line };

@@ -192,6 +192,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
         </div>
     </div>
 
+    <div class="wide-2">
     <div class="card">
         <div class="card__head">
             <div>
@@ -212,7 +213,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                     </label>
                 <?php endforeach; ?>
             </div>
-            <noscript><button class="btn btn-primary" type="submit" style="margin-top:14px"><?= te('Save') ?></button></noscript>
+            <noscript><button class="btn btn-primary" type="submit" style="margin-top:.875rem"><?= te('Save') ?></button></noscript>
         </form>
     </div>
 
@@ -234,6 +235,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 <?php endforeach; ?>
             </nav>
         </div>
+    </div>
     </div>
 
 <?php elseif ($tab === 'categories'): ?>

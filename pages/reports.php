@@ -170,7 +170,7 @@ page_start(t('Reports'), 'reports', [
     <?php endif; ?>
 </div>
 
-<div class="grid grid-main">
+<div class="grid grid-main grid-main--split">
     <div class="card">
         <div class="card__head">
             <div>
@@ -190,7 +190,7 @@ page_start(t('Reports'), 'reports', [
                             <tr>
                                 <td><div class="row"><?= icon_tile($c['icon'], $c['color'], 'sm') ?><div><strong><?= e(dn($c['name'])) ?></strong><div class="text-xs text-3"><?= e(tn((int) $c['cnt'], '{n} transaction', '{n} transactions')) ?></div></div></div></td>
                                 <td class="num fw-700"><?= e(money($c['total'])) ?></td>
-                                <td class="num hide-sm" style="min-width:120px"><div class="c-<?= e(palette_key($c['color'])) ?>"><?= progress_bar($c['share'], 'color') ?></div><span class="text-xs text-3"><?= e(pct($c['share'], 1)) ?></span></td>
+                                <td class="num hide-sm" style="min-width:7.5rem"><div class="c-<?= e(palette_key($c['color'])) ?>"><?= progress_bar($c['share'], 'color') ?></div><span class="text-xs text-3"><?= e(pct($c['share'], 1)) ?></span></td>
                                 <td class="num"><?= $trend($change($c['total'], $prevCats[$c['name']] ?? 0), false) ?></td>
                             </tr>
                         <?php endforeach; ?>

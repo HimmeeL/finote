@@ -73,8 +73,8 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     <a class="card dash-health card--interactive" href="<?= url('pages/health.php') ?>">
         <?= gauge_html($health['score']) ?>
         <div>
-            <h2 class="card__title" style="font-size:20px"><?= te('Money health') ?> <?= badge($health['grade'], $health['tone']) ?></h2>
-            <p class="text-2" style="margin-top:6px"><?= te('Saving, budgets, cushion and debts in one number. See what would raise it.') ?></p>
+            <h2 class="card__title" style="font-size:1.25rem"><?= te('Money health') ?> <?= badge($health['grade'], $health['tone']) ?></h2>
+            <p class="text-2" style="margin-top:.375rem"><?= te('Saving, budgets, cushion and debts in one number. See what would raise it.') ?></p>
         </div>
     </a>
 </section>
@@ -144,7 +144,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                 foreach (array_slice($budgets, 0, 4) as $b): ?>
                     <div class="row">
                         <?= icon_tile($b['icon'], $b['color'], 'sm') ?>
-                        <div class="grow stack-sm" style="gap:4px">
+                        <div class="grow stack-sm" style="gap:.25rem">
                             <div class="row-between text-sm"><strong class="truncate"><?= e(dn($b['name'])) ?></strong><span class="text-xs fw-700 <?= $b['state'] === 'over' ? 'text-expense' : ($b['state'] === 'warning' ? 'text-warning' : 'text-3') ?>"><?= e(pct($b['pct'])) ?></span></div>
                             <?= progress_bar($b['pct'], $b['state']) ?>
                         </div>
