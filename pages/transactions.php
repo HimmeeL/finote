@@ -167,7 +167,7 @@ page_start(t('Transactions'), 'transactions', [
         <input type="hidden" name="month" value="<?= e(ym($year, $month)) ?>">
         <div class="input-icon">
             <i class="ti ti-search"></i>
-            <input class="input" type="search" name="q" value="<?= e($search) ?>" placeholder="<?= te('Search note or category') ?>" enterkeyhint="search">
+            <input class="input" type="search" name="q" value="<?= e($search) ?>" placeholder="<?= te('Search transactions') ?>" enterkeyhint="search">
         </div>
         <button type="button" class="btn btn-secondary toolbar__more<?= $chosen ? ' is-on' : '' ?>" data-toggle-filters aria-expanded="false"><?= icon('adjustments-horizontal') ?> <?= te('Filter') ?><?php if ($chosen): ?> <span class="count"><?= $chosen ?></span><?php endif; ?></button>
         <select class="select" name="type" data-autosubmit aria-label="<?= te('Type') ?>">

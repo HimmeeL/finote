@@ -382,6 +382,7 @@ a.card { color: inherit; display: block; }
     background-repeat: no-repeat; background-position: right .75rem center; background-size: 1rem;
 }
 .input::placeholder, .textarea::placeholder { color: var(--text-3); }
+.input:placeholder-shown { text-overflow: ellipsis; }
 .input:hover, .select:hover, .textarea:hover { border-color: var(--text-3); }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--primary); box-shadow: var(--ring); }
 .input.is-invalid, .input[aria-invalid], .select[aria-invalid] { border-color: var(--expense); }
