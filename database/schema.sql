@@ -19,13 +19,17 @@
 --   Income / expense reports, budgets and charts read ONLY transactions of type
 --   'income' / 'expense'. Transfers, savings and debts move money between places;
 --   they are never counted as income or spending.
+--
+--   An account can be in dollars or crypto (account_currency). Its history is then kept in that
+--   currency (foreign_amounts) and transactions.amount / transfers.amount hold what each entry was
+--   worth in rupiah, so budgets and reports keep adding up. See app/currency.php.
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS finote CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE finote;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS ai_grants, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
+DROP TABLE IF EXISTS foreign_amounts, account_currency, exchange_rates, ai_grants, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
                      savings_goals, budgets, transactions, transfers, categories, accounts, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -320,6 +324,53 @@ CREATE TABLE debt_entries (
     CONSTRAINT fk_de_user    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
     CONSTRAINT fk_de_account FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
     CONSTRAINT chk_de_amount CHECK (amount > 0)
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- Money in other currencies (app/currency.php makes these three on first use as well)
+-- -----------------------------------------------------------------------------
+-- Accounts that are not in rupiah, with their starting balance in that currency.
+CREATE TABLE account_currency (
+    id          INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    account_id  INT UNSIGNED NOT NULL,
+    user_id     INT UNSIGNED NOT NULL,
+    currency    VARCHAR(10) NOT NULL,
+    opening     DECIMAL(28,8) NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_ac_account (account_id),
+    KEY idx_ac_user (user_id),
+    CONSTRAINT fk_ac_account FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+    CONSTRAINT fk_ac_user    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- An entry's amount in such an account's own currency: for an income, expense or adjustment one row
+-- (transaction_id), for a transfer one row per side that isn't rupiah (transfer_id + account_id).
+CREATE TABLE foreign_amounts (
+    id              INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id         INT UNSIGNED NOT NULL,
+    account_id      INT UNSIGNED NOT NULL,
+    transaction_id  INT UNSIGNED NULL,
+    transfer_id     INT UNSIGNED NULL,
+    amount          DECIMAL(28,8) NOT NULL,
+    UNIQUE KEY uq_fa_transaction (transaction_id),
+    UNIQUE KEY uq_fa_transfer (transfer_id, account_id),
+    KEY idx_fa_user (user_id),
+    KEY idx_fa_account (account_id),
+    CONSTRAINT fk_fa_user        FOREIGN KEY (user_id)        REFERENCES users(id)        ON DELETE CASCADE,
+    CONSTRAINT fk_fa_account     FOREIGN KEY (account_id)     REFERENCES accounts(id)     ON DELETE CASCADE,
+    CONSTRAINT fk_fa_transaction FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_fa_transfer    FOREIGN KEY (transfer_id)    REFERENCES transfers(id)    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Rupiah for one unit: one row per currency and day. The row '*' only notes the last try.
+CREATE TABLE exchange_rates (
+    id          INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    currency    VARCHAR(10) NOT NULL,
+    day         DATE NOT NULL,
+    idr         DECIMAL(24,8) NOT NULL,
+    source      VARCHAR(20) NOT NULL,
+    fetched_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_er_day (currency, day)
 ) ENGINE=InnoDB;
 
 -- Failed sign-ins, for the brute-force brake (8 per email or IP per 15 minutes).

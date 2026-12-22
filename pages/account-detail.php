@@ -10,7 +10,10 @@ if (!$acc) {
     redirect('pages/accounts.php');
 }
 $type = ACCOUNT_TYPES[$acc['type']] ?? ACCOUNT_TYPES['other'];
+$cur = account_currency($uid, $id);
+$opening = account_currencies($uid)[$id]['opening'] ?? (float) $acc['initial_balance'];
 $balance = account_balance($uid, $id);
+$balanceRp = to_rupiah($balance, $cur);
 $activity = account_activity($uid, $id, 300);
 [$from, $to] = month_bounds((int) date('Y'), (int) date('n'));
 $flow = account_flow($uid, $id, $from, $to);
@@ -28,7 +31,7 @@ foreach ($activity as $r) {
 for ($i = 0; $i < 90; $i++) {
     $d = date('Y-m-d', strtotime($start . " +$i days"));
     $run += $deltas[$d] ?? 0;
-    $points[] = ['label' => fmt_day_month($d), 'value' => round($run)];
+    $points[] = ['label' => fmt_day_month($d), 'value' => $cur === 'IDR' ? round($run) : round($run, 8)];
 }
 
 page_start(dn($acc['name']), 'accounts', [
@@ -39,17 +42,20 @@ page_start(dn($acc['name']), 'accounts', [
 <div class="grid grid-3">
     <div class="card card-hero stat">
         <span class="stat__label"><?= icon($type['icon']) ?> <?= te('Current balance') ?></span>
-        <span class="stat__value stat__value--lg"><?= e(money($balance)) ?></span>
-        <span class="stat__meta"><?= te('Started with {amount}', ['amount' => money($acc['initial_balance'])]) ?></span>
+        <span class="stat__value stat__value--lg"><?= e(cur_money($balance, $cur)) ?></span>
+        <?php if ($cur !== 'IDR'): ?>
+            <span class="stat__meta num"><strong><?= $balanceRp === null ? te('No {currency} rate yet, so it is not in your total.', ['currency' => $cur]) : '≈ ' . e(money($balanceRp)) ?></strong><?php if ($rt = fx_rate_text($cur)): ?><span><?= e($rt[0] . ' (' . $rt[1] . ')') ?></span><?php endif; ?></span>
+        <?php endif; ?>
+        <span class="stat__meta"><?= te('Started with {amount}', ['amount' => cur_money($opening, $cur)]) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Money in this month') ?></span>
-        <span class="stat__value text-income"><?= e(money($flow['in'])) ?></span>
+        <span class="stat__value text-income"><?= e(cur_money($flow['in'], $cur)) ?></span>
         <span class="stat__meta"><?= te('Income, transfers in and other moves') ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('Money out this month') ?></span>
-        <span class="stat__value text-expense"><?= e(money($flow['out'])) ?></span>
+        <span class="stat__value text-expense"><?= e(cur_money($flow['out'], $cur)) ?></span>
         <span class="stat__meta"><?= te('Spending, transfers out and other moves') ?></span>
     </div>
 </div>
@@ -74,8 +80,8 @@ page_start(dn($acc['name']), 'accounts', [
                             <td class="text-2 hide-sm" style="white-space:nowrap"><?= e(fmt_date($r['date'])) ?></td>
                             <td><strong><?= e(dn($r['title'])) ?></strong><div class="text-xs text-3 show-sm"><?= e(fmt_date($r['date'])) ?></div><?= $r['category'] ? '<div class="text-xs text-3">' . e(dn($r['category'])) . '</div>' : '' ?></td>
                             <td class="hide-sm"><?= $r['scheduled'] ? badge(t('Scheduled'), 'neutral', 'clock') : badge($r['kind_label'], $r['delta'] >= 0 ? 'income' : 'expense') ?></td>
-                            <td class="num"><?= amount_html($r['delta'], 'auto') ?></td>
-                            <td class="num fw-700"><?= e(money($r['running'])) ?></td>
+                            <td class="num"><?= amount_html($r['delta'], 'auto', true, $cur) ?><?= amount_note_html($uid, $r) ?></td>
+                            <td class="num fw-700"><?= e(cur_money($r['running'], $cur)) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -84,4 +90,4 @@ page_start(dn($acc['name']), 'accounts', [
         <?php endif; ?>
     </div>
 </div>
-<?php page_end(['charts' => true, 'inline' => 'Finote.charts.line("chart-balance", { labels: ' . js_json(array_column($points, 'label')) . ', datasets: [{ label: ' . js_json(t('Balance')) . ', data: ' . js_json(array_column($points, 'value')) . ', color: "primary", fill: true }] });']); ?>
+<?php page_end(['charts' => true, 'inline' => 'Finote.charts.line("chart-balance", { labels: ' . js_json(array_column($points, 'label')) . ', datasets: [{ label: ' . js_json(t('Balance')) . ', data: ' . js_json(array_column($points, 'value')) . ', color: "primary", fill: true }], cur: ' . js_json($cur) . ' });']); ?>

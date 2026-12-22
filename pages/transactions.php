@@ -22,12 +22,15 @@ if (is_post()) {
     }
 
     if ($action === 'save') {
-        // The same checks and saving as for AI apps (app/finance.php)
+        // The same checks and saving as for AI apps (app/finance.php). Amounts are in their account's currency.
+        $cur = account_currency($uid, input_id('account_id'));
+        $toCur = account_currency($uid, input_id('to_account_id'));
         $entry = check_money_entry($uid, [
-            'kind' => input('kind'), 'amount' => parse_money(input('amount')), 'amount_input' => input('amount'),
+            'kind' => input('kind'), 'amount' => parse_amount(input('amount'), $cur), 'amount_input' => input('amount'),
             'date' => input('date'), 'description' => (string) input('description'), 'account_id' => input_id('account_id'),
             'category_id' => input_id('category_id'), 'to_account_id' => input_id('to_account_id'),
-            'fee' => parse_money(input('fee')), 'fee_input' => input('fee'),
+            'fee' => parse_amount(input('fee'), $cur), 'fee_input' => input('fee'),
+            'received' => parse_amount(input('received'), $toCur), 'received_input' => input('received'),
             'id' => input_id('id'), 'transfer_id' => input_id('transfer_id'),
         ]);
         if (isset($entry['error'])) {
@@ -38,7 +41,7 @@ if (is_post()) {
         ['kind' => $kind, 'amount' => $amount, 'date' => $date, 'category_id' => $catId] = $entry;
 
         $label = ['expense' => 'Expense', 'income' => 'Income', 'transfer' => 'Transfer'][$kind];
-        $msg = t($label . ' of {amount} ' . ($saved['updated'] ? 'updated.' : 'saved.'), ['amount' => money($amount)]);
+        $msg = t($label . ' of {amount} ' . ($saved['updated'] ? 'updated.' : 'saved.'), ['amount' => cur_money($amount, $cur)]);
         if ($date > today()) {
             $msg .= ' ' . t('It is scheduled for {date}.', ['date' => fmt_date($date)]);
         }
@@ -109,7 +112,10 @@ $list = rows($sql, $params);
 // Transfer fees: map transfer -> fee and the set of fee transaction ids
 $fees = [];
 $feeTx = [];
-foreach (rows('SELECT id, transfer_id, amount FROM transactions WHERE user_id = ? AND transfer_id IS NOT NULL', [$uid]) as $f) {
+$feeSql = account_currencies($uid)   // in the paying account's currency
+    ? 'SELECT t.id, t.transfer_id, COALESCE(f.amount, t.amount) AS amount FROM transactions t LEFT JOIN foreign_amounts f ON f.transaction_id = t.id WHERE t.user_id = ? AND t.transfer_id IS NOT NULL'
+    : 'SELECT id, transfer_id, amount FROM transactions WHERE user_id = ? AND transfer_id IS NOT NULL';
+foreach (rows($feeSql, [$uid]) as $f) {
     $fees[(int) $f['transfer_id']] = (float) $f['amount'];
     $feeTx[(int) $f['id']] = (int) $f['transfer_id'];
 }
@@ -187,7 +193,7 @@ page_start(t('Transactions'), 'transactions', [
             $dayNet = 0;
             foreach ($items as $r) {
                 if (in_array($r['kind'], ['income', 'expense'], true)) {
-                    $dayNet += (float) $r['delta'];
+                    $dayNet += (float) ($r['rp'] ?? $r['delta']);   // rupiah, whatever the account's currency
                 }
             } ?>
             <div class="list-group">
@@ -197,30 +203,32 @@ page_start(t('Transactions'), 'transactions', [
                 </div>
                 <?php foreach ($items as $r):
                     $delta = (float) $r['delta'];
+                    $cur = account_currency($uid, (int) $r['account_id']);
                     $scheduled = $r['date'] > $today;
                     $isTransfer = $r['kind'] === 'transfer_out';
                     $isFee = $r['src'] === 'tx' && isset($feeTx[(int) $r['ref_id']]);
                     $fill = null;
                     $deleteFields = null;
                     if ($isTransfer) {
-                        $fill = ['transfer_id' => $r['ref_id'], 'kind' => 'transfer', 'amount' => -$delta, 'account_id' => $r['account_id'],
-                                 'to_account_id' => $r['other_account_id'], 'fee' => $fees[(int) $r['ref_id']] ?? '', 'description' => $r['title'] === 'Transfer' ? '' : $r['title'], 'date' => $r['date']];
+                        // the accounts first: they set the currency of the amounts after them (app.js)
+                        $fill = ['transfer_id' => $r['ref_id'], 'kind' => 'transfer', 'account_id' => $r['account_id'],
+                                 'to_account_id' => $r['other_account_id'], 'amount' => -$delta, 'received' => $r['other_amount'] ?? '', 'fee' => $fees[(int) $r['ref_id']] ?? '', 'description' => $r['title'] === 'Transfer' ? '' : $r['title'], 'date' => $r['date']];
                         $deleteFields = ['transfer_id' => $r['ref_id']];
                     } elseif ($r['src'] === 'tx' && in_array($r['kind'], ['income', 'expense'], true) && !$isFee) {
                         $desc = (string) scalar('SELECT description FROM transactions WHERE id = ?', [$r['ref_id']]);
-                        $fill = ['id' => $r['ref_id'], 'kind' => $r['kind'], 'amount' => abs($delta), 'account_id' => $r['account_id'],
+                        $fill = ['id' => $r['ref_id'], 'kind' => $r['kind'], 'account_id' => $r['account_id'], 'amount' => abs($delta),
                                  'category_id' => $r['category_id'] ?? '', 'description' => $desc, 'date' => $r['date']];
                         $deleteFields = ['id' => $r['ref_id']];
                     }
                     if ($isTransfer) {
                         $tile = '<span class="icon-tile icon-tile--md is-primary">' . icon('arrows-exchange') . '</span>';
                         $meta = '<span>' . e(dn($r['account_name']) . ' → ' . dn($r['other_account_name'] ?? '?')) . '</span>';
-                        $amountHtml = amount_html(-$delta, 'transfer', false);
+                        $amountHtml = amount_html(-$delta, 'transfer', false, $cur);
                     } elseif ($r['src'] === 'tx') {
                         $tile = $r['kind'] === 'adjustment' ? '<span class="icon-tile icon-tile--md is-neutral">' . icon('adjustments') . '</span>'
                             : icon_tile($r['icon'] ?: 'tag', $r['color'] ?: 'slate');
                         $meta = '<span>' . e($r['category'] !== null ? dn($r['category']) : t($r['kind'] === 'adjustment' ? 'Adjustment' : 'Uncategorized')) . '</span><span class="sep"></span><span>' . e(dn($r['account_name'])) . '</span>';
-                        $amountHtml = amount_html($delta, $r['kind'] === 'adjustment' ? 'neutral' : $r['kind']);
+                        $amountHtml = amount_html($delta, $r['kind'] === 'adjustment' ? 'neutral' : $r['kind'], true, $cur);
                     } else {
                         $tile = $r['src'] === 'saving' ? icon_tile($r['icon'] ?: 'pig-money', $r['color'] ?: 'teal') : '<span class="icon-tile icon-tile--md is-warning">' . icon('file-invoice') . '</span>';
                         $meta = '<span>' . e(ledger_kind_label($r['kind'])) . '</span><span class="sep"></span><span>' . e(dn($r['account_name'])) . '</span>';
@@ -248,7 +256,7 @@ page_start(t('Transactions'), 'transactions', [
                             <?php endif; ?>
                         </div>
                         <div class="list-row__end">
-                            <?= $amountHtml ?>
+                            <?= $amountHtml ?><?= amount_note_html($uid, $r) ?>
                             <?php if ($scheduled): ?><?= badge(t('Scheduled'), 'neutral', 'clock') ?><?php endif; ?>
                         </div>
                     </div>

@@ -45,6 +45,9 @@
     applyDefaults();
 
     const rpTick = (v) => window.Finote.rpShort(v).replace('Rp ', '');
+    /** Axis and tooltip texts for amounts in another currency (cfg.cur, e.g. "USDC"). */
+    const curTick = (cur) => (v) => window.Finote.money(v, cur).replace(cur, '').replace('US$', '').trim();
+    const curLabel = (cur) => (ctx) => ' ' + (ctx.dataset.label ? ctx.dataset.label + ': ' : '') + window.Finote.money(ctx.parsed.y, cur);
     const rpLabel = (ctx) => ' ' + (ctx.dataset.label ? ctx.dataset.label + ': ' : '') + window.Finote.rp(ctx.parsed.y ?? ctx.parsed);
 
     /** Vertical gradient: full colour at the top, faded (and lightened) at the bottom. */
@@ -112,8 +115,9 @@
         }));
     }
 
-    /** cfg: { labels, datasets: [{label, data, color, fill, dashed}] } */
+    /** cfg: { labels, datasets: [{label, data, color, fill, dashed}], cur } */
     function line(el, cfg) {
+        const foreign = cfg.cur && cfg.cur !== 'IDR';
         return make(el, (c, u) => ({
             type: 'line',
             data: {
@@ -133,9 +137,9 @@
                 scales: {
                     // flat labels; a phone shows fewer of them instead of tilting them
                     x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: matchMedia('(max-width: 45em)').matches ? 5 : 8, maxRotation: 0, autoSkipPadding: 14 * u } },
-                    y: { grid: { color: c.grid }, border: { display: false }, ticks: { callback: rpTick, maxTicksLimit: 5 }, beginAtZero: true },
+                    y: { grid: { color: c.grid }, border: { display: false }, ticks: { callback: foreign ? curTick(cfg.cur) : rpTick, maxTicksLimit: 5 }, beginAtZero: true },
                 },
-                plugins: { tooltip: { callbacks: { label: rpLabel } } },
+                plugins: { tooltip: { callbacks: { label: foreign ? curLabel(cfg.cur) : rpLabel } } },
             },
         }));
     }

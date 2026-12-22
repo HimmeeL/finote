@@ -18,6 +18,8 @@ if (is_post()) {
         flash('error', money_error(input('amount')));
     } elseif ($accId && !$acc) {
         flash('error', t('Choose a valid account.'));
+    } elseif ($accId && account_currency($uid, $accId) !== 'IDR') {
+        flash('error', t('Savings and debts are in rupiah, so choose a rupiah account.'));
     } else {
         $newId = db_transaction(function () use ($uid, $type, $person, $amount, $date, $due, $acc, $accId) {
             $id = insert_id('INSERT INTO debts (user_id, type, person_name, description, due_date) VALUES (?, ?, ?, ?, ?)',
@@ -40,7 +42,7 @@ $counts = [];
 foreach (rows('SELECT type, status, COUNT(*) n FROM debts WHERE user_id = ? GROUP BY type, status', [$uid]) as $r) {
     $counts[$r['type']][$r['status']] = (int) $r['n'];
 }
-$accounts = accounts_with_balance($uid);
+$accounts = rupiah_accounts(accounts_with_balance($uid));   // debts are in rupiah
 
 page_start(t('Debts & receivables'), 'debts', [
     'subtitle' => t('What you owe and what others owe you'),

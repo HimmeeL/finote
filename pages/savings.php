@@ -47,6 +47,8 @@ if (is_post()) {
             flash('error', money_error(input('amount')));
         } elseif ($accId && !$acc) {
             flash('error', t('Choose a valid account.'));
+        } elseif ($accId && account_currency($uid, $accId) !== 'IDR') {
+            flash('error', t('Savings and debts are in rupiah, so choose a rupiah account.'));
         } elseif ($type === 'withdraw' && $amount > $spare) {
             flash('error', t('This goal can only spare {amount} on that date.', ['amount' => money($spare)]));
         } elseif ($type === 'deposit' && $acc && $amount > account_balance($uid, $accId, $date)) {
@@ -106,7 +108,7 @@ $totalSaved = savings_total($uid);
 $activeGoals = array_filter($goals, fn($g) => $g['status'] === 'active');
 $monthlyNeed = array_sum(array_map(fn($g) => $g['monthly_needed'] ?? 0, $activeGoals));
 $totalTarget = array_sum(array_map(fn($g) => $g['target'] ?? 0, $activeGoals));
-$accounts = accounts_with_balance($uid);
+$accounts = rupiah_accounts(accounts_with_balance($uid));   // goals are in rupiah
 
 $focus = null;
 $entries = [];

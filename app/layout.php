@@ -63,6 +63,7 @@ function html_head(string $title, array $opts = []): void
     <meta name="theme-color" content="<?= $theme === 'dark' ? '#0D1411' : '#1E7F5C' ?>">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="base-url" content="<?= e(base_url()) ?>">
+    <?php if (!empty($opts['currencies'])): ?><meta name="currencies" content="<?= attr_json(array_map(fn ($c) => [$c['min'], $c['max'], $c['input']], CURRENCIES)) ?>"><?php endif; ?>
     <title><?= e($title) ?> · Finote</title>
     <link rel="icon" href="<?= asset('images/favicon.svg') ?>" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -96,7 +97,7 @@ function page_start(string $title, string $active = '', array $opts = []): void
     $overdue = $user ? (int) scalar("SELECT COUNT(*) FROM debts WHERE user_id = ? AND status = 'active' AND due_date < ?", [$user['id'], today()]) : 0;
     $tips = money_tips();
     $tip = $tips[(int) date('z') % count($tips)];
-    html_head($title, $opts + ['theme' => $user['theme'] ?? 'light']);
+    html_head($title, $opts + ['theme' => $user['theme'] ?? 'light', 'currencies' => true]);
     ?>
 <body class="app-body">
 <div class="app">
@@ -216,6 +217,42 @@ function render_tx_modal(int $uid): void
     $done = true;
     $accounts = accounts_with_balance($uid);
     $cats = categories_for($uid);
+    // With accounts in other currencies the account comes first: it decides what the amount is in.
+    $foreign = count(rupiah_accounts($accounts)) < count($accounts);
+
+    $amountField = static function () use ($foreign): void { ?>
+                <div class="field">
+                    <label class="label" for="tx-amount"><?= te('Amount') ?></label>
+                    <div class="input-money input-money--lg"><span>Rp</span><input class="input" id="tx-amount" type="text" inputmode="numeric" autocomplete="off" name="amount" placeholder="0" data-money required></div>
+                    <div class="chips">
+                        <?php foreach ([10000, 25000, 50000, 100000, 500000] as $q): ?>
+                            <button type="button" class="chip" data-quick-amount="<?= $q ?>">+<?= e(money_short($q)) ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if ($foreign): ?><span class="hint num" data-rp-hint hidden></span><?php endif; ?>
+                </div>
+    <?php };
+    $accountFields = static function () use ($accounts, $cats): void { ?>
+                <div class="form-row">
+                    <div class="field">
+                        <label class="label" for="tx-account" data-account-label><?= te('Account') ?></label>
+                        <select class="select" id="tx-account" name="account_id" required><?= account_options($accounts) ?></select>
+                    </div>
+                    <div class="field" data-show-for="expense income">
+                        <label class="label" for="tx-category"><?= te('Category') ?></label>
+                        <select class="select" id="tx-category" name="category_id">
+                            <option value=""><?= te('Uncategorized') ?></option>
+                            <?php foreach ($cats as $c): ?>
+                                <option value="<?= (int) $c['id'] ?>" data-type="<?= e($c['type']) ?>"><?= e(dn($c['name'])) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="field" data-show-for="transfer" hidden>
+                        <label class="label" for="tx-to"><?= te('To account') ?></label>
+                        <select class="select" id="tx-to" name="to_account_id"><?= account_options($accounts) ?></select>
+                    </div>
+                </div>
+    <?php };
     ?>
 <div class="modal" id="tx-modal" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title" hidden>
     <div class="modal__dialog">
@@ -240,34 +277,13 @@ function render_tx_modal(int $uid): void
                     <label class="seg--income"><input type="radio" name="kind" value="income"><span><i class="ti ti-arrow-down-left"></i> <?= te('Income') ?></span></label>
                     <label class="seg--transfer"><input type="radio" name="kind" value="transfer"><span><i class="ti ti-arrows-exchange"></i> <?= te('Transfer') ?></span></label>
                 </div>
-                <div class="field">
-                    <label class="label" for="tx-amount"><?= te('Amount') ?></label>
-                    <div class="input-money input-money--lg"><span>Rp</span><input class="input" id="tx-amount" type="text" inputmode="numeric" autocomplete="off" name="amount" placeholder="0" data-money required></div>
-                    <div class="chips">
-                        <?php foreach ([10000, 25000, 50000, 100000, 500000] as $q): ?>
-                            <button type="button" class="chip" data-quick-amount="<?= $q ?>">+<?= e(money_short($q)) ?></button>
-                        <?php endforeach; ?>
-                    </div>
+                <?php if ($foreign) { $accountFields(); $amountField(); ?>
+                <div class="field" data-received hidden>
+                    <label class="label" for="tx-received"><?= te('Amount that arrives') ?></label>
+                    <?= money_input('received', '', 'id="tx-received" disabled') ?>
+                    <div class="chips"><button type="button" class="chip num" data-use-rate hidden></button></div>
                 </div>
-                <div class="form-row">
-                    <div class="field">
-                        <label class="label" for="tx-account" data-account-label><?= te('Account') ?></label>
-                        <select class="select" id="tx-account" name="account_id" required><?= account_options($accounts) ?></select>
-                    </div>
-                    <div class="field" data-show-for="expense income">
-                        <label class="label" for="tx-category"><?= te('Category') ?></label>
-                        <select class="select" id="tx-category" name="category_id">
-                            <option value=""><?= te('Uncategorized') ?></option>
-                            <?php foreach ($cats as $c): ?>
-                                <option value="<?= (int) $c['id'] ?>" data-type="<?= e($c['type']) ?>"><?= e(dn($c['name'])) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="field" data-show-for="transfer" hidden>
-                        <label class="label" for="tx-to"><?= te('To account') ?></label>
-                        <select class="select" id="tx-to" name="to_account_id"><?= account_options($accounts) ?></select>
-                    </div>
-                </div>
+                <?php } else { $amountField(); $accountFields(); } ?>
                 <div class="field" data-show-for="transfer" hidden>
                     <label class="label" for="tx-fee"><?= te('Transfer fee') ?> <small><?= te('(optional, counted as an expense)') ?></small></label>
                     <?= money_input('fee', '', 'id="tx-fee"') ?>
@@ -360,16 +376,16 @@ function icon_tile(string $icon, ?string $color, string $size = 'md'): string
 }
 
 /**
- * Amount with semantic color.
+ * Amount with semantic color, in the currency given.
  * kind: income | expense | neutral | auto (sign decides) | transfer
  */
-function amount_html($amount, string $kind = 'auto', bool $signed = true): string
+function amount_html($amount, string $kind = 'auto', bool $signed = true, string $cur = 'IDR'): string
 {
     $n = (float) $amount;
     if ($kind === 'auto') {
         $kind = $n > 0 ? 'income' : ($n < 0 ? 'expense' : 'neutral');
     }
-    $abs = money(abs($n));
+    $abs = cur_money(abs($n), $cur);
     $prefix = '';
     if ($signed) {
         $prefix = $kind === 'income' ? '+' : ($kind === 'expense' ? '-' : '');
@@ -380,6 +396,20 @@ function amount_html($amount, string $kind = 'auto', bool $signed = true): strin
         $prefix = '-';
     }
     return '<span class="amount amount--' . e($kind) . '">' . $prefix . $abs . '</span>';
+}
+
+/**
+ * Under the amount of a ledger row (ledger_sql()): what it was worth in rupiah, or for a transfer
+ * between currencies what arrived on the other side. '' for a rupiah row.
+ */
+function amount_note_html(int $uid, array $r): string
+{
+    $cur = account_currency($uid, (int) $r['account_id']);
+    $other = $r['kind'] === 'transfer_out' || $r['kind'] === 'transfer_in' ? account_currency($uid, (int) $r['other_account_id']) : $cur;
+    if ($other !== $cur) {
+        return '<span class="amount-note num">' . ($r['kind'] === 'transfer_in' ? '← ' : '→ ') . e(cur_money(abs((float) $r['other_amount']), $other)) . '</span>';
+    }
+    return $cur === 'IDR' ? '' : '<span class="amount-note num">≈ ' . e(money(abs((float) $r['rp']))) . '</span>';
 }
 
 /** tone: neutral | primary | income | expense | warning | or a palette key */
@@ -445,9 +475,10 @@ function account_options(array $accounts, $selected = null, ?string $placeholder
 {
     $h = $placeholder !== null ? '<option value="">' . te($placeholder) . '</option>' : '';
     foreach ($accounts as $a) {
-        $h .= '<option value="' . (int) $a['id'] . '" data-balance="' . e((string) round((float) $a['balance'])) . '"'
+        $cur = $a['currency'] ?? 'IDR';   // for other currencies app.js also needs the rate
+        $h .= '<option value="' . (int) $a['id'] . '"' . ($cur === 'IDR' ? '' : ' data-cur="' . e($cur) . '" data-rate="' . e((string) fx_rate($cur)) . '"')
             . ((string) $a['id'] === (string) $selected ? ' selected' : '') . '>'
-            . e(dn($a['name']) . ' · ' . money($a['balance'])) . '</option>';
+            . e(dn($a['name']) . ' · ' . cur_money($a['balance'], $cur)) . '</option>';
     }
     return $h;
 }

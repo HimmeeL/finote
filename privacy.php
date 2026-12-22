@@ -10,7 +10,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
 ?>
         <div>
             <h1 class="auth__title"><?= te('Privacy policy') ?></h1>
-            <p class="auth__sub"><?= te('Last updated {date}', ['date' => '18 ' . month_name(12) . ' 2026']) ?></p>
+            <p class="auth__sub"><?= te('Last updated {date}', ['date' => '22 ' . month_name(12) . ' 2026']) ?></p>
         </div>
 
 <?php if (lang() === 'id'): ?>
@@ -48,6 +48,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             <p>Aplikasi berjalan di Render dan databasenya di Supabase, keduanya di Singapura. Font berasal dari
                 Google Fonts, sedangkan grafik dan ikon dari jsDelivr. Browsermu memuat file-file itu langsung, jadi
                 layanan tersebut melihat alamat jaringanmu.</p>
+            <p>Kalau kamu punya akun dalam dolar atau kripto, Finote mengambil kurs terbaru dari Coinbase atau
+                CoinGecko. Permintaan itu datang dari server Finote dan tidak berisi apa pun tentang kamu.</p>
 
             <h2>Pilihanmu</h2>
             <ul>
@@ -96,6 +98,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             <p>The app runs on Render and the database on Supabase, both in Singapore. Fonts come from Google
                 Fonts, and the charts and icons from jsDelivr. Your browser loads those files directly, so those
                 services see your network address.</p>
+            <p>If you have an account in dollars or crypto, Finote gets the newest rates from Coinbase or CoinGecko.
+                That request comes from Finote's server and says nothing about you.</p>
 
             <h2>Your choices</h2>
             <ul>

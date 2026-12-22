@@ -13,6 +13,9 @@
  *   debts          debt: principal/addition +, payment -
  *                  receivable: principal/addition -, payment +
  * Only rows dated <= $asOf (default: today) count toward a balance.
+ *
+ * Accounts in dollars or crypto (app/currency.php): their balance and movements are in their own
+ * currency; every total across accounts, and everything about income and spending, is in rupiah.
  */
 
 declare(strict_types=1);
@@ -21,37 +24,54 @@ declare(strict_types=1);
  * Every money movement that touches an account, as one row per account effect.
  * Columns: src, ref_id, date, created_at, account_id, other_account_id, delta, kind,
  *          title, category_id, category, color, icon, goal_id, debt_id
+ * delta is in the account's own currency. For a user with accounts in other currencies there are two
+ * more columns: rp (the same movement in rupiah, as recorded) and other_amount (a transfer: what the
+ * other account got or gave, in its currency).
  * Returns [sql, params]. The user id is bound once per UNION branch.
  */
 function ledger_sql(int $uid): array
 {
     // The first branch fixes each column's type (PostgreSQL needs typed NULLs there).
     $nullInt = sql_int('NULL');
+    [$tx, $out, $in] = ['t.amount', 'tr.amount', 'tr.amount'];
+    $txMore = $outMore = $inMore = $seMore = $deMore = $txJoin = $trJoin = '';
+    if (account_currencies($uid)) {
+        [$tx, $out, $in] = ['COALESCE(fa.amount, t.amount)', 'COALESCE(fo.amount, tr.amount)', 'COALESCE(fi.amount, tr.amount)'];
+        $txJoin = 'LEFT JOIN foreign_amounts fa ON fa.transaction_id = t.id';
+        $trJoin = 'LEFT JOIN foreign_amounts fo ON fo.transfer_id = tr.id AND fo.account_id = tr.from_account_id
+                   LEFT JOIN foreign_amounts fi ON fi.transfer_id = tr.id AND fi.account_id = tr.to_account_id';
+        $txMore = ", CASE t.type WHEN 'expense' THEN -t.amount ELSE t.amount END AS rp, CAST(NULL AS DECIMAL(28,8)) AS other_amount";
+        $outMore = ", -tr.amount, $in";
+        $inMore = ", tr.amount, $out";
+        $seMore = ", CASE se.type WHEN 'deposit' THEN -se.amount ELSE se.amount END, NULL";
+        $deMore = ", CASE WHEN (d.type = 'debt') = (de.kind <> 'payment') THEN de.amount ELSE -de.amount END, NULL";
+    }
     $sql = "
         SELECT 'tx' AS src, t.id AS ref_id, t.date, t.created_at, t.account_id, $nullInt AS other_account_id,
-               CASE t.type WHEN 'income' THEN t.amount WHEN 'expense' THEN -t.amount ELSE t.amount END AS delta,
+               CASE t.type WHEN 'income' THEN $tx WHEN 'expense' THEN -$tx ELSE $tx END AS delta,
                t.type AS kind,
                COALESCE(NULLIF(t.description, ''), c.name,
                         CASE t.type WHEN 'adjustment' THEN 'Balance adjustment' ELSE 'Uncategorized' END) AS title,
-               t.category_id, c.name AS category, c.color, c.icon, $nullInt AS goal_id, $nullInt AS debt_id
+               t.category_id, c.name AS category, c.color, c.icon, $nullInt AS goal_id, $nullInt AS debt_id$txMore
           FROM transactions t
           LEFT JOIN categories c ON c.id = t.category_id
+          $txJoin
          WHERE t.user_id = ?
         UNION ALL
         SELECT 'transfer', tr.id, tr.date, tr.created_at, tr.from_account_id, tr.to_account_id,
-               -tr.amount, 'transfer_out', COALESCE(NULLIF(tr.description, ''), 'Transfer'),
-               NULL, NULL, NULL, NULL, NULL, NULL
-          FROM transfers tr WHERE tr.user_id = ?
+               -$out, 'transfer_out', COALESCE(NULLIF(tr.description, ''), 'Transfer'),
+               NULL, NULL, NULL, NULL, NULL, NULL$outMore
+          FROM transfers tr $trJoin WHERE tr.user_id = ?
         UNION ALL
         SELECT 'transfer', tr.id, tr.date, tr.created_at, tr.to_account_id, tr.from_account_id,
-               tr.amount, 'transfer_in', COALESCE(NULLIF(tr.description, ''), 'Transfer'),
-               NULL, NULL, NULL, NULL, NULL, NULL
-          FROM transfers tr WHERE tr.user_id = ?
+               $in, 'transfer_in', COALESCE(NULLIF(tr.description, ''), 'Transfer'),
+               NULL, NULL, NULL, NULL, NULL, NULL$inMore
+          FROM transfers tr $trJoin WHERE tr.user_id = ?
         UNION ALL
         SELECT 'saving', se.id, se.date, se.created_at, se.account_id, NULL,
                CASE se.type WHEN 'deposit' THEN -se.amount ELSE se.amount END,
                CONCAT('savings_', se.type), g.name,
-               NULL, NULL, g.color, g.icon, g.id, NULL
+               NULL, NULL, g.color, g.icon, g.id, NULL$seMore
           FROM savings_entries se
           JOIN savings_goals g ON g.id = se.goal_id
          WHERE se.user_id = ? AND se.account_id IS NOT NULL
@@ -59,7 +79,7 @@ function ledger_sql(int $uid): array
         SELECT 'debt', de.id, de.date, de.created_at, de.account_id, NULL,
                CASE WHEN (d.type = 'debt') = (de.kind <> 'payment') THEN de.amount ELSE -de.amount END,
                CONCAT(d.type, '_', de.kind), d.person_name,
-               NULL, NULL, NULL, NULL, NULL, d.id
+               NULL, NULL, NULL, NULL, NULL, d.id$deMore
           FROM debt_entries de
           JOIN debts d ON d.id = de.debt_id
          WHERE de.user_id = ? AND de.account_id IS NOT NULL
@@ -91,13 +111,16 @@ function ledger_kind_label(string $kind): string
 // Accounts
 // ---------------------------------------------------------------------------
 
-/** [account_id => balance] for every account of the user (archived included). */
+/** [account_id => balance in the account's own currency] for every account of the user (archived included). */
 function account_balances(int $uid, ?string $asOf = null): array
 {
     $asOf = $asOf ?? today();
     [$ledger, $params] = ledger_sql($uid);
-    $sql = "SELECT a.id, a.initial_balance + COALESCE(m.delta, 0) AS balance
-              FROM accounts a
+    [$opening, $join] = account_currencies($uid)
+        ? ['COALESCE(ac.opening, a.initial_balance)', 'LEFT JOIN account_currency ac ON ac.account_id = a.id']
+        : ['a.initial_balance', ''];
+    $sql = "SELECT a.id, $opening + COALESCE(m.delta, 0) AS balance
+              FROM accounts a $join
               LEFT JOIN (
                     SELECT account_id, SUM(delta) AS delta
                       FROM ($ledger) l
@@ -112,15 +135,24 @@ function account_balances(int $uid, ?string $asOf = null): array
     return $out;
 }
 
-/** Accounts with computed balance + type label/icon. Ordered: active first, then by name. */
+/**
+ * Accounts with computed balance + type label/icon. Ordered: active first, then by name.
+ * Also: currency, opening and balance (in that currency), and balance_rp (in rupiah; null when no
+ * rate is known).
+ */
 function accounts_with_balance(int $uid, bool $includeArchived = false, ?string $asOf = null): array
 {
     $balances = account_balances($uid, $asOf);
     $sql = 'SELECT * FROM accounts WHERE user_id = ?' . ($includeArchived ? '' : ' AND is_archived = 0')
          . ' ORDER BY is_archived, name';
     $list = rows($sql, [$uid]);
+    $foreign = account_currencies($uid);
     foreach ($list as &$a) {
-        $a['balance'] = $balances[(int) $a['id']] ?? (float) $a['initial_balance'];
+        $f = $foreign[(int) $a['id']] ?? null;
+        $a['currency'] = $f['currency'] ?? 'IDR';
+        $a['opening'] = $f['opening'] ?? (float) $a['initial_balance'];
+        $a['balance'] = $balances[(int) $a['id']] ?? $a['opening'];
+        $a['balance_rp'] = to_rupiah($a['balance'], $a['currency'], $asOf);
         $a['type_label'] = t(ACCOUNT_TYPES[$a['type']]['label'] ?? 'Other');
         $a['type_icon'] = ACCOUNT_TYPES[$a['type']]['icon'] ?? 'wallet';
     }
@@ -129,10 +161,24 @@ function accounts_with_balance(int $uid, bool $includeArchived = false, ?string 
     return $list;
 }
 
-/** Sum of all account balances (archived accounts included so nothing disappears). */
+/**
+ * Sum of all account balances in rupiah (archived accounts included so nothing disappears).
+ * Money in a currency without any known rate is left out: see unvalued_currencies().
+ */
 function total_balance(int $uid, ?string $asOf = null): float
 {
-    return array_sum(account_balances($uid, $asOf));
+    $sum = 0.0;
+    foreach (account_balances($uid, $asOf) as $id => $balance) {
+        $sum += to_rupiah($balance, account_currency($uid, $id), $asOf) ?? 0.0;
+    }
+    return $sum;
+}
+
+/** Currencies the user has an account in that have no known rate yet, so no total counts them: ['BTC']. */
+function unvalued_currencies(int $uid): array
+{
+    $cur = array_unique(array_column(account_currencies($uid), 'currency'));
+    return array_values(array_filter($cur, static fn (string $c): bool => fx_rate($c) === null));
 }
 
 /** Balance of one account (as of today by default). */
@@ -155,7 +201,7 @@ function account_activity(int $uid, int $accountId, int $limit = 200): array
     [$ledger, $params] = ledger_sql($uid);
     $list = rows("SELECT * FROM ($ledger) l WHERE l.account_id = ? ORDER BY l.date, l.created_at, l.ref_id",
         array_merge($params, [$accountId]));
-    $running = (float) $acc['initial_balance'];
+    $running = account_currencies($uid)[$accountId]['opening'] ?? (float) $acc['initial_balance'];
     $today = today();
     foreach ($list as &$r) {
         $r['delta'] = (float) $r['delta'];
@@ -192,11 +238,12 @@ function recent_activity(int $uid, int $limit = 8, bool $includeScheduled = fals
         $r['delta'] = (float) $r['delta'];
         $r['scheduled'] = $r['date'] > $today;
         $r['kind_label'] = ledger_kind_label($r['kind']);
+        $r['currency'] = account_currency($uid, (int) $r['account_id']);
     }
     return $list;
 }
 
-/** Money in / out for one account in a period (all movement types). */
+/** Money in / out for one account in a period (all movement types), in the account's currency. */
 function account_flow(int $uid, int $accountId, string $from, string $to): array
 {
     [$ledger, $params] = ledger_sql($uid);
@@ -664,11 +711,13 @@ function system_category(int $uid, string $name = 'Fees & charges', string $type
 // ---------------------------------------------------------------------------
 
 /**
- * Check one entry before it is saved. $in: kind (expense | income | transfer), amount (whole rupiah,
- * or null when it couldn't be read), amount_input (what was typed, for the message), date,
- * description, account_id, category_id (income and expense), to_account_id, fee, fee_input
- * (transfer), and id (an income or expense being edited) or transfer_id (a transfer being edited).
- * Returns ['error' => message] or the entry ready for write_money_entry().
+ * Check one entry before it is saved. $in: kind (expense | income | transfer), amount (in the
+ * account's currency: parse_amount(); null when it couldn't be read), amount_input (what was typed,
+ * for the message), date, description, account_id, category_id (income and expense), to_account_id,
+ * fee, fee_input (transfer), received, received_input (a transfer to an account in another currency:
+ * what arrives there), and id (an income or expense being edited) or transfer_id (a transfer being
+ * edited). Returns ['error' => message] or the entry ready for write_money_entry(), which also has
+ * rp and fee_rp: what amount and fee are worth in rupiah.
  */
 function check_money_entry(int $uid, array $in): array
 {
@@ -684,7 +733,7 @@ function check_money_entry(int $uid, array $in): array
     if (!in_array($kind, ['expense', 'income', 'transfer'], true)) {
         $err = t('Choose expense, income or transfer.');
     } elseif (!$amount || $amount <= 0) {
-        $err = money_error($in['amount_input'] ?? '');
+        $err = money_error($in['amount_input'] ?? '', 'an amount', account_currency($uid, $accountId));
     } elseif (!valid_date($date)) {
         $err = t('Pick a valid date.');
     } elseif (!owned('accounts', $accountId, $uid)) {
@@ -698,7 +747,7 @@ function check_money_entry(int $uid, array $in): array
         $toId = (int) ($in['to_account_id'] ?? 0);
         $fee = $in['fee'] ?? null;
         if ($fee === null && trim((string) ($in['fee_input'] ?? '')) !== '') {
-            $err = money_error($in['fee_input'], 'a fee');
+            $err = money_error($in['fee_input'], 'a fee', account_currency($uid, $accountId));
         } elseif (($fee ?? 0) >= $amount) {
             $err = t('The fee must be smaller than the amount transferred.');
         } elseif (!owned('accounts', $toId, $uid)) {
@@ -728,8 +777,62 @@ function check_money_entry(int $uid, array $in): array
     if ($err) {
         return ['error' => $err];
     }
-    return ['kind' => $kind, 'amount' => (int) $amount, 'date' => $date, 'description' => $desc, 'account_id' => $accountId,
-            'category_id' => $catId, 'to_account_id' => $toId, 'fee' => (int) ($fee ?? 0), 'id' => $id, 'transfer_id' => $tid];
+    $e = ['kind' => $kind, 'amount' => $amount, 'date' => $date, 'description' => $desc, 'account_id' => $accountId,
+          'category_id' => $catId, 'to_account_id' => $toId, 'fee' => $fee ?? 0, 'id' => $id, 'transfer_id' => $tid,
+          'currency' => account_currency($uid, $accountId), 'to_currency' => account_currency($uid, $toId)];
+    return value_money_entry($uid, $e, $in);
+}
+
+/**
+ * The rupiah side of an entry: adds rp, fee_rp and received to $e, or returns ['error' => message].
+ * Between rupiah accounts nothing is converted. A transfer to or from a rupiah account is worth what
+ * that account really paid or got. Everything else uses the rate of the day; an entry being edited
+ * keeps the rate it was saved with.
+ */
+function value_money_entry(int $uid, array $e, array $in): array
+{
+    ['kind' => $kind, 'currency' => $cur, 'to_currency' => $toCur] = $e;
+    $transfer = $kind === 'transfer';
+    $across = $transfer && $cur !== $toCur;
+    $received = $e['amount'];
+    if ($across) {
+        $received = $in['received'] ?? null;
+        if (!$received || $received <= 0) {
+            return ['error' => trim((string) ($in['received_input'] ?? '')) !== '' && $received === null
+                ? money_error($in['received_input'], 'an amount', $toCur)
+                : t('This transfer changes currency: also enter how much {currency} arrives.', ['currency' => $toCur])];
+        }
+    }
+    if ($cur === 'IDR') {
+        return ['amount' => (int) $e['amount'], 'fee' => (int) $e['fee'], 'received' => $across ? $received : (int) $received,
+                'rp' => (int) $e['amount'], 'fee_rp' => (int) $e['fee']] + $e;
+    }
+
+    $rate = $across && $toCur === 'IDR' ? $received / $e['amount'] : (saved_rate($uid, $e) ?? fx_rate($cur, $e['date']));
+    if ($rate === null) {
+        return ['error' => fx_missing_error($cur)];
+    }
+    $rp = $across && $toCur === 'IDR' ? $received : max(1, round($e['amount'] * $rate));
+    if ($rp > MONEY_MAX) {   // before it becomes a whole number: a float this big doesn't fit in one
+        return ['error' => t('That number is too large. The most Finote can store is {max}.', ['max' => money(MONEY_MAX)])];
+    }
+    return ['received' => $received, 'rp' => (int) $rp, 'fee_rp' => $e['fee'] > 0 ? (int) max(1, round($e['fee'] * $rate)) : 0] + $e;
+}
+
+/** Rupiah for one unit an entry was saved with, while it stays in the same currency; else null. */
+function saved_rate(int $uid, array $e): ?float
+{
+    $old = null;
+    if ($e['id']) {
+        $old = row('SELECT t.amount AS rp, f.amount AS native, f.account_id FROM transactions t
+                      JOIN foreign_amounts f ON f.transaction_id = t.id WHERE t.id = ? AND t.user_id = ?', [$e['id'], $uid]);
+    } elseif ($e['transfer_id']) {
+        $old = row('SELECT tr.amount AS rp, f.amount AS native, f.account_id FROM transfers tr
+                      JOIN foreign_amounts f ON f.transfer_id = tr.id AND f.account_id = tr.from_account_id
+                     WHERE tr.id = ? AND tr.user_id = ?', [$e['transfer_id'], $uid]);
+    }
+    return $old && (float) $old['native'] > 0 && account_currency($uid, (int) $old['account_id']) === $e['currency']
+        ? (float) $old['rp'] / (float) $old['native'] : null;
 }
 
 /**
@@ -738,8 +841,8 @@ function check_money_entry(int $uid, array $in): array
  */
 function write_money_entry(int $uid, array $e): array
 {
-    ['kind' => $kind, 'amount' => $amount, 'date' => $date, 'description' => $desc, 'account_id' => $accountId,
-     'category_id' => $catId, 'to_account_id' => $toId, 'fee' => $fee, 'id' => $id, 'transfer_id' => $tid] = $e;
+    ['kind' => $kind, 'rp' => $amount, 'date' => $date, 'description' => $desc, 'account_id' => $accountId,
+     'category_id' => $catId, 'to_account_id' => $toId, 'fee_rp' => $fee, 'id' => $id, 'transfer_id' => $tid] = $e;
     $updated = $id || $tid;
     if ($kind === 'transfer') {
         if ($id) {
@@ -753,9 +856,11 @@ function write_money_entry(int $uid, array $e): array
             $tid = insert_id('INSERT INTO transfers (user_id, from_account_id, to_account_id, amount, description, date) VALUES (?, ?, ?, ?, ?, ?)',
                 [$uid, $accountId, $toId, $amount, $desc ?: null, $date]);
         }
+        foreign_amounts_put($uid, 'transfer_id', $tid, [$accountId => $e['amount'], $toId => $e['received']]);
         if ($fee > 0) {
-            q("INSERT INTO transactions (user_id, account_id, category_id, transfer_id, type, amount, description, date) VALUES (?, ?, ?, ?, 'expense', ?, 'Transfer fee', ?)",
+            $feeId = insert_id("INSERT INTO transactions (user_id, account_id, category_id, transfer_id, type, amount, description, date) VALUES (?, ?, ?, ?, 'expense', ?, 'Transfer fee', ?)",
                 [$uid, $accountId, system_category($uid), $tid, $fee, $date]);
+            foreign_amounts_put($uid, 'transaction_id', $feeId, [$accountId => $e['fee']]);
         }
         return ['transfer_id' => $tid, 'updated' => $updated];
     }
@@ -769,6 +874,7 @@ function write_money_entry(int $uid, array $e): array
         $id = insert_id('INSERT INTO transactions (user_id, account_id, category_id, type, amount, description, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [$uid, $accountId, $catId, $kind, $amount, $desc ?: null, $date]);
     }
+    foreign_amounts_put($uid, 'transaction_id', $id, [$accountId => $e['amount']]);
     return ['id' => $id, 'updated' => $updated];
 }
 
@@ -827,6 +933,7 @@ function seed_user_defaults(int $uid): void
  * starting categories and an empty Cash account again (seed_user_defaults), like a new account.
  * Their sign-in, profile, Google link, AI apps and preferences stay. Every DELETE names this user
  * only, entries before what they point at, in one transaction: all of it happens, or none of it.
+ * (Currencies and amounts in them go with the accounts and entries they belong to: ON DELETE CASCADE.)
  */
 function clear_user_data(int $uid): void
 {
@@ -840,6 +947,7 @@ function clear_user_data(int $uid): void
         }
         seed_user_defaults($uid);
     });
+    account_currencies_changed($uid);
 }
 
 function categories_for(int $uid, ?string $type = null): array

@@ -25,6 +25,8 @@ if (is_post()) {
             flash('error', money_error(input('amount')));
         } elseif ($accId && !$acc) {
             flash('error', t('Choose a valid account.'));
+        } elseif ($accId && account_currency($uid, $accId) !== 'IDR') {
+            flash('error', t('Savings and debts are in rupiah, so choose a rupiah account.'));
         } elseif ($kind === 'payment' && $amount > $d['remaining']) {
             flash('error', t('Only {amount} is left. Enter that amount or less.', ['amount' => money($d['remaining'])]));
         } else {
@@ -73,7 +75,7 @@ if (is_post()) {
 
 $entries = rows('SELECT e.*, a.name AS account_name FROM debt_entries e LEFT JOIN accounts a ON a.id = e.account_id AND a.user_id = e.user_id
                   WHERE e.debt_id = ? AND e.user_id = ? ORDER BY e.date DESC, e.id DESC', [$id, $uid]);
-$accounts = accounts_with_balance($uid);
+$accounts = rupiah_accounts(accounts_with_balance($uid));   // debts are in rupiah
 $days = $d['days_to_due'];
 $statusBadge = $d['status'] === 'settled' ? badge(t('Settled'), 'income', 'check') : ($d['status'] === 'cancelled' ? badge(t('Cancelled'), 'neutral')
     : ($d['overdue'] ? badge(tn(abs($days), '{n} day overdue', '{n} days overdue'), 'expense', 'alarm') : badge(t('Active'), 'primary')));

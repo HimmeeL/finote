@@ -49,7 +49,7 @@ if ($exclude) {
     }
 }
 $where = static function (string $table) use ($skipIds): string {
-    if (!$skipIds) {
+    if (!$skipIds || $table === 'exchange_rates') {   // rates belong to nobody
         return '';
     }
     $col = $table === 'users' ? 'id' : 'user_id';
@@ -62,6 +62,11 @@ echo "Tables created in Supabase.\n";
 // Parents before children; transfers before transactions (transfer fees point at transfers).
 $tables = ['users', 'password_resets', 'accounts', 'categories', 'transfers', 'transactions', 'budgets',
            'savings_goals', 'savings_entries', 'debts', 'debt_entries'];
+foreach (['account_currency', 'foreign_amounts', 'exchange_rates'] as $t) {   // Finote makes these on first use
+    if ($src->query('SHOW TABLES LIKE ' . $src->quote($t))->fetchColumn()) {
+        $tables[] = $t;
+    }
+}
 $dst->beginTransaction();
 try {
     foreach ($tables as $t) {

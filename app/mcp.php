@@ -253,7 +253,9 @@ function mcp_instructions(): string
 {
     return 'Finote is the user\'s own money notebook, in Indonesian rupiah (IDR). Start with get_overview: it gives today\'s date '
         . 'and the accounts and categories with their IDs, plus this month\'s totals, budgets, savings goals and debts. '
-        . 'Amounts are whole rupiah, without decimals or separators (25rb = 25000, 1,5 juta = 1500000). Dates are YYYY-MM-DD '
+        . 'Amounts are whole rupiah, without decimals or separators (25rb = 25000, 1,5 juta = 1500000). An account with a '
+        . 'currency (USD, USDC, USDT, BTC, ETH or HYPE) is different: amounts in it are in that currency, decimals allowed '
+        . '(12.5), and Finote works out the rupiah value itself. Dates are YYYY-MM-DD '
         . 'in Asia/Jakarta time; a date after today makes an entry scheduled. To record several entries, send them together '
         . 'in one add_transactions call. Use the account and category the user named; when that is unclear, ask instead of '
         . 'guessing. list_transactions gives each entry a ref (transaction:ID or transfer:ID) for update_transaction and '
@@ -267,15 +269,16 @@ function mcp_instructions(): string
 function mcp_tools(): array
 {
     $int = static fn (string $d): array => ['type' => 'integer', 'minimum' => 1, 'description' => $d];
-    $money = static fn (string $d, int $min = 1): array => ['type' => 'integer', 'minimum' => $min, 'maximum' => MONEY_MAX, 'description' => $d];
+    $any = static fn (string $d): array => ['type' => 'number', 'exclusiveMinimum' => 0, 'maximum' => MONEY_MAX, 'description' => $d];
     $date = static fn (string $d): array => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => $d];
     $entry = [
         'type'          => ['type' => 'string', 'enum' => ['expense', 'income', 'transfer'],
                             'description' => 'expense: money leaves account_id. income: money arrives in account_id. transfer: money moves from account_id to to_account_id.'],
-        'amount'        => $money('Whole rupiah, e.g. 25000 for 25rb.'),
+        'amount'        => $any('Whole rupiah, e.g. 25000 for 25rb. If account_id has a currency: the amount in that currency, e.g. 12.5.'),
         'account_id'    => $int('The account the money leaves (expense, transfer) or arrives in (income). IDs come from get_overview.'),
         'to_account_id' => $int('Transfer only: the account the money goes to.'),
-        'fee'           => $money('Transfer only: a fee taken from account_id, saved as an expense. Optional.', 0),
+        'received'      => $any('Transfer between accounts in different currencies only (then required): what arrives in to_account_id, in its currency.'),
+        'fee'           => ['type' => 'number', 'minimum' => 0, 'maximum' => MONEY_MAX, 'description' => 'Transfer only: a fee taken from account_id, in its currency, saved as an expense. Optional.'],
         'category_id'   => $int('Income or expense: a category of the same type, from get_overview. Optional.'),
         'date'          => $date('YYYY-MM-DD. Default: today (Asia/Jakarta). A later date makes the entry scheduled.'),
         'description'   => ['type' => 'string', 'maxLength' => 255, 'description' => 'A short note, e.g. "Nasi goreng". Optional.'],
@@ -285,7 +288,7 @@ function mcp_tools(): array
     return [
         'get_overview' => [
             'title'       => 'Finote overview',
-            'description' => 'Today\'s date; the user\'s accounts (id, name, type, balance as of today); income and expense categories (id, name); '
+            'description' => 'Today\'s date; the user\'s accounts (id, name, type, balance as of today; an account that is not in rupiah also has its currency and balance_idr); income and expense categories (id, name); '
                 . 'income, expense and net for a month (default: this month); that month\'s budgets; active savings goals and debts. '
                 . 'Call this first: the other tools need its IDs.',
             'inputSchema' => ['type' => 'object', 'properties' => [
@@ -413,6 +416,28 @@ function mcp_int($v, string $field, int $min = 1, int $max = DB_INT_MAX): int
     return $v;
 }
 
+/** An amount in an account's currency: whole rupiah (mcp_money), otherwise a number with up to that currency's decimals. */
+function mcp_amount($v, string $field, string $cur, int $min = 1): int|float
+{
+    if ($cur === 'IDR') {
+        return mcp_money($v, $field, $min);
+    }
+    if (is_string($v) && preg_match('/^\d{1,12}(\.\d{1,18})?$/', $v)) {
+        $v = (float) $v;
+    }
+    if ((!is_int($v) && !is_float($v)) || !is_finite((float) $v)) {
+        throw new McpInputError("$field must be a number of $cur, e.g. 12.5 (a point for decimals, no thousands separators or currency sign).");
+    }
+    $n = round((float) $v, CURRENCIES[$cur]['input']);
+    if ($n < 0 || ($min > 0 && $n == 0.0)) {
+        throw new McpInputError("$field must be " . ($min === 0 ? '0 or more' : 'more than 0') . '.');
+    }
+    if ($n > MONEY_MAX) {
+        throw new McpInputError("$field is too large.");
+    }
+    return $n;
+}
+
 /** Whole rupiah: 25000 (or 25000.0, or "25000"). Not 25.5, not "25.000". */
 function mcp_money($v, string $field, int $min = 1): int
 {
@@ -470,18 +495,16 @@ function mcp_entry_input(int $uid, $it, array $base = []): array
     if (!is_array($it) || (array_is_list($it) && $it !== [])) {
         throw new McpInputError('Each entry must be an object.');
     }
-    mcp_keys($it, ['type', 'amount', 'account_id', 'to_account_id', 'fee', 'category_id', 'date', 'description']);
-    $in = $base + ['amount_input' => '', 'fee_input' => ''];
+    mcp_keys($it, ['type', 'amount', 'account_id', 'to_account_id', 'received', 'fee', 'category_id', 'date', 'description']);
+    $in = $base + ['amount_input' => '', 'fee_input' => '', 'received_input' => ''];
     if (array_key_exists('type', $it)) {
         if (!in_array($it['type'], ['expense', 'income', 'transfer'], true)) {
             throw new McpInputError('type must be expense, income or transfer.');
         }
         $in['kind'] = $it['type'];
     }
-    if (array_key_exists('amount', $it)) {
-        $in['amount'] = mcp_money($it['amount'], 'amount');
-    }
-    foreach (['account_id', 'to_account_id'] as $f) {
+    $was = [account_currency($uid, (int) ($base['account_id'] ?? 0)), account_currency($uid, (int) ($base['to_account_id'] ?? 0))];
+    foreach (['account_id', 'to_account_id'] as $f) {   // first: they decide what the amounts are in
         if (array_key_exists($f, $it)) {
             $in[$f] = $it[$f] === null && $f === 'to_account_id' ? 0 : mcp_int($it[$f], $f);
             if ($in[$f] && !owned('accounts', $in[$f], $uid)) {
@@ -489,8 +512,25 @@ function mcp_entry_input(int $uid, $it, array $base = []): array
             }
         }
     }
+    $cur = account_currency($uid, (int) ($in['account_id'] ?? 0));
+    $toCur = account_currency($uid, (int) ($in['to_account_id'] ?? 0));
+    if (array_key_exists('amount', $it)) {
+        $in['amount'] = mcp_amount($it['amount'], 'amount', $cur);
+    } elseif ($base && $cur !== $was[0]) {
+        throw new McpInputError("The entry moves to an account in $cur: give amount again, in $cur.");
+    }
     if (array_key_exists('fee', $it)) {
-        $in['fee'] = $it['fee'] === null ? null : mcp_money($it['fee'], 'fee', 0);
+        $in['fee'] = $it['fee'] === null ? null : mcp_amount($it['fee'], 'fee', $cur, 0);
+    } elseif ($base && $cur !== $was[0] && !empty($in['fee'])) {
+        throw new McpInputError("The entry moves to an account in $cur: give fee again, in $cur (0 for none).");
+    }
+    if (array_key_exists('received', $it)) {
+        $in['received'] = $it['received'] === null ? null : mcp_amount($it['received'], 'received', $toCur);
+        if ($in['received'] !== null && ($in['kind'] ?? '') === 'transfer' && $cur === $toCur) {
+            throw new McpInputError('received is only for a transfer between accounts in different currencies.');
+        }
+    } elseif ($base && ($toCur !== $was[1] || array_key_exists('amount', $it))) {
+        $in['received'] = null;   // it no longer fits the new amount or currency: value_money_entry() asks for it
     }
     if (array_key_exists('category_id', $it)) {
         $in['category_id'] = $it['category_id'] === null ? 0 : mcp_int($it['category_id'], 'category_id');
@@ -527,6 +567,12 @@ function mcp_rp($amount): int
     return (int) round((float) $amount);
 }
 
+/** An amount in an account's currency: whole rupiah, or a number with decimals. */
+function mcp_native($amount, string $cur): int|float
+{
+    return $cur === 'IDR' ? mcp_rp($amount) : round((float) $amount, 8);
+}
+
 // ---------------------------------------------------------------------------
 // The tools themselves. Each returns the data for the AI, or throws McpInputError.
 // ---------------------------------------------------------------------------
@@ -545,7 +591,8 @@ function mcp_tool_overview(int $uid, array $a): array
     $name = (string) scalar('SELECT fullname FROM users WHERE id = ?', [$uid]);
     $accounts = [];
     foreach (accounts_with_balance($uid, true) as $acc) {
-        $accounts[] = ['id' => (int) $acc['id'], 'name' => $acc['name'], 'type' => $acc['type'], 'balance' => mcp_rp($acc['balance'])]
+        $accounts[] = ['id' => (int) $acc['id'], 'name' => $acc['name'], 'type' => $acc['type'], 'balance' => mcp_native($acc['balance'], $acc['currency'])]
+            + ($acc['currency'] === 'IDR' ? [] : ['currency' => $acc['currency'], 'balance_idr' => $acc['balance_rp'] === null ? null : mcp_rp($acc['balance_rp'])])
             + (!empty($acc['is_archived']) ? ['archived' => true] : []);
     }
     $cats = ['expense' => [], 'income' => []];
@@ -570,10 +617,10 @@ function mcp_tool_overview(int $uid, array $a): array
     }
     return [
         'today'         => today(),
-        'currency'      => 'IDR, whole rupiah',
+        'currency'      => 'IDR, whole rupiah' . (account_currencies($uid) ? ' (an account with its own currency: balance and entries are in that currency)' : ''),
         'user'          => explode(' ', trim($name))[0],
         'accounts'      => $accounts,
-        'total_balance' => mcp_rp(total_balance($uid)),
+        'total_balance' => mcp_rp(total_balance($uid)),   // in rupiah, other currencies at the newest rate
         'categories'    => $cats,
         'month'         => ['month' => sprintf('%04d-%02d', $y, $mo), 'income' => mcp_rp($t['income']), 'expense' => mcp_rp($t['expense']),
                             'net' => mcp_rp($t['net']), 'entries' => (int) $t['count']],
@@ -664,17 +711,19 @@ function mcp_entries(int $uid, string $where, array $params, int $limit): array
         foreach (rows("SELECT id, description FROM transfers WHERE user_id = ? AND id IN ($in)", array_merge([$uid], $trIds)) as $t) {
             $tr[(int) $t['id']] = $t;
         }
-        foreach (rows("SELECT transfer_id, SUM(amount) AS fee FROM transactions WHERE user_id = ? AND transfer_id IN ($in) GROUP BY transfer_id", array_merge([$uid], $trIds)) as $f) {
-            $fees[(int) $f['transfer_id']] = mcp_rp($f['fee']);
+        foreach (mcp_fees($uid, $trIds) as $trId => $fee) {
+            $fees[$trId] = $fee;
         }
     }
     $today = today();
     $out = [];
     foreach ($rows as $r) {
         $rid = (int) $r['ref_id'];
+        $cur = account_currency($uid, (int) $r['account_id']);
         $e = ['ref' => ['tx' => 'transaction', 'transfer' => 'transfer', 'saving' => 'saving', 'debt' => 'debt'][$r['src']] . ':' . $rid,
-              'date' => $r['date'], 'kind' => $r['kind'] === 'transfer_out' ? 'transfer' : $r['kind'], 'amount' => abs(mcp_rp($r['delta'])),
-              'account_id' => (int) $r['account_id'], 'account' => $r['account_name']];
+              'date' => $r['date'], 'kind' => $r['kind'] === 'transfer_out' ? 'transfer' : $r['kind'], 'amount' => abs(mcp_native($r['delta'], $cur))]
+            + ($cur === 'IDR' ? [] : ['currency' => $cur, 'amount_idr' => abs(mcp_rp($r['rp']))])
+            + ['account_id' => (int) $r['account_id'], 'account' => $r['account_name']];
         if ($r['src'] === 'tx') {
             if ($r['category_id'] !== null) {
                 $e['category_id'] = (int) $r['category_id'];
@@ -688,12 +737,17 @@ function mcp_entries(int $uid, string $where, array $params, int $limit): array
                 $e['transfer_fee_of'] = 'transfer:' . (int) $tx[$rid]['transfer_id'];
             }
             if ($r['kind'] === 'adjustment') {
-                $e['balance_change'] = mcp_rp($r['delta']);
+                $e['balance_change'] = mcp_native($r['delta'], $cur);
                 $e['read_only'] = true;
             }
         } elseif ($r['src'] === 'transfer') {
             $e['to_account_id'] = (int) $r['other_account_id'];
             $e['to_account'] = $r['other_account_name'];
+            $toCur = account_currency($uid, (int) $r['other_account_id']);
+            if ($toCur !== $cur) {
+                $e['received'] = mcp_native($r['other_amount'], $toCur);
+                $e['received_currency'] = $toCur;
+            }
             if (!empty($fees[$rid])) {
                 $e['fee'] = $fees[$rid];
             }
@@ -709,6 +763,20 @@ function mcp_entries(int $uid, string $where, array $params, int $limit): array
             $e['scheduled'] = true;
         }
         $out[] = $e;
+    }
+    return $out;
+}
+
+/** [transfer id => its fee, in the paying account's currency]. */
+function mcp_fees(int $uid, array $transferIds): array
+{
+    $in = implode(', ', array_fill(0, count($transferIds), '?'));
+    [$amount, $join] = account_currencies($uid)
+        ? ['COALESCE(f.amount, t.amount)', 'LEFT JOIN foreign_amounts f ON f.transaction_id = t.id'] : ['t.amount', ''];
+    $out = [];
+    foreach (rows("SELECT t.transfer_id, MIN(t.account_id) AS account_id, SUM($amount) AS fee FROM transactions t $join
+                    WHERE t.user_id = ? AND t.transfer_id IN ($in) GROUP BY t.transfer_id", array_merge([$uid], $transferIds)) as $f) {
+        $out[(int) $f['transfer_id']] = mcp_native($f['fee'], account_currency($uid, (int) $f['account_id']));
     }
     return $out;
 }
@@ -795,21 +863,25 @@ function mcp_entry_base(int $uid, string $kind, int $id, string $ref): array
         if ($t['type'] === 'adjustment') {
             throw new McpInputError('Balance adjustments can only be changed in Finote itself.');
         }
-        return ['kind' => $t['type'], 'amount' => mcp_rp($t['amount']), 'account_id' => (int) $t['account_id'],
+        $native = account_currency($uid, (int) $t['account_id']) === 'IDR' ? mcp_rp($t['amount'])
+            : (float) scalar('SELECT amount FROM foreign_amounts WHERE transaction_id = ? AND user_id = ?', [$id, $uid]);
+        return ['kind' => $t['type'], 'amount' => $native, 'account_id' => (int) $t['account_id'],
                 'category_id' => (int) $t['category_id'], 'date' => $t['date'], 'description' => (string) $t['description'], 'id' => $id];
     }
     $t = owned('transfers', $id, $uid);
     if (!$t) {
         throw new McpInputError("There is no entry $ref. List the entries again.");
     }
-    $fee = mcp_rp(scalar('SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND transfer_id = ?', [$uid, $id]));
-    return ['kind' => 'transfer', 'amount' => mcp_rp($t['amount']), 'account_id' => (int) $t['from_account_id'], 'to_account_id' => (int) $t['to_account_id'],
-            'fee' => $fee, 'date' => $t['date'], 'description' => (string) $t['description'], 'transfer_id' => $id];
+    [$from, $to] = [(int) $t['from_account_id'], (int) $t['to_account_id']];
+    $native = account_currencies($uid) ? array_column(rows('SELECT account_id, amount FROM foreign_amounts WHERE transfer_id = ? AND user_id = ?', [$id, $uid]), 'amount', 'account_id') : [];
+    return ['kind' => 'transfer', 'amount' => isset($native[$from]) ? (float) $native[$from] : mcp_rp($t['amount']), 'account_id' => $from, 'to_account_id' => $to,
+            'received' => account_currency($uid, $from) === account_currency($uid, $to) ? null : (isset($native[$to]) ? (float) $native[$to] : mcp_rp($t['amount'])),
+            'fee' => mcp_fees($uid, [$id])[$id] ?? 0, 'date' => $t['date'], 'description' => (string) $t['description'], 'transfer_id' => $id];
 }
 
 function mcp_tool_update(int $uid, array $a): array
 {
-    mcp_keys($a, ['ref', 'type', 'amount', 'account_id', 'to_account_id', 'fee', 'category_id', 'date', 'description']);
+    mcp_keys($a, ['ref', 'type', 'amount', 'account_id', 'to_account_id', 'received', 'fee', 'category_id', 'date', 'description']);
     [$kind, $id] = mcp_ref($a['ref'] ?? null);
     $base = mcp_entry_base($uid, $kind, $id, $a['ref']);
     $changes = $a;

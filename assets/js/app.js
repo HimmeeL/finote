@@ -7,12 +7,15 @@
        data-title replaces the text of [data-modal-title] inside the modal.
    - [data-close]                       closes the nearest modal
    - <form data-confirm="Delete this?" data-confirm-label="Delete" data-confirm-tone="danger|primary">
-   - <input data-money>                 live thousand separators (1.250.000)
+   - <input data-money>                 live thousand separators (1.250.000); with data-cur="USDC" also
+                                          decimals (setCurrency() switches it, prefix included)
+   - <select data-currency-for="name">  the money field called "name" follows the chosen currency
+   - [data-new-only] / [data-when-new]  usable / shown only while the form makes something new (id empty)
    - <select data-autosubmit>           submits its form on change
    - <button data-copy="field-id">      copies that input's text (toast "Copied.")
    - <div class="dropdown"><button data-dropdown>..</button><div class="dropdown__menu">..</div></div>
    - [data-tx-form]                     expense / income / transfer form (fields toggle by kind)
-   - window.Finote.toast(type, message) / Finote.rp(n) / Finote.rpShort(n) / Finote.parseRp(s)
+   - window.Finote.toast(type, message) / Finote.rp(n) / Finote.rpShort(n) / Finote.money(n, 'USDC') / Finote.parseRp(s)
    - Finote.t('English text', {name: value})  the text in the chosen language (from #finote-i18n)
    ============================================================================= */
 (function () {
@@ -60,7 +63,92 @@
         return d === '' ? 0 : parseInt(d.slice(0, 12), 10);
     }
 
-    function formatMoneyInput(input) {
+    // Other currencies: [fewest decimals shown, most shown, most typed] per code, from CURRENCIES in
+    // app/currency.php. Numbers are written the Indonesian way everywhere: 1.234,56.
+    let CUR = {};
+    try {
+        CUR = JSON.parse($('meta[name="currencies"]')?.content || '{}') || {};
+    } catch (e) {
+        CUR = {};
+    }
+    const curOf = (input) => (CUR[input.dataset.cur] ? input.dataset.cur : 'IDR');
+    const dec = (n, min, max) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: min, maximumFractionDigits: max }).format(Math.abs(n));
+    /** The bare number as it stands in a field, with every decimal that counts. */
+    const plain = (n, cur) => (cur === 'IDR' ? nf.format(Math.round(Math.abs(n))) : dec(n, 0, CUR[cur][2]));
+    /** For reading: "Rp 25.000", "US$ 12,50", "0,0125 BTC" (like cur_money() in PHP). */
+    function money(n, cur) {
+        if (!CUR[cur] || cur === 'IDR') return rp(n);
+        const [min, max] = CUR[cur];
+        const s = dec(n, min, n !== 0 && Number(Math.abs(n).toFixed(max)) === 0 ? 8 : max);
+        return (n < 0 ? '-' : '') + (cur === 'USD' ? 'US$ ' + s : s + ' ' + cur);
+    }
+    /** A whole typed or pasted amount as a number, read like parse_amount() in PHP; null when it can't be. */
+    function parseAmount(text, cur) {
+        if (cur === 'IDR') return /\d/.test(text) ? parseRp(text) : null;
+        const s = String(text ?? '').replace(/[^\d.,]+/g, '');
+        if (!/\d/.test(s)) return null;
+        const dots = s.split('.').length - 1, commas = s.split(',').length - 1;
+        let sep = '';
+        if (dots && commas) {
+            sep = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ',';
+            if (s.split(sep).length > 2) return null;
+        } else if (dots && /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) {
+            sep = '';
+        } else if (dots + commas > 1) {
+            return null;
+        } else {
+            sep = dots ? '.' : (commas ? ',' : '');
+        }
+        const at = sep ? s.lastIndexOf(sep) : s.length;
+        const whole = s.slice(0, at).replace(/\D+/g, '');
+        return whole.replace(/^0+/, '').length > 12 ? null : Number((whole || '0') + '.' + (s.slice(at).replace(/\D+/g, '') || '0'));
+    }
+    /** Make a money field take another currency: its prefix, its keyboard, and the number already in it. */
+    function setCurrency(input, cur) {
+        const was = curOf(input), now = CUR[cur] ? cur : 'IDR';
+        const tag = input.closest('.input-money')?.querySelector('span');
+        if (tag) tag.textContent = now === 'IDR' ? 'Rp' : (now === 'USD' ? 'US$' : now);
+        input.closest('.input-money')?.classList.toggle('input-money--code', now !== 'IDR');
+        input.inputMode = now === 'IDR' ? 'numeric' : 'decimal';
+        if (was === now) return;
+        const n = input.value === '' ? null : parseAmount(input.value, was);
+        input.dataset.cur = now;
+        input.value = n === null ? '' : plain(n, now);
+    }
+
+    /** Dollars and crypto while typing. ev: the input event (which key it was). */
+    function formatForeignInput(input, cur, ev) {
+        let text = input.value;
+        let caret = input.selectionStart ?? text.length;
+        const data = ev?.data || '';
+        // One key; some phone keyboards send the whole word so far instead ("12.")
+        const key = data.length === 1 ? data : (/Composition/.test(ev?.inputType || '') && /[.,]$/.test(data) ? data.slice(-1) : '');
+        if (key === '.' || key === ',') {
+            // The key just pressed is the decimal sign, whichever one this keyboard has. Only one counts.
+            const rest = text.slice(0, caret - 1) + text.slice(caret);
+            if (rest.includes(',')) { text = rest; caret -= 1; } else { text = text.slice(0, caret - 1) + ',' + text.slice(caret); }
+        } else if (!key && !/^delete/.test(ev?.inputType || '')) {
+            const n = parseAmount(text, cur);   // pasted, or filled in by the browser
+            text = n === null ? '' : plain(n, cur);
+            caret = text.length;
+        }
+        const comma = text.indexOf(',');
+        const typed = (comma < 0 ? text : text.slice(0, comma)).replace(/\D+/g, '');
+        const whole = typed.replace(/^0+(?=\d)/, '');
+        const rest = comma < 0 ? '' : ',' + text.slice(comma).replace(/\D+/g, '').slice(0, CUR[cur][2]);
+        const formatted = whole === '' && rest === '' ? '' : nf.format(parseInt(whole.slice(0, 12) || '0', 10)) + rest;
+        if (formatted !== input.value) {
+            input.value = formatted;
+            // Behind the same digit (or comma) as before; leading zeros may have gone, or one been added
+            let left = text.slice(0, caret).replace(/[^\d,]+/g, '').length - (typed.length - whole.length) + (typed === '' ? 1 : 0);
+            let pos = 0;
+            while (left > 0 && pos < formatted.length) { if (formatted[pos] !== '.') left -= 1; pos += 1; }
+            try { input.setSelectionRange(pos, pos); } catch (e) { /* type=text only */ }
+        }
+    }
+
+    function formatMoneyInput(input, ev) {
+        if (curOf(input) !== 'IDR') return formatForeignInput(input, curOf(input), ev);
         const before = input.value;
         const caretFromEnd = before.length - (input.selectionStart ?? before.length);
         const digits = before.replace(/\D+/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
@@ -72,7 +160,7 @@
         }
     }
     document.addEventListener('input', (e) => {
-        if (e.target.matches('input[data-money]')) formatMoneyInput(e.target);
+        if (e.target.matches('input[data-money]')) formatMoneyInput(e.target, e);
     });
 
     // ---- Toasts ----------------------------------------------------------------
@@ -100,7 +188,7 @@
         const form = $('form', modal);
         if (form && !modal.hasAttribute('data-keep')) {
             form.reset();
-            $$('[data-money]', form).forEach((i) => { if (i.defaultValue === '') i.value = ''; });
+            $$('[data-money]', form).forEach((i) => { if (i.defaultValue === '') i.value = ''; setCurrency(i, 'IDR'); });
             $$('input[type="date"][data-default-today]', form).forEach((i) => { i.value = localToday(); });
             $$('input[data-clear]', form).forEach((i) => { i.value = ''; });
         }
@@ -111,6 +199,9 @@
             const t = $('[data-modal-title]', modal);
             if (t) t.textContent = trigger.dataset.title;
         }
+        const making = !$('input[name="id"]', modal)?.value;
+        $$('[data-new-only]', modal).forEach((el) => { el.disabled = !making; });
+        $$('[data-when-new]', modal).forEach((el) => { el.hidden = !making; });
         modal.hidden = false;
         document.body.classList.add('modal-open');
         modal.dispatchEvent(new CustomEvent('modal:open', { detail: { trigger } }));
@@ -127,6 +218,10 @@
     function fillForm(root, data) {
         Object.entries(data).forEach(([name, value]) => {
             const fields = $$('[name="' + CSS.escape(name) + '"]', root);
+            if (name === 'cur') {   // the currency of this form's money fields
+                $$('input[data-money]', root).forEach((i) => setCurrency(i, value));
+                return;
+            }
             if (!fields.length) {
                 const textEl = $('[data-text="' + CSS.escape(name) + '"]', root);
                 if (textEl) textEl.textContent = value ?? '';
@@ -135,7 +230,7 @@
             fields.forEach((f) => {
                 if (f.type === 'radio') f.checked = String(f.value) === String(value);
                 else if (f.type === 'checkbox') f.checked = Array.isArray(value) ? value.map(String).includes(f.value) : !!value && value !== '0';
-                else if (f.matches('[data-money]')) { f.value = value === '' || value == null ? '' : nf.format(Math.round(Math.abs(Number(value)))); }
+                else if (f.matches('[data-money]')) { f.value = value === '' || value == null ? '' : plain(Number(value), curOf(f)); }
                 else f.value = value ?? '';
                 f.dispatchEvent(new Event('change', { bubbles: true }));
             });
@@ -347,10 +442,64 @@
             });
             if (!valid && cat.value !== '') cat.value = '';
         }
+        syncTxCurrency(form);
+    }
+
+    /** The amount and fee are in the account's currency; a transfer to another currency also asks what arrives. */
+    function syncTxCurrency(form) {
+        const field = (name) => form.querySelector('[name="' + name + '"]');
+        const side = (name) => {
+            const o = field(name)?.selectedOptions[0];
+            const cur = o?.dataset.cur || 'IDR';
+            return { chosen: !!o?.value, cur, rate: cur === 'IDR' ? 1 : Number(o.dataset.rate) || 0 };
+        };
+        const from = side('account_id'), to = side('to_account_id'), amount = field('amount');
+        setCurrency(amount, from.cur);
+        if (field('fee')) setCurrency(field('fee'), from.cur);
+        const chips = $('.chips', amount.closest('.field'));
+        if (chips) chips.hidden = from.cur !== 'IDR';
+        const n = parseAmount(amount.value, from.cur) || 0;
+
+        const box = $('[data-received]', form);
+        const kind = (form.querySelector('input[name="kind"]:checked') || {}).value;
+        const across = !!box && kind === 'transfer' && from.chosen && to.chosen && from.cur !== to.cur;
+        if (box) {
+            const got = field('received');
+            box.hidden = !across;
+            got.disabled = !across;
+            got.required = across;
+            setCurrency(got, to.cur);
+            const est = across && to.rate ? n * from.rate / to.rate : 0;
+            const chip = $('[data-use-rate]', box);
+            chip.hidden = !(est > 0);
+            chip.dataset.useRate = est > 0 ? est.toFixed(to.cur === 'IDR' ? 0 : CUR[to.cur][1]) : '';
+            chip.textContent = est > 0 ? t('At today\'s rate: {amount}', { amount: money(Number(chip.dataset.useRate), to.cur) }) : '';
+        }
+        const hint = $('[data-rp-hint]', form);
+        if (hint) {
+            hint.hidden = across || from.cur === 'IDR' || !(n > 0) || !from.rate;
+            hint.textContent = hint.hidden ? '' : '≈ ' + rp(n * from.rate);
+        }
     }
     document.addEventListener('change', (e) => {
         const form = e.target.closest('[data-tx-form]');
         if (form && e.target.name === 'kind') syncTxForm(form);
+        else if (form && /account_id$/.test(e.target.name)) syncTxCurrency(form);
+        if (e.target.matches('[data-currency-for]')) {
+            const money = e.target.form.querySelector('[name="' + CSS.escape(e.target.dataset.currencyFor) + '"]');
+            if (money) setCurrency(money, e.target.value);
+        }
+    });
+    document.addEventListener('input', (e) => {
+        const form = e.target.name === 'amount' && e.target.closest('[data-tx-form]');
+        if (form) syncTxCurrency(form);
+    });
+    document.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-use-rate]');
+        const got = chip && chip.closest('.field').querySelector('input[data-money]');
+        if (!got) return;
+        got.value = plain(Number(chip.dataset.useRate), curOf(got));
+        got.focus();
     });
     document.addEventListener('modal:open', (e) => {
         const form = $('[data-tx-form]', e.target);
@@ -447,5 +596,5 @@
     // ---- Flash messages from PHP ---------------------------------------------
     (window.FINOTE_FLASH || []).forEach((f) => toast(f.type, f.message));
 
-    window.Finote = { toast, rp, rpShort, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$ };
+    window.Finote = { toast, rp, rpShort, money, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$ };
 })();

@@ -374,7 +374,7 @@ a.card { color: inherit; display: block; }
 }
 .textarea { height: auto; min-height: 5.25rem; padding: .625rem .875rem; resize: vertical; }
 .select {
-    appearance: none; padding-right: 2.375rem; cursor: pointer;
+    appearance: none; padding-right: 2.375rem; cursor: pointer; text-overflow: ellipsis;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237C897F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right .75rem center; background-size: 1rem;
 }
@@ -390,6 +390,7 @@ a.card { color: inherit; display: block; }
 .input-money > span { position: absolute; left: .875rem; top: 50%; transform: translateY(-50%); color: var(--text-3); font-weight: 700; pointer-events: none; }
 .input-money > .input { padding-left: 2.625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .input-money--lg > .input { height: 3.75rem; font-size: 1.5rem; }
+.input-money--code > .input { padding-left: 4.125rem; }   /* "USDC", "HYPE" are wider than "Rp" */
 .input-money--lg > span { font-size: 1rem; }
 .checkbox { display: inline-flex; align-items: center; gap: .625rem; cursor: pointer; font-weight: 600; user-select: none; }
 /* Finote's own tick box instead of the browser's */
@@ -418,6 +419,7 @@ a.card { color: inherit; display: block; }
 .password-field button { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); }
 .chips { display: flex; flex-wrap: wrap; gap: .375rem; }
 .chip { height: 1.75rem; padding: 0 .625rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); font-size: .75rem; font-weight: 700; color: var(--text-2); cursor: pointer; }
+.chips[hidden], .chip[hidden], .hint[hidden] { display: none; }
 .chip:hover { border-color: var(--primary); color: var(--primary-ink); background: var(--primary-soft); }
 
 /* Segmented control */
@@ -503,6 +505,8 @@ a.list-row:hover, .list-row:hover { background: var(--surface-2); color: inherit
 .list-row__title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list-row__meta { font-size: .78125rem; color: var(--text-3); display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; }
 .list-row__meta .sep::before { content: "·"; }
+/* Under an amount in another currency: its rupiah value, or what arrived */
+.amount-note { display: block; font-size: .75rem; font-weight: 500; color: var(--text-3); white-space: nowrap; }
 .list-row__end { display: flex; flex-direction: column; align-items: flex-end; gap: .125rem; text-align: right; }
 .list-row__actions { display: flex; gap: .125rem; opacity: 0; transition: opacity .12s; }
 .list-row:hover .list-row__actions, .list-row:focus-within .list-row__actions { opacity: 1; }
@@ -561,6 +565,9 @@ a.list-row:hover, .list-row:hover { background: var(--surface-2); color: inherit
 /* Account / goal cards */
 .acc-card { padding: 1.125rem; display: flex; flex-direction: column; gap: .875rem; background: radial-gradient(circle 5rem at calc(100% - 1.25rem) 1.25rem, var(--c-soft) 99%, transparent), var(--surface); }
 .page > *:has(.dropdown.is-open) { position: relative; z-index: 5; }
+.rates { display: flex; flex-wrap: wrap; gap: .375rem .5rem; font-size: .75rem; font-weight: 600; }
+.rates > span { padding: .1875rem .625rem; border-radius: 99px; background: rgba(4, 45, 30, .26); color: #fff; }
+.acc-card__main { flex: 1 0 auto; }   /* the lines under it stand level with the cards beside it */
 .acc-card__balance { font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; }
 .acc-card.is-archived { opacity: .6; }
 

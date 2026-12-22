@@ -38,7 +38,7 @@ if ($month['net'] > 0) {
 }
 $flowSource = t($month['net'] >= 0 ? 'Income' : 'Spending');
 $topAccounts = $accounts;
-usort($topAccounts, fn($a, $b) => $b['balance'] <=> $a['balance']);
+usort($topAccounts, fn($a, $b) => $b['balance_rp'] <=> $a['balance_rp']);
 $topAccounts = array_reverse(array_slice($topAccounts, 0, 3));
 
 page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. Here is your money today.', ['greeting' => greeting(), 'name' => $firstName])]);
@@ -65,7 +65,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         <?php if ($topAccounts): ?>
             <div class="dash-cards">
                 <?php foreach ($topAccounts as $a): ?>
-                    <a href="<?= url('pages/account-detail.php', ['id' => $a['id']]) ?>"><span class="truncate"><?= e(dn($a['name'])) ?></span><b><?= e(money($a['balance'])) ?></b><?= icon($a['type_icon']) ?></a>
+                    <a href="<?= url('pages/account-detail.php', ['id' => $a['id']]) ?>"><span class="truncate"><?= e(dn($a['name'])) ?></span><b><?= e(cur_money($a['balance'], $a['currency'])) ?><?php if ($a['currency'] !== 'IDR' && $a['balance_rp'] !== null): ?><small>≈ <?= e(money($a['balance_rp'])) ?></small><?php endif; ?></b><?= icon($a['type_icon']) ?></a>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
@@ -248,7 +248,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                                 <span class="list-row__meta"><?= e($isTransfer ? dn($r['account_name']) . ' → ' . dn($r['other_account_name']) : dn($r['category'] ?? $r['kind_label'])) ?><?php if (!$isTransfer): ?><span class="sep"></span><?= e(dn($r['account_name'])) ?><?php endif; ?></span>
                             </div>
                             <div class="list-row__end">
-                                <?= $isTransfer ? amount_html(-$r['delta'], 'transfer', false) : amount_html($r['delta'], in_array($r['kind'], ['income', 'expense'], true) ? $r['kind'] : 'neutral') ?>
+                                <?= $isTransfer ? amount_html(-$r['delta'], 'transfer', false, $r['currency']) : amount_html($r['delta'], in_array($r['kind'], ['income', 'expense'], true) ? $r['kind'] : 'neutral', true, $r['currency']) ?>
                                 <span class="text-xs text-3"><?= e(fmt_day($r['date'])) ?></span>
                             </div>
                         </div>

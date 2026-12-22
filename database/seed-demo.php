@@ -39,6 +39,7 @@ if ($deleteOnly) {
 
 mt_srand(20261118);   // same "random" data every run
 
+fx_tables_ready();   // new tables can't be made once the transaction below has started
 db_transaction(function () {
     q('DELETE FROM users WHERE email = ?', [DEMO_EMAIL]);
     q('INSERT INTO users (fullname, email, password, created_at) VALUES (?, ?, ?, ?)',
