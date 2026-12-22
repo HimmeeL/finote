@@ -27,6 +27,11 @@ Features:
   no-spend days, category comparison, biggest expenses, print button.
 - **Budgets**: copy last month, suggested budgets from your 3-month average.
 - **Accounts**: 90-day balance chart and running-balance history per account.
+- **Clear all data** (*Settings -> Security*): start over like a new account. Everything the user
+  recorded goes (accounts, transactions, transfers, budgets, goals, debts, own categories); the
+  starting categories and an empty Cash account come back. The sign-in, profile, Google link, AI apps
+  and settings stay. Needs the password (or a fresh Google confirmation) and one more confirm;
+  `clear_user_data()` in `app/finance.php` deletes only that user's rows, in one transaction.
 
 ## Online: Render + Supabase
 
@@ -294,6 +299,7 @@ in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
+| 1.5.0   | 22 Dec 2026 | *Clear all data* in Settings -> Security: start over like a new account |
 | 1.4.1   | 21 Dec 2026 | Version in Settings; the desktop app shows the website's AI address |
 | 1.4.0   | 21 Dec 2026 | AI apps (MCP): Claude reads and records your money; *Keep me signed in* until Sign out |
 | 1.3.0   | 19 Dec 2026 | English and Indonesian; every sign-in opens the Dashboard |

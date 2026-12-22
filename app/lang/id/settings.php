@@ -80,6 +80,15 @@ return [
     'Confirmed with Google.' => 'Sudah dikonfirmasi lewat Google.',
     "First, confirm it's you with Google." => 'Konfirmasi dulu lewat Google bahwa ini kamu.',
     'Delete my account' => 'Hapus akun saya',
+    // Security -> Clear all data (start over like a new account)
+    'Clear all data' => 'Hapus semua data',
+    'This permanently deletes all your accounts, transactions, transfers, budgets, savings goals, debts and the categories you added. This cannot be undone.' => 'Ini menghapus permanen semua akun, transaksi, transfer, anggaran, target tabungan, utang, dan kategori buatanmu. Tidak bisa dibatalkan.',
+    'Start fresh, like a new account: everything you recorded is removed, and you get the starting categories and an empty Cash account again.' => 'Mulai dari awal seperti akun baru: semua yang kamu catat dihapus, lalu kamu mendapat lagi kategori awal dan akun Tunai yang kosong.',
+    'Your sign-in, profile, Google link, AI apps and settings stay.' => 'Login, profil, tautan Google, aplikasi AI, dan pengaturanmu tetap ada.',
+    'Clear all my data' => 'Hapus semua data saya',
+    'Password is not correct. Nothing was deleted.' => 'Kata sandi salah. Tidak ada yang dihapus.',
+    'Confirm with Google first. Nothing was deleted.' => 'Konfirmasi dulu lewat Google. Tidak ada yang dihapus.',
+    'All your data is cleared. You start again with the starting categories and an empty Cash account.' => 'Semua datamu sudah dihapus. Kamu mulai lagi dengan kategori awal dan akun Tunai yang kosong.',
     // Version line at the bottom of Settings
     'Version {version}' => 'Versi {version}',
     'Released {date}' => 'Rilis {date}',

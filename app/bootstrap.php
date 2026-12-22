@@ -13,8 +13,8 @@ define('FINOTE_ROOT', dirname(__DIR__));
 
 // Finote's version, shown at the bottom of Settings (the website and the desktop app show the same
 // one when they run the same code). Raise both with every release: README -> Versions.
-const FINOTE_VERSION = '1.4.1';
-const FINOTE_RELEASED = '2026-12-21';
+const FINOTE_VERSION = '1.5.0';
+const FINOTE_RELEASED = '2026-12-22';
 
 $GLOBALS['__finote_config'] = require FINOTE_ROOT . '/config/config.php';
 

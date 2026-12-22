@@ -822,6 +822,26 @@ function seed_user_defaults(int $uid): void
     q("INSERT INTO accounts (user_id, name, type, initial_balance, color) VALUES (?, 'Cash', 'cash', 0, 'green')", [$uid]);
 }
 
+/**
+ * Settings -> Security -> Clear all data: removes everything this user recorded, then gives them the
+ * starting categories and an empty Cash account again (seed_user_defaults), like a new account.
+ * Their sign-in, profile, Google link, AI apps and preferences stay. Every DELETE names this user
+ * only, entries before what they point at, in one transaction: all of it happens, or none of it.
+ */
+function clear_user_data(int $uid): void
+{
+    if ($uid <= 0) {
+        throw new InvalidArgumentException('clear_user_data() needs a user id');
+    }
+    db_transaction(function () use ($uid): void {
+        foreach (['savings_entries', 'debt_entries', 'transactions', 'transfers', 'budgets',
+                  'savings_goals', 'debts', 'accounts', 'categories'] as $table) {
+            q("DELETE FROM $table WHERE user_id = ?", [$uid]);
+        }
+        seed_user_defaults($uid);
+    });
+}
+
 function categories_for(int $uid, ?string $type = null): array
 {
     $sql = 'SELECT * FROM categories WHERE user_id = ?';

@@ -376,6 +376,7 @@ a.dash-health { display: flex; }
 [data-theme="dark"] .topbar.is-scrolled { background: rgba(13, 20, 17, .82); }
 [data-theme="dark"] .card { background: rgba(22, 32, 27, .86); border-color: rgba(255, 255, 255, .06); }
 [data-theme="dark"] .card-hero { border-color: transparent; }
+[data-theme="dark"] .card--danger { border-color: rgba(240, 97, 106, .32); }
 [data-theme="dark"] .list-row, [data-theme="dark"] .insight, [data-theme="dark"] .table td, [data-theme="dark"] .modal__foot { border-color: rgba(255, 255, 255, .06); }
 [data-theme="dark"] .list-row:hover, [data-theme="dark"] a.list-row:hover, [data-theme="dark"] .table tbody tr:hover td { background: rgba(61, 190, 139, .07); }
 [data-theme="dark"] .list-group__head { background: linear-gradient(90deg, rgba(61, 190, 139, .1), rgba(226, 86, 155, .07)); }

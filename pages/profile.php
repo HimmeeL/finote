@@ -90,6 +90,15 @@ if (is_post()) {
             flash('success', t('Your account and all its data were deleted.'));
             redirect('index.php');
         }
+    } elseif ($action === 'clear_data') {   // start over like a new account; the sign-in stays
+        $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
+        if ($hasPw ? !password_verify((string) ($_POST['password'] ?? ''), $hash) : !google_recent()) {
+            flash('error', t($hasPw ? 'Password is not correct. Nothing was deleted.' : 'Confirm with Google first. Nothing was deleted.'));
+        } else {
+            clear_user_data($uid);
+            flash('success', t('All your data is cleared. You start again with the starting categories and an empty Cash account.'));
+            redirect('pages/dashboard.php');
+        }
     } elseif ($action === 'google') {   // connect Google, or confirm with it
         google_start('settings', false, input('tab') === 'profile' ? 'profile' : 'security');
     } elseif ($action === 'google_disconnect') {
@@ -413,10 +422,28 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
             </form>
             <?php endif; ?>
         </div>
-        <div class="card" style="border-color:#F6C9C9">
+        <div class="stack">
+        <div class="card card--danger">
+            <div class="card__head"><h2 class="card__title"><span class="text-expense"><?= icon('eraser') ?></span> <?= te('Clear all data') ?></h2></div>
+            <form method="post" class="card__body form" data-confirm="<?= te('This permanently deletes all your accounts, transactions, transfers, budgets, savings goals, debts and the categories you added. This cannot be undone.') ?>" data-confirm-label="<?= te('Clear all data') ?>">
+                <?= csrf_field() ?><input type="hidden" name="action" value="clear_data"><input type="hidden" name="tab" value="security">
+                <p class="text-2"><?= te('Start fresh, like a new account: everything you recorded is removed, and you get the starting categories and an empty Cash account again.') ?></p>
+                <p class="hint"><?= te('Your sign-in, profile, Google link, AI apps and settings stay.') ?></p>
+                <?php if ($hasPw): ?>
+                <div class="field"><label class="label" for="clear-pw"><?= te('Your password') ?></label><input class="input" type="password" id="clear-pw" name="password" autocomplete="current-password" required></div>
+                <?php elseif ($gFresh): ?>
+                <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
+                <?php else: ?>
+                <p class="text-2 text-sm"><?= te('First, confirm it\'s you with Google.') ?></p>
+                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div><?php endif; ?>
+                <?php endif; ?>
+                <div><button class="btn btn-danger" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('eraser') ?> <?= te('Clear all my data') ?></button></div>
+            </form>
+        </div>
+        <div class="card card--danger">
             <div class="card__head"><h2 class="card__title"><span class="text-expense"><?= icon('alert-triangle') ?></span> <?= te('Delete account') ?></h2></div>
             <form method="post" class="card__body form" data-confirm="<?= te('This permanently deletes your account, accounts, transactions, budgets, goals and debts. This cannot be undone.') ?>">
-                <?= csrf_field() ?><input type="hidden" name="action" value="delete_account">
+                <?= csrf_field() ?><input type="hidden" name="action" value="delete_account"><input type="hidden" name="tab" value="security">
                 <p class="text-2"><?= te('Everything you recorded in Finote will be removed.') ?></p>
                 <?php if ($hasPw): ?>
                 <div class="field"><label class="label" for="del-pw"><?= te('Your password') ?></label><input class="input" type="password" id="del-pw" name="password" required></div>
@@ -428,6 +455,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 <?php endif; ?>
                 <div><button class="btn btn-danger" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('trash') ?> <?= te('Delete my account') ?></button></div>
             </form>
+        </div>
         </div>
     </div>
 <?php endif; ?>
