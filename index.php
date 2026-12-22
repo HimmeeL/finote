@@ -42,6 +42,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
             <a href="#features"><?= te('Features') ?></a>
             <a href="#simulator"><?= te('Simulator') ?></a>
             <a href="#how"><?= te('How it works') ?></a>
+            <a href="#app"><?= te('App') ?></a>
         </nav>
         <div class="lp-nav__actions">
             <?= lang_switch_html('lp-hide-sm') ?>
@@ -57,6 +58,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
                     <a class="dropdown__item" href="#features"><?= icon('layout-grid') ?> <?= te('Features') ?></a>
                     <a class="dropdown__item" href="#simulator"><?= icon('calculator') ?> <?= te('Simulator') ?></a>
                     <a class="dropdown__item" href="#how"><?= icon('list-numbers') ?> <?= te('How it works') ?></a>
+                    <a class="dropdown__item" href="#app"><?= icon('device-mobile') ?> <?= te('App') ?></a>
                     <?php if (!$signedIn): ?><div class="dropdown__sep"></div><a class="dropdown__item" href="<?= $login ?>"><?= icon('login-2') ?> <?= te('Sign in') ?></a><?php endif; ?>
                     <div class="dropdown__sep"></div>
                     <div class="dropdown__lang"><span><?= icon('language') ?> <?= te('Language') ?></span><?= lang_switch_html() ?></div>
@@ -184,6 +186,29 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
                     <li data-reveal><span class="lp-steps__dot" aria-hidden="true"><?= icon($ico) ?></span><h3><?= e($title) ?></h3><p><?= e($body) ?></p></li>
                 <?php endforeach; ?>
             </ol>
+        </div>
+    </section>
+
+    <section class="lp-section" id="app" aria-labelledby="app-title">
+        <div class="lp-container">
+            <div class="lp-app" data-reveal>
+                <div class="lp-app__copy">
+                    <h2 id="app-title"><?= te('Finote on your phone') ?></h2>
+                    <p><?= te('The same Finote with its own icon, full screen, and always the newest version. No app store needed.') ?></p>
+                    <?php if (visitor_device() !== 'computer'): ?>
+                    <div class="only-browser" data-install hidden><button type="button" class="lp-btn"><?= icon('download') ?> <?= te('Install Finote') ?></button></div>
+                    <?= install_steps_html() ?>
+                    <?php else: ?>
+                    <div class="scan">
+                        <img src="<?= asset('images/app/qr.svg') ?>" width="132" height="132" alt="<?= te('QR code for {site}', ['site' => FINOTE_LINK]) ?>">
+                        <p><strong><?= te('Point your phone\'s camera at this code') ?></strong><br><?= t('or type {site} in your phone\'s browser.', ['site' => '<strong>' . FINOTE_LINK . '</strong>']) ?></p>
+                    </div>
+                    <?= install_steps_html() ?>
+                    <div class="only-browser" data-install hidden><button type="button" class="lp-btn lp-btn--sm lp-btn--glass"><?= icon('download') ?> <?= te('Install on this computer') ?></button></div>
+                    <?php endif; ?>
+                </div>
+                <div class="lp-app__phone" aria-hidden="true"><img src="<?= asset('images/app/phone-1-' . lang() . '.webp') ?>" width="780" height="1560" alt="" loading="lazy"></div>
+            </div>
         </div>
     </section>
 

@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Finote",
+  "short_name": "Finote",
+  "description": "Akun, anggaran, target tabungan, dan utang di satu tempat yang tenang. Kamu mencatat, Finote yang menghitung.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "pages/dashboard.php",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#DCEBE3",
+  "theme_color": "#DCEBE3",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "assets/images/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/images/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/images/app/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/images/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Tambah transaksi", "short_name": "Tambah", "url": "pages/dashboard.php#add", "icons": [{ "src": "assets/images/app/shortcut-add.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Transaksi", "url": "pages/transactions.php", "icons": [{ "src": "assets/images/app/shortcut-transactions.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Anggaran", "url": "pages/budgets.php", "icons": [{ "src": "assets/images/app/shortcut-budgets.png", "sizes": "96x96", "type": "image/png" }] }
+  ],
+  "screenshots": [
+    { "src": "assets/images/app/phone-1-id.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Uangmu dalam sekali lihat" },
+    { "src": "assets/images/app/phone-2-id.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Catat transaksi dalam hitungan detik" },
+    { "src": "assets/images/app/phone-3-id.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Anggaran yang selalu ikut terhitung" },
+    { "src": "assets/images/app/wide-id.webp", "sizes": "1280x800", "type": "image/webp", "form_factor": "wide", "label": "Finote yang sama di komputer" }
+  ]
+}

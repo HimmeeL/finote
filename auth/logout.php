@@ -5,6 +5,7 @@ require __DIR__ . '/../app/bootstrap.php';
 if (!is_post()) {
     redirect('pages/dashboard.php');
 }
+current_user();   // a remembered device whose session ended gets it back first, and with it its form key
 verify_csrf();
 logout_user();
 session_start();

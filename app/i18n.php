@@ -231,7 +231,12 @@ function js_strings(): array
     }
     $out = [];
     foreach (['Dismiss', 'Please confirm', 'Are you sure?', 'Delete', 'From account', 'Account', 'Show password',
-              'Hide password', 'Weak', 'Fair', 'Good', 'Strong', 'A {price} laptop in {n} months.', 'Copied.', 'At today\'s rate: {amount}'] as $k) {
+              'Hide password', 'Choose one.', 'Fill this in.', 'Enter a valid email address.', 'Use at least 8 characters.',
+              'Weak', 'Fair', 'Good', 'Strong', 'A {price} laptop in {n} months.', 'Copied.', 'At today\'s rate: {amount}',
+              'Finote is waking up. What you typed is safe and is sent as soon as it is ready.',
+              'You are offline. Nothing was sent; what you typed is still here.',
+              'Finote does not answer. Nothing was sent; what you typed is still here. Try again in a moment.',
+              'Finote is installed. Open it from its own icon.'] as $k) {
         $out[$k] = t($k);
     }
     return $out;

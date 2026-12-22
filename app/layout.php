@@ -59,13 +59,16 @@ function html_head(string $title, array $opts = []): void
 <html lang="<?= lang() ?>" data-theme="<?= $theme ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="<?= $theme === 'dark' ? '#0D1411' : '#1E7F5C' ?>">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="<?= $theme === 'dark' ? '#0D1411' : '#DCEBE3' ?>">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="base-url" content="<?= e(base_url()) ?>">
     <?php if (!empty($opts['currencies'])): ?><meta name="currencies" content="<?= attr_json(array_map(fn ($c) => [$c['min'], $c['max'], $c['input']], CURRENCIES)) ?>"><?php endif; ?>
     <title><?= e($title) ?> · Finote</title>
     <link rel="icon" href="<?= asset('images/favicon.svg') ?>" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="<?= asset('images/app/apple-touch-icon.png') ?>">
+    <link rel="manifest" href="<?= url(lang() === 'id' ? 'manifest.id.webmanifest' : 'manifest.webmanifest') ?>">
+    <meta name="apple-mobile-web-app-title" content="Finote">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="<?= CDN_FONTS ?>">
@@ -224,9 +227,9 @@ function render_tx_modal(int $uid): void
                 <div class="field">
                     <label class="label" for="tx-amount"><?= te('Amount') ?></label>
                     <div class="input-money input-money--lg"><span>Rp</span><input class="input" id="tx-amount" type="text" inputmode="numeric" autocomplete="off" name="amount" placeholder="0" data-money required></div>
-                    <div class="chips">
+                    <div class="chips chips--amounts">
                         <?php foreach ([10000, 25000, 50000, 100000, 500000] as $q): ?>
-                            <button type="button" class="chip" data-quick-amount="<?= $q ?>">+<?= e(money_short($q)) ?></button>
+                            <button type="button" class="chip" data-quick-amount="<?= $q ?>">+<?= e(str_replace('Rp' . NBSP, '', money_short($q))) ?></button>
                         <?php endforeach; ?>
                     </div>
                     <?php if ($foreign): ?><span class="hint num" data-rp-hint hidden></span><?php endif; ?>
@@ -236,7 +239,7 @@ function render_tx_modal(int $uid): void
                 <div class="form-row">
                     <div class="field">
                         <label class="label" for="tx-account" data-account-label><?= te('Account') ?></label>
-                        <select class="select" id="tx-account" name="account_id" required><?= account_options($accounts) ?></select>
+                        <select class="select" id="tx-account" name="account_id" required><?= account_options($accounts, count($accounts) === 1 ? $accounts[0]['id'] : null) ?></select>
                     </div>
                     <div class="field" data-show-for="expense income">
                         <label class="label" for="tx-category"><?= te('Category') ?></label>
@@ -302,6 +305,8 @@ function render_tx_modal(int $uid): void
             <div class="modal__foot">
                 <button type="button" class="btn btn-secondary" data-close><?= te('Cancel') ?></button>
                 <button type="submit" class="btn btn-primary"><i class="ti ti-check"></i> <?= te('Save') ?></button>
+                <?php /* after Save (Enter presses a form's first button); CSS puts it on the left */ ?>
+                <button type="submit" class="btn btn-danger-ghost modal__delete" name="action" value="delete" formnovalidate data-when-edit hidden data-confirm="<?= te('Delete this entry? The account balance will be recalculated.') ?>" aria-label="<?= te('Delete') ?>"><i class="ti ti-trash"></i> <span><?= te('Delete') ?></span></button>
             </div>
         </form>
     </div>
@@ -358,6 +363,47 @@ function auth_end(bool $privacyLink = true): void
 </body>
 </html>
     <?php
+}
+
+// ---------------------------------------------------------------------------
+// Finote as an app (manifest.webmanifest, sw.js, Settings -> App)
+// ---------------------------------------------------------------------------
+
+/** android | iphone | computer, from what the browser says it is (an iPad says it is a Mac). */
+function visitor_device(): string
+{
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if (stripos($ua, 'Android') !== false) {
+        return 'android';
+    }
+    return preg_match('/iPhone|iPad|iPod/', $ua) ? 'iphone' : 'computer';
+}
+
+/**
+ * How to put Finote on a phone, in the words the phones use themselves (Chrome's help "Use web
+ * apps", Apple's "Turn a website into an app"). On a phone only the steps for that phone.
+ */
+function install_steps_html(): string
+{
+    $site = ['site' => '<strong>' . FINOTE_LINK . '</strong>'];
+    $phones = [
+        'android' => ['Android', 'brand-android', [
+            t('Open {site} in Chrome.', $site),
+            te('Tap ⋮ next to the address, then "Install and create shortcut" (older phones: "Add to Home screen").'),
+            te('Choose "Install". Finote is now among your apps.'),
+        ]],
+        'iphone' => ['iPhone', 'brand-apple', [
+            t('Open {site} in Safari.', $site),
+            te('Tap ⋯ and then Share, or the Share button itself.'),
+            te('Choose "Add to Home Screen", leave "Open as Web App" on, and tap Add.'),
+        ]],
+    ];
+    $mine = visitor_device();
+    $h = '';
+    foreach (isset($phones[$mine]) ? [$phones[$mine]] : $phones as [$name, $ico, $steps]) {
+        $h .= '<div class="how-to"><h3>' . icon($ico) . ' ' . $name . '</h3><ol class="ai-steps"><li>' . implode('</li><li>', $steps) . '</li></ol></div>';
+    }
+    return '<div class="how-tos">' . $h . '</div>';
 }
 
 // ---------------------------------------------------------------------------

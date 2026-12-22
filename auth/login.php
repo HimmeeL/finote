@@ -83,7 +83,7 @@ auth_start(t('Sign in'), ['google_font' => $google]);
                 </div>
                 <?php /* below the box, so Tab goes from Email straight to Password */ ?>
                 <div class="auth__row">
-                    <label class="checkbox text-sm"><input type="checkbox" name="remember" value="1"<?= $remember ? ' checked' : '' ?>> <?= te('Keep me signed in') ?></label>
+                    <label class="checkbox text-sm"><input type="checkbox" name="remember" value="1"<?= $remember ? ' checked' : '' ?><?= is_post() ? '' : ' data-on-in-app' ?>> <?= te('Keep me signed in') ?></label>
                     <a class="text-sm fw-600" href="<?= url('auth/forgot-password.php') ?>"><?= te('Forgot password?') ?></a>
                 </div>
             </div>

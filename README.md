@@ -25,6 +25,7 @@ Features:
 - **Dollars and crypto** next to rupiah (see *Other currencies*), and for the owner the balance on
   Hyperliquid (see *Hyperliquid balance*).
 - **Every screen size**, from a small phone to a 4K monitor (see *Screen sizes*).
+- **An app on the phone and on Windows**, with its own icon and window (see *Phone app*, *Desktop app*).
 - **English and Indonesian**: English by default; *Settings -> Language* inside the app, an *EN | ID*
   switch on the landing and sign-in pages. The choice is kept in a cookie for a year. Every sign-in opens the Dashboard.
 - **Reports**: monthly/yearly view, spending-pace chart vs last month, spending calendar heatmap with
@@ -107,7 +108,7 @@ the Render address, keeping the path. Its settings are in `firebase-link/`; afte
 Google project, so it cannot be used.)
 
 Notes: Render's free service sleeps after 15 minutes without visitors (the first visit then takes
-about a minute). A Supabase free project pauses after a week without activity; open the Supabase
+about a minute; whoever visited before sees Finote's own waiting screen, see *Phone app*). A Supabase free project pauses after a week without activity; open the Supabase
 dashboard to wake it. An admin can always make a one-time password reset link:
 `php -d extension=pdo_pgsql database/reset-link.php someone@email.com`.
 
@@ -130,7 +131,7 @@ set up, the page explains how an admin makes a reset link instead.
    *Deploy* → *Authorize access* → your Gmail → *Advanced* → *Go to … (unsafe)* → *Allow* ("unsafe"
    only means Google hasn't reviewed your own script). Copy the *Web app URL* (it ends in `/exec`).
 4. **Render** → finote → *Environment*: `MAIL_SCRIPT_URL` = that URL, `MAIL_SCRIPT_SECRET` = the
-   secret → *Save* (Render redeploys). For the desktop app, put the same two in `config/local.php`.
+   secret → *Save* (Render redeploys). For a copy on a laptop, put the same two in `config/local.php`.
 
 After editing the script: *Deploy* → *Manage deployments* → pencil → *Version: New version* → *Deploy*
 (the URL stays the same).
@@ -157,11 +158,12 @@ settings below exist; until then the buttons stay hidden. Setting it up is free.
    (exactly like this):
    - `https://finote-uvwf.onrender.com/auth/google.php` (the website; the short link only redirects
      here, so it needs no entry of its own)
-   - `http://127.0.0.1:8090/auth/google.php` (the desktop app)
+   - `http://127.0.0.1:8090/auth/google.php` (a copy on a laptop, `Finote.exe --local`; the desktop
+     app itself opens the website)
 
    → *Create*, and copy the **Client ID** and **Client secret**.
 3. **Render** → finote → *Environment*: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` → *Save*
-   (Render redeploys). For the desktop app, put the same two in `config/local.php`.
+   (Render redeploys). For a copy on a laptop, put the same two in `config/local.php`.
 
 How it is kept safe:
 
@@ -190,7 +192,7 @@ How it is kept safe:
 Finote is an MCP server (Model Context Protocol), so an AI app such as Claude can read and add the
 signed-in user's records: *"Catat makan siang 35rb pakai GoPay"*, *"How much did I spend on food
 this month?"*. *Settings -> AI* shows the address and the steps, and lists the connected apps
-with *Disconnect*. The desktop app shows the website's address too (`APP_URL`) when it uses the
+with *Disconnect*. A copy on a laptop shows the website's address too (`APP_URL`) when it uses the
 website's database (`DB_DRIVER=pgsql`): Claude can't reach a laptop, and the data is the same.
 
 - **Connect Claude** (web, desktop, phone): *Settings -> Connectors -> Add custom connector*, name
@@ -230,7 +232,7 @@ website's database (`DB_DRIVER=pgsql`): Claude can't reach a laptop, and the dat
    - **Use local MySQL**: set `DB_DRIVER` = `mysql`, start MySQL in Laragon and import
      `database/schema.sql` (optional demo data: `php database/seed-demo.php`,
      sign in with `demo@finote.test` / `demo12345`).
-2. Open **Finote** from the Start menu (see *Desktop app*), or run
+2. Run `Finote.exe --local` (see *Desktop app*), or
    `php -d extension=pdo_pgsql -S 127.0.0.1:8090 router.php` and open http://127.0.0.1:8090.
 
 ## Money model (why the numbers always agree)
@@ -280,6 +282,8 @@ assets/css/theme.css      gradients, glass, pill controls, scrollbars, dark mode
 assets/css/landing.css    landing page
 assets/js/app.js          modals, money inputs, quick-add form, confirmations, toasts
 assets/js/charts.js       Chart.js defaults shared by every chart
+manifest*.webmanifest     Finote as an app on a phone (English, Indonesian); pictures in assets/images/app/
+sw.js                     the app's waiting and "no connection" screens; stores nothing
 config/config.php         settings (from environment variables or config/local.php)
 database/supabase.sql     PostgreSQL schema (Supabase)       database/schema.sql  MySQL schema
 database/*.php            data migration, demo data, admin password-reset link
@@ -288,7 +292,7 @@ render.yaml               Render Blueprint
 firebase-link/            short link finote-web.web.app (a Firebase Hosting redirect, not part of the app)
 mail/finote-mailer.gs     Google Apps Script that sends the reset-code email (see "Password reset email")
 router.php                rules for PHP's built-in server (keeps private folders private)
-launcher/                 Windows desktop launcher (Finote.exe)
+launcher/                 the Windows desktop app (Finote.exe): the website in its own window
 ```
 
 ## Security basics
@@ -317,6 +321,8 @@ Hardening added after the December 2026 security review:
   table stores only the SHA-256 of the validator, compared in constant time. Tokens are tied to
   the password like sessions: changing or resetting it ends every token (the device that changed
   it gets a new one). The table creates itself on first use, with Row Level Security on Supabase.
+  The form key (CSRF) of such a device is an HMAC of its token, so a form that was open while the
+  free server restarted can still be sent; it can't be guessed from anything Finote stores.
 - Changing the sign-in **email needs the current password** (or, for an account that only uses
   Google, a fresh Google check). Every sign-up attempt counts toward the per-network limit (50 per
   hour).
@@ -329,7 +335,7 @@ Hardening added after the December 2026 security review:
   date*, so scheduled (future) entries can't take out more than was put in.
 - **Server**: Apache's `/server-status` is switched off (behind Render's proxy every request looks
   "local"), and the version banner is hidden. `router.php` only answers `127.0.0.1` / `localhost`,
-  which blocks DNS-rebinding tricks against the desktop app.
+  which blocks DNS-rebinding tricks against a copy on a laptop.
 - **Database connection** uses `sslmode=verify-full` with Supabase's root certificate
   (`config/supabase-ca.crt`, valid until 2031): the server must prove it is Supabase before the
   password is sent. If Supabase ever changes certificates and the site shows "database unavailable",
@@ -341,26 +347,52 @@ Hardening added after the December 2026 security review:
 - **`/health.php`** answers `ok` when the database can be reached (503 otherwise), without a cookie;
   handy for an uptime monitor.
 
+## Phone app (Android, iPhone)
+
+The website installs as an app: its own icon, full screen, no app store, and always the newest version.
+*Settings -> App* and the landing page (`#app`) show the steps and, on a computer, a QR code for
+finote-web.web.app. In short: **Android** Chrome -> ⋮ -> *Install and create shortcut* -> *Install*;
+**iPhone** Safari -> Share -> *Add to Home Screen*, with *Open as Web App* on.
+
+- `manifest.webmanifest` (English) and `manifest.id.webmanifest` (Indonesian): name, icons, colours, the
+  three shortcuts behind a long press on the icon, and the pictures on the install screen
+  (`assets/images/app/`, demo data only).
+- `sw.js`, the service worker, **stores nothing**. It only steps in when a page can't come: while
+  Render's free server wakes up (its answers then: 503 `hibernate-pending-wake`, 429
+  `hibernate-rate-limited` or 502 `no-deploy`) or without internet, it shows Finote's own screen, which
+  opens the page by itself as soon as the server answers. Forms, files, the way back from Google, `/mcp`
+  and `/health.php` never pass through it.
+- **Nothing typed is lost.** A form sent after 10 quiet minutes first wakes the server and then goes out,
+  once (`sendWhenAwake()` in `assets/js/app.js`); closing the dialog cancels it.
+- The app needs the internet: no copy of anyone's money is kept on the phone.
+- An iPhone keeps the app's sign-in apart from Safari's, so sign in once inside the app (*Keep me signed
+  in* is ticked there to begin with).
+- To take the worker away, replace `sw.js` by one whose `activate` calls
+  `self.registration.unregister()`; only deleting the file leaves the old one on people's phones.
+
 ## Desktop app (Windows)
 
-Search **Finote** in the Start menu, or run `Finote.exe`. It starts PHP (and Laragon's MySQL when
-`DB_DRIVER` is `mysql`), opens Finote in its own window and stops what it started when the window
-closes. Opening it again brings the open window to the front instead of opening a second one.
-If you move this folder, run `launcher/build.ps1` again to refresh the Start menu shortcut.
+Search **Finote** in the Start menu, or run `Finote.exe`. It opens the website in a window of its own, so
+it always is the same version as the website, with the same ways to sign in (Google too), and needs no
+Laragon and no database password. It has a browser profile of its own (`%LOCALAPPDATA%\Finote`): sign in
+there once. The window comes back where and as large as it was left, and opening Finote again brings the
+open window to the front. If you move this folder, run `launcher/build.ps1` again to refresh the Start
+menu shortcut.
 
-The desktop app has no copy of its own: it runs the files in this folder, so it always has the
-newest code (even before a deploy). A window that stayed open shows a change after Ctrl+R.
+For working on the code, `Finote.exe --local` starts PHP (and Laragon's MySQL when `DB_DRIVER` is
+`mysql`), opens the copy in this folder and stops what it started when the window closes.
+`Finote.exe --check` only tests that.
 
 ## Versions
 
-The bottom of *Settings* shows the version, its release date, where it runs (*Website* or *Desktop
-app*) and the commit (on Render from `RENDER_GIT_COMMIT`, on the laptop from `.git`). The same
-line on both means the same code. With every release, raise `FINOTE_VERSION` and `FINOTE_RELEASED`
+The bottom of *Settings* shows the version, its release date, where it runs (*Website*, *App* for the
+phone and desktop app, or *On this computer* for a local copy) and the commit (on Render from
+`RENDER_GIT_COMMIT`, on a laptop from `.git`). With every release, raise `FINOTE_VERSION` and `FINOTE_RELEASED`
 in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
-| 1.6.0   | 22 Dec 2026 | Accounts in dollars and crypto; the owner's Hyperliquid balance; net worth by month, money by account type and end-of-month estimate on the Dashboard; adapts to every screen size up to 4K |
+| 1.6.0   | 22 Dec 2026 | Accounts in dollars and crypto; the owner's Hyperliquid balance; net worth by month, money by account type and end-of-month estimate on the Dashboard; adapts to every screen size up to 4K; installs as an app on Android and iPhone, with a tidier phone layout; the desktop app opens the website, so it always is the same version and signs in with Google |
 | 1.5.0   | 22 Dec 2026 | *Clear all data* in Settings -> Security: start over like a new account |
 | 1.4.1   | 21 Dec 2026 | Version in Settings; the desktop app shows the website's AI address |
 | 1.4.0   | 21 Dec 2026 | AI apps (MCP): Claude reads and records your money; *Keep me signed in* until Sign out |

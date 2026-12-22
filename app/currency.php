@@ -52,7 +52,7 @@ function cur_money($amount, string $cur = 'IDR', bool $withSign = false): string
     }
     $s = cur_digits($n, $min, $max);
     $sign = trim($s, '0.,') === '' ? '' : ($n < 0 ? '-' : ($withSign ? '+' : ''));
-    return $sign . ($cur === 'USD' ? 'US$ ' . $s : $s . ' ' . $cur);
+    return $sign . ($cur === 'USD' ? 'US$' . NBSP . $s : $s . NBSP . $cur);
 }
 
 /** The bare number for an input field: "1.234,5" (every stored decimal), rupiah as money_plain(). */

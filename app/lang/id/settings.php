@@ -30,7 +30,7 @@ return [
     'Google is disconnected. Sign in with your email and password.' => 'Google sudah diputus. Masuk dengan email dan kata sandimu.',
 
     // Tabs and the profile
-    'Your profile, categories, security and AI apps' => 'Profil, kategori, keamanan, dan aplikasi AI-mu',
+    'Your profile, categories, security and apps' => 'Profil, kategori, keamanan, dan aplikasimu',
     'Settings sections' => 'Bagian pengaturan',
     'Profile' => 'Profil',
     'Categories' => 'Kategori',
@@ -92,7 +92,6 @@ return [
     // Version line at the bottom of Settings
     'Version {version}' => 'Versi {version}',
     'Released {date}' => 'Rilis {date}',
-    'Desktop app' => 'Aplikasi desktop',
     'Website' => 'Website',
     'build {code}' => 'build {code}',
 ];

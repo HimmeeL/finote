@@ -293,7 +293,7 @@ function heatmap_html(array $hm): string
     foreach ($hm['days'] as $d => $x) {
         $title = fmt_date($x['date']) . ': ' . ($x['amount'] > 0 ? money($x['amount']) : t('no spending'));
         $h .= '<span class="heatmap__day' . ($x['date'] === today() ? ' is-today' : '') . '" data-l="' . $x['level'] . '" title="' . e($title) . '">'
-            . $d . ($x['amount'] > 0 ? '<span>' . e(str_replace(['Rp ', ' '], '', money_short($x['amount']))) . '</span>' : '') . '</span>';
+            . $d . ($x['amount'] > 0 ? '<span>' . e(str_replace(['Rp', NBSP], '', money_short($x['amount']))) . '</span>' : '') . '</span>';
     }
     return $h . '</div>';
 }

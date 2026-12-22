@@ -15,6 +15,8 @@ define('FINOTE_ROOT', dirname(__DIR__));
 // one when they run the same code). Raise both with every release: README -> Versions.
 const FINOTE_VERSION = '1.6.0';
 const FINOTE_RELEASED = '2026-12-22';
+// The short address people type on their phone (firebase-link/: it only sends them on to the website).
+const FINOTE_LINK = 'finote-web.web.app';
 
 $GLOBALS['__finote_config'] = require FINOTE_ROOT . '/config/config.php';
 
@@ -488,6 +490,8 @@ function js_json($data): string
 // Money (Indonesian Rupiah, whole rupiah)
 // ---------------------------------------------------------------------------
 
+const NBSP = "\u{A0}";   // a space that never breaks: "Rp" stays with its number at the end of a line
+
 /** "Rp 1.234.567"  /  money(-5000) => "-Rp 5.000"  /  money(5000, true) => "+Rp 5.000" */
 function money($amount, bool $withSign = false): string
 {
@@ -495,9 +499,9 @@ function money($amount, bool $withSign = false): string
     $n = round($n);
     $abs = number_format(abs($n), 0, ',', '.');
     if ($n < 0) {
-        return '-Rp ' . $abs;
+        return '-Rp' . NBSP . $abs;
     }
-    return ($withSign && $n > 0 ? '+' : '') . 'Rp ' . $abs;
+    return ($withSign && $n > 0 ? '+' : '') . 'Rp' . NBSP . $abs;
 }
 
 /** Compact form for charts and small tiles: Rp 1,5 jt / Rp 250 rb / Rp 2,1 M */
@@ -507,17 +511,17 @@ function money_short($amount): string
     $sign = $n < 0 ? '-' : '';
     $a = abs($n);
     if ($a >= 1_000_000_000_000) {
-        $s = rtrim(rtrim(number_format($a / 1_000_000_000_000, 1, ',', '.'), '0'), ',') . ' T';
+        $s = rtrim(rtrim(number_format($a / 1_000_000_000_000, 1, ',', '.'), '0'), ',') . NBSP . 'T';
     } elseif ($a >= 1_000_000_000) {
-        $s = rtrim(rtrim(number_format($a / 1_000_000_000, 1, ',', '.'), '0'), ',') . ' M';
+        $s = rtrim(rtrim(number_format($a / 1_000_000_000, 1, ',', '.'), '0'), ',') . NBSP . 'M';
     } elseif ($a >= 1_000_000) {
-        $s = rtrim(rtrim(number_format($a / 1_000_000, 1, ',', '.'), '0'), ',') . ' jt';
+        $s = rtrim(rtrim(number_format($a / 1_000_000, 1, ',', '.'), '0'), ',') . NBSP . 'jt';
     } elseif ($a >= 1_000) {
-        $s = rtrim(rtrim(number_format($a / 1_000, 1, ',', '.'), '0'), ',') . ' rb';
+        $s = rtrim(rtrim(number_format($a / 1_000, 1, ',', '.'), '0'), ',') . NBSP . 'rb';
     } else {
         $s = number_format($a, 0, ',', '.');
     }
-    return $sign . 'Rp ' . $s;
+    return $sign . 'Rp' . NBSP . $s;
 }
 
 /** Number with thousand dots, no "Rp" (for prefilling money inputs). */
@@ -1201,6 +1205,17 @@ function auto_table_create(string $table): void
     });
 }
 
+/**
+ * The form key (CSRF token) of a remembered device. It is made from the secret half of its cookie,
+ * so it is the same again after the server restarted and forgot the session: what was being typed
+ * on the phone meanwhile can still be saved. Pages show only this hash; the secret can't be worked
+ * out from it, and nobody without the secret can make it.
+ */
+function remember_form_key(string $validator): string
+{
+    return hash_hmac('sha256', 'finote form key', $validator);
+}
+
 /** Give this browser a "Remember me" token for the signed-in user. */
 function remember_issue(int $userId): void
 {
@@ -1212,6 +1227,7 @@ function remember_issue(int $userId): void
         [$userId, $selector, hash('sha256', $validator), $fp, date('Y-m-d H:i:s', $expires), now_dt()]);
     remember_set_cookie($selector . '.' . $validator, $expires);
     $_SESSION['remember'] = 1;
+    $_SESSION['csrf'] = remember_form_key($validator);
     // Tidy up: tokens past their date, and any beyond the 10 newest of this account.
     q('DELETE FROM remember_tokens WHERE expires_at < ?', [now_dt()]);
     $cut = scalar('SELECT id FROM remember_tokens WHERE user_id = ? ORDER BY id DESC LIMIT 1 OFFSET 9', [$userId]);
@@ -1263,6 +1279,7 @@ function remember_resume(): ?array
     $_SESSION['auth_fp'] = (string) $t['fp'];
     $_SESSION['login_at'] = $_SESSION['seen_at'] = $now;
     $_SESSION['remember'] = 1;
+    $_SESSION['csrf'] = remember_form_key($validator);
     return array_intersect_key($t, array_flip(['id', 'fullname', 'email', 'theme', 'created_at', 'last_login_at']));
 }
 

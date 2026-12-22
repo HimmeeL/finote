@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Finote",
+  "short_name": "Finote",
+  "description": "Accounts, budgets, savings goals and debts in one calm place. You write it down, Finote does the math.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "pages/dashboard.php",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#DCEBE3",
+  "theme_color": "#DCEBE3",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "assets/images/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/images/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/images/app/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/images/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add a transaction", "short_name": "Add", "url": "pages/dashboard.php#add", "icons": [{ "src": "assets/images/app/shortcut-add.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Transactions", "url": "pages/transactions.php", "icons": [{ "src": "assets/images/app/shortcut-transactions.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Budgets", "url": "pages/budgets.php", "icons": [{ "src": "assets/images/app/shortcut-budgets.png", "sizes": "96x96", "type": "image/png" }] }
+  ],
+  "screenshots": [
+    { "src": "assets/images/app/phone-1-en.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Your money at a glance" },
+    { "src": "assets/images/app/phone-2-en.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Write down a transaction in seconds" },
+    { "src": "assets/images/app/phone-3-en.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Budgets that keep up with you" },
+    { "src": "assets/images/app/wide-en.webp", "sizes": "1280x800", "type": "image/webp", "form_factor": "wide", "label": "The same Finote on a computer" }
+  ]
+}

@@ -138,7 +138,7 @@ if (is_post()) {
 }
 
 $hlMine = hyperliquid_allowed($uid);   // only the owner has this tab (app/hyperliquid.php)
-$tab = in_array(input('tab'), ['profile', 'categories', 'security', 'ai', ...($hlMine ? ['hyperliquid'] : [])], true) ? input('tab') : 'profile';
+$tab = in_array(input('tab'), ['profile', 'categories', 'security', 'app', 'ai', ...($hlMine ? ['hyperliquid'] : [])], true) ? input('tab') : 'profile';
 $cats = categories_for($uid);
 $usage = [];
 foreach (rows('SELECT category_id, COUNT(*) n FROM transactions WHERE user_id = ? AND category_id IS NOT NULL GROUP BY category_id', [$uid]) as $r) {
@@ -153,9 +153,9 @@ $gFresh = google_recent();
 
 $aiApps = $tab === 'ai' ? ai_connections($uid) : [];
 $mcpUrl = ai_connect_url();
-$sharedSite = $mcpUrl !== ai_mcp_url();   // the desktop app, showing the website's address (same data)
+$sharedSite = $mcpUrl !== ai_mcp_url();   // a copy on a laptop, showing the website's address (same data)
 
-page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories, security and AI apps'), 'google_font' => $gReady]);
+page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories, security and apps'), 'google_font' => $gReady]);
 ?>
 <?php if ($gReady): /* the Google buttons below submit this form */ ?>
 <form method="post" id="google-form" hidden><?= csrf_field() ?><input type="hidden" name="action" value="google"><input type="hidden" name="tab" value="<?= e($tab) ?>"></form>
@@ -164,6 +164,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
     <a class="tab<?= $tab === 'profile' ? ' is-active' : '' ?>" href="?tab=profile"><?= icon('user') ?> <?= te('Profile') ?></a>
     <a class="tab<?= $tab === 'categories' ? ' is-active' : '' ?>" href="?tab=categories"><?= icon('category') ?> <?= te('Categories') ?> <span class="count"><?= count($cats) ?></span></a>
     <a class="tab<?= $tab === 'security' ? ' is-active' : '' ?>" href="?tab=security"><?= icon('lock') ?> <?= te('Security') ?></a>
+    <a class="tab<?= $tab === 'app' ? ' is-active' : '' ?>" href="?tab=app"><?= icon('device-mobile') ?> <?= te('App') ?></a>
     <a class="tab<?= $tab === 'ai' ? ' is-active' : '' ?>" href="?tab=ai"><?= icon('sparkles') ?> <?= te('AI') ?></a>
     <?php if ($hlMine): ?><a class="tab<?= $tab === 'hyperliquid' ? ' is-active' : '' ?>" href="?tab=hyperliquid"><?= icon('chart-candle') ?> Hyperliquid</a><?php endif; ?>
 </nav>
@@ -314,6 +315,51 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
         </div>
     </div>
 
+<?php elseif ($tab === 'app'): $onPhone = visitor_device() !== 'computer'; ?>
+    <?php /* Finote as an app: manifest.webmanifest, sw.js, "Finote as an app" in assets/js/app.js */ ?>
+    <div class="grid grid-main">
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2 class="card__title"><?= icon('device-mobile') ?> <?= te('Finote on your phone') ?></h2>
+                    <p class="card__sub"><?= te('The same Finote with its own icon, full screen, and always the newest version. No app store needed.') ?></p>
+                </div>
+            </div>
+            <div class="card__body stack-lg">
+                <?php if ($onPhone): ?>
+                <div class="callout callout--income only-app" role="status"><?= icon('circle-check') ?><span><?= te('This is the app. It updates by itself.') ?></span></div>
+                <div class="only-browser" data-install hidden><button type="button" class="btn btn-primary btn-lg btn-block"><?= icon('download') ?> <?= te('Install Finote') ?></button></div>
+                <?php else: ?>
+                <div class="scan">
+                    <img src="<?= asset('images/app/qr.svg') ?>" width="132" height="132" alt="<?= te('QR code for {site}', ['site' => FINOTE_LINK]) ?>">
+                    <p><strong><?= te('Point your phone\'s camera at this code') ?></strong><br><?= t('or type {site} in your phone\'s browser.', ['site' => '<strong>' . FINOTE_LINK . '</strong>']) ?></p>
+                </div>
+                <?php endif; ?>
+                <div<?= $onPhone ? ' class="only-browser"' : '' ?>><?= install_steps_html() ?></div>
+            </div>
+        </div>
+        <div class="grid app-side">
+            <?php if (!$onPhone): ?>
+            <div class="card">
+                <div class="card__head"><h2 class="card__title"><?= icon('device-laptop') ?> <?= te('Finote on this computer') ?></h2></div>
+                <div class="card__body stack">
+                    <p class="only-app"><?= te('This is the app. It updates by itself.') ?></p>
+                    <p class="only-browser text-2"><?= te('Chrome and Edge can give Finote its own window and icon too: use the install icon at the right end of the address bar.') ?></p>
+                    <div class="only-browser" data-install hidden><button type="button" class="btn btn-secondary"><?= icon('download') ?> <?= te('Install on this computer') ?></button></div>
+                </div>
+            </div>
+            <?php endif; ?>
+            <div class="card">
+                <div class="card__head"><h2 class="card__title"><?= icon('info-circle') ?> <?= te('Good to know') ?></h2></div>
+                <ul class="card__body consent__list">
+                    <li><?= icon('login-2') ?><span><?= te('Sign in once. The app stays signed in until you sign out.') ?></span></li>
+                    <li><?= icon('cloud-lock') ?><span><?= te('Your notes are on the server, not on the phone. A lost phone loses nothing, and the app needs the internet.') ?></span></li>
+                    <li><?= icon('moon') ?><span><?= te('After a quiet while the server needs up to a minute to wake up. The app waits for it and then goes on by itself.') ?></span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
 <?php elseif ($tab === 'ai'): ?>
     <?php /* AI apps (MCP): app/ai.php, app/mcp.php */ ?>
     <div class="grid grid-main">
@@ -332,7 +378,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                         <button type="button" class="btn btn-secondary" data-copy="mcp-url"><?= icon('copy') ?> <?= te('Copy') ?></button>
                     </div>
                     <?php if ($sharedSite): ?>
-                    <span class="hint"><?= te('This is the website\'s address. The desktop app uses the same data, so what Claude records shows up here too.') ?></span>
+                    <span class="hint"><?= te('This is the website\'s address. This copy of Finote uses the same data, so what Claude records shows up here too.') ?></span>
                     <?php elseif (ai_is_loopback($mcpUrl)): ?>
                     <span class="hint"><?= te('This Finote runs on your computer, so only apps on this computer, such as Claude Code, can reach it.') ?></span>
                     <?php endif; ?>
@@ -542,10 +588,10 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
     </div>
 <?php endif; ?>
 
-<?php $build = finote_build(); /* the same release on the website and in the desktop app shows the same line */ ?>
+<?php $build = finote_build(); /* the same line on the website and on a laptop means the same code */ ?>
 <p class="app-version">
     <span><?= icon('info-circle') ?> <?= te('Version {version}', ['version' => FINOTE_VERSION]) ?> <i class="sep"></i> <?= te('Released {date}', ['date' => fmt_date(FINOTE_RELEASED)]) ?></span>
-    <span><?= te(finote_on_this_computer() ? 'Desktop app' : 'Website') ?><?php if ($build !== ''): ?> <i class="sep"></i> <?= te('build {code}', ['code' => $build]) ?><?php endif; ?></span>
+    <span><?php if (finote_on_this_computer()): ?><?= te('On this computer') ?><?php else: ?><span class="only-browser"><?= te('Website') ?></span><span class="only-app"><?= te('App') ?></span><?php endif; ?><?php if ($build !== ''): ?> <i class="sep"></i> <?= te('build {code}', ['code' => $build]) ?><?php endif; ?></span>
 </p>
 <?php
 // Only on the owner's Hyperliquid tab: a private key pasted by mistake must not even leave the browser.

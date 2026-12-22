@@ -1,9 +1,14 @@
-// Finote desktop launcher. Build with launcher\build.ps1.
-// Starts MySQL (Laragon) and PHP when they are not running, opens Finote in its own
-// window, and stops only what it started itself once that window is closed.
+// Finote's desktop app. Build with launcher\build.ps1.
+// Opens the Finote website in a window of its own, so it always is the newest version, with the same
+// ways to sign in (Google too). While the free server wakes up, or without internet, the website's
+// own sw.js tells so in this window.
+//   Finote.exe --local   runs the copy in this folder instead: starts MySQL (Laragon) and PHP when they
+//                        are not running, and stops only what it started itself once the window is closed
+//   Finote.exe --check   the same without a window: start, verify, stop again (exit code 0 or 1)
 // Only one Finote window at a time: opening the app again brings the open window to the front.
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -15,30 +20,69 @@ using System.Windows.Forms;
 
 static class Program
 {
-    const int Port = 8090;
-    const string BaseUrl = "http://127.0.0.1:8090/";
+    const string Website = "https://finote-uvwf.onrender.com/pages/dashboard.php"; // asks to sign in first when needed
+    const int Port = 8090; // --local
+    const string LocalUrl = "http://127.0.0.1:8090/";
     const string TitleSuffix = "\u00B7 Finote"; // every Finote page title ends with "· Finote"
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
     static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Finote");
     static readonly string PidFile = Path.Combine(DataDir, "window.pid");
+    static readonly string SizeFile = Path.Combine(DataDir, "window.size");
 
     [STAThread]
     static int Main(string[] args)
     {
-        bool check = args.Contains("--check"); // start, verify, stop again (no window)
-        Mutex single = null;
-        if (!check)
+        if (args.Contains("--check"))
         {
-            bool first;
-            single = new Mutex(true, @"Local\Finote.App", out first);
+            try { RunLocal(false); return 0; } catch { return 1; }
+        }
+        bool first;
+        using (var single = new Mutex(true, @"Local\Finote.App", out first))
+        {
             if (!first)
             {
                 // Another Finote is already open (or still starting): show that one instead.
-                single.Dispose();
                 FocusExisting(20);
                 return 0;
             }
+            try
+            {
+                if (args.Contains("--local")) RunLocal(true);
+                else if (!FocusExisting(0)) OpenWindow(Website); // (a window whose launcher is gone: use it)
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Finote", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return 1;
+            }
+            finally
+            {
+                try { File.Delete(PidFile); } catch { }
+                try { single.ReleaseMutex(); } catch { }
+            }
         }
+    }
+
+    /// Open Finote in a window without browser bars, with a browser profile of its own (so it stays
+    /// signed in), and wait until that window is closed.
+    static void OpenWindow(string url)
+    {
+        string browser = FindBrowser();
+        if (browser == null) throw new Exception("Microsoft Edge atau Google Chrome tidak ditemukan.");
+        string profile = Path.Combine(DataDir, "browser");
+        Directory.CreateDirectory(profile);
+        Process win = Process.Start(new ProcessStartInfo(browser,
+            "--app=" + url + " --user-data-dir=\"" + profile + "\"" + LastSize()
+            + " --no-first-run --no-default-browser-check --disable-background-mode --disable-sync") { UseShellExecute = false }); // (disable-sync: no "sync your data?" dialog of Edge)
+        try { File.WriteAllText(PidFile, win.Id.ToString()); } catch { }
+        string known = "";
+        while (!win.WaitForExit(1500)) RememberSize(ref known);
+    }
+
+    /// The copy of Finote in this folder, served by this computer.
+    static void RunLocal(bool window)
+    {
         Process php = null, mysql = null;
         string mysqlBin = null;
         try
@@ -63,38 +107,13 @@ static class Program
                 php = Hidden(phpExe, "-d extension=pdo_pgsql -S 127.0.0.1:" + Port + " -t \"" + Root + "\" router.php", Root);
                 Wait(IsFinote, 15, "Server PHP tidak mau menyala.");
             }
-            if (check) return 0;
-
             // A Finote window left open by an older launcher: use it instead of opening another.
-            if (php == null && mysql == null && FocusExisting(0)) return 0;
-
-            string browser = FindBrowser();
-            if (browser == null) throw new Exception("Microsoft Edge atau Google Chrome tidak ditemukan.");
-            string profile = Path.Combine(DataDir, "browser");
-            Directory.CreateDirectory(profile);
-            Process win = Process.Start(new ProcessStartInfo(browser,
-                "--app=" + BaseUrl + " --user-data-dir=\"" + profile + "\" --window-size=1360,860"
-                + " --no-first-run --no-default-browser-check --disable-background-mode") { UseShellExecute = false });
-            try { File.WriteAllText(PidFile, win.Id.ToString()); } catch { }
-            win.WaitForExit();
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            if (check) return 1;
-            MessageBox.Show(ex.Message, "Finote", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return 1;
+            if (window && !(php == null && mysql == null && FocusExisting(0))) OpenWindow(LocalUrl);
         }
         finally
         {
             if (php != null) try { if (!php.HasExited) php.Kill(); } catch { }
             if (mysql != null) StopMysql(mysqlBin, mysql);
-            if (single != null)
-            {
-                try { File.Delete(PidFile); } catch { }
-                try { single.ReleaseMutex(); } catch { }
-                single.Dispose();
-            }
         }
     }
 
@@ -109,7 +128,38 @@ static class Program
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int cmd);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
-    const int SW_RESTORE = 9;
+    [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr hWnd, ref Placement p);
+    [StructLayout(LayoutKind.Sequential)]
+    struct Placement { public int Length, Flags, ShowCmd, MinX, MinY, MaxX, MaxY, Left, Top, Right, Bottom; }
+    const int SW_SHOWMINIMIZED = 2, SW_SHOWMAXIMIZED = 3, SW_RESTORE = 9;
+
+    // A browser window opened with --app always comes back in the browser's own small size. So this
+    // launcher notes how large the window is and where it stands: "max" or "left,top,width,height".
+    static void RememberSize(ref string known)
+    {
+        var p = new Placement { Length = Marshal.SizeOf(typeof(Placement)) };
+        IntPtr h = FindFinoteWindow(true);
+        if (h == IntPtr.Zero || !GetWindowPlacement(h, ref p) || p.ShowCmd == SW_SHOWMINIMIZED) return;
+        string now = p.ShowCmd == SW_SHOWMAXIMIZED ? "max" : p.Left + "," + p.Top + "," + (p.Right - p.Left) + "," + (p.Bottom - p.Top);
+        if (now == known) return;
+        try { File.WriteAllText(SizeFile, now); known = now; } catch { }
+    }
+
+    /// The browser flags for the size and place of last time, when that still is on a screen.
+    static string LastSize()
+    {
+        try
+        {
+            string s = File.ReadAllText(SizeFile).Trim();
+            if (s == "max") return " --start-maximized"; // (alone: together with a size it is ignored)
+            int[] n = s.Split(',').Select(int.Parse).ToArray();
+            var spot = new Rectangle(n[0] + 40, n[1] + 10, n[2] - 80, 20); // the top edge, where it can be moved
+            if (n[2] >= 360 && n[3] >= 400 && Screen.AllScreens.Any(x => x.WorkingArea.IntersectsWith(spot)))
+                return " --window-size=" + n[2] + "," + n[3] + " --window-position=" + n[0] + "," + n[1];
+        }
+        catch { }
+        return " --window-size=1360,860"; // the first time
+    }
 
     /// Bring the open Finote window to the front. Waits up to `seconds` for it to appear.
     static bool FocusExisting(int seconds)
@@ -131,7 +181,7 @@ static class Program
 
     /// The Finote app window: owned by the browser this launcher started, or any
     /// Edge/Chrome app window whose title is a Finote page ("... · Finote").
-    static IntPtr FindFinoteWindow()
+    static IntPtr FindFinoteWindow(bool onlyOurs = false)
     {
         int pid = -1;
         try
@@ -168,7 +218,7 @@ static class Program
             }
             return true;
         }, IntPtr.Zero);
-        return byPid != IntPtr.Zero ? byPid : byTitle;
+        return byPid != IntPtr.Zero || onlyOurs ? byPid : byTitle;
     }
 
     // ---- Servers ------------------------------------------------------------------
@@ -222,7 +272,7 @@ static class Program
     {
         try
         {
-            var r = (HttpWebRequest)WebRequest.Create(BaseUrl + "auth/login.php");
+            var r = (HttpWebRequest)WebRequest.Create(LocalUrl + "auth/login.php");
             r.Timeout = 4000; r.Proxy = null;
             using (var s = r.GetResponse()) using (var t = new StreamReader(s.GetResponseStream()))
                 return t.ReadToEnd().Contains("Finote</title>");

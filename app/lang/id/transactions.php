@@ -35,6 +35,7 @@ return [
     'Kept' => 'Tersimpan',
     'of income this month' => 'dari pemasukan bulan ini',
     'Search note or category' => 'Cari catatan atau kategori',
+    'Filter' => 'Filter',
     'All types' => 'Semua jenis',
     'Expenses' => 'Pengeluaran',
     'Transfers' => 'Transfer',

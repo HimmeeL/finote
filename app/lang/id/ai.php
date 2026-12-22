@@ -18,7 +18,7 @@ return [
     'Claude Code' => 'Claude Code',
     'Then type /mcp in Claude Code and choose Authenticate.' => 'Lalu ketik /mcp di Claude Code dan pilih Authenticate.',
     'Finote\'s free server sleeps after 15 minutes without visitors. If the AI app can\'t reach Finote, open the Finote website in your browser, wait a minute, and try again.' => 'Server gratis Finote tidur setelah 15 menit tanpa pengunjung. Kalau aplikasi AI tidak bisa menjangkau Finote, buka website Finote di browser, tunggu semenit, lalu coba lagi.',
-    'This is the website\'s address. The desktop app uses the same data, so what Claude records shows up here too.' => 'Ini alamat website. Aplikasi desktop memakai data yang sama, jadi yang dicatat Claude juga muncul di sini.',
+    'This is the website\'s address. This copy of Finote uses the same data, so what Claude records shows up here too.' => 'Ini alamat website. Finote di sini memakai data yang sama, jadi yang dicatat Claude juga muncul di sini.',
     'Connected apps' => 'Aplikasi tersambung',
     'They can see your accounts, transactions, budgets, goals and debts, and add, change or delete income, expenses and transfers. Changing your password disconnects them all.' => 'Aplikasi ini bisa melihat akun, transaksi, anggaran, target, dan utangmu, serta menambah, mengubah, atau menghapus pemasukan, pengeluaran, dan transfer. Mengganti kata sandi akan memutus semuanya.',
     'No AI app is connected yet' => 'Belum ada aplikasi AI yang tersambung',

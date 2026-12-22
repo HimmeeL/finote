@@ -115,7 +115,7 @@ page_start(t('Accounts'), 'accounts', [
         <div class="stack-sm">
             <span class="badge badge-glass"><?= icon('wallet') ?> <?= e(tn(count($active), 'Across {n} active account', 'Across {n} active accounts')) ?></span>
             <div class="stat__value stat__value--lg num"><?= e(money($total)) ?></div>
-            <p class="text-2"><?= te('Every balance is worked out from its own history, so it always matches your transactions.') ?></p>
+            <p class="text-2 hide-sm"><?= te('Every balance is worked out from its own history, so it always matches your transactions.') ?></p>
             <?php if ($inUse): ?>
                 <p class="rates num"><?php foreach ($inUse as $c): if ($rt = fx_rate_text($c)): ?><span title="<?= e($rt[1]) ?>"><?= e($rt[0]) ?></span><?php endif; endforeach; ?></p>
             <?php endif; ?>

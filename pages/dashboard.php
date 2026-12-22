@@ -62,6 +62,15 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     </div>
 <?php endif; ?>
 
+<?php if (visitor_device() !== 'computer'): /* app.js shows it until it is closed; never in the app itself */ ?>
+    <div class="card card--warm install-hint only-browser" id="install-hint" hidden>
+        <img src="<?= asset('images/app/icon-192.png') ?>" width="44" height="44" alt="">
+        <div><strong><?= te('Finote as an app') ?></strong><span><?= te('Its own icon, full screen.') ?></span></div>
+        <a class="btn btn-primary btn-sm" href="<?= url('pages/profile.php', ['tab' => 'app']) ?>" data-install-link><?= te('Install') ?></a>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-hint-close aria-label="<?= te('Close') ?>"><?= icon('x') ?></button>
+    </div>
+<?php endif; ?>
+
 <section class="dash-top">
     <div class="card card-hero dash-hero">
         <div class="stack">
@@ -113,7 +122,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
 </div>
 
 <div class="grid grid-3">
-    <div class="card card--chart">
+    <div class="card card--chart dash-worth">
         <div class="card__head">
             <div>
                 <h2 class="card__title"><?= icon('chart-line') ?> <?= te('Net worth by month') ?></h2>
@@ -134,7 +143,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         </div>
     </div>
 
-    <div class="card">
+    <div class="card dash-places">
         <div class="card__head">
             <h2 class="card__title"><?= icon('wallet') ?> <?= te('Where your money is') ?></h2>
             <a class="btn btn-ghost btn-sm" href="<?= url('pages/accounts.php') ?>"><?= te('All') ?> <?= icon('chevron-right') ?></a>
@@ -160,9 +169,8 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         <div class="card__head">
             <div>
                 <h2 class="card__title"><?= icon('calendar-stats') ?> <?= te('End of the month') ?></h2>
-                <p class="card__sub"><?= te('Estimate for {date}', ['date' => fmt_day_month($end['to'])]) ?></p>
+                <p class="card__sub"><?= te('Estimate for {date}', ['date' => fmt_day_month($end['to'])]) ?> · <span class="nowrap"><?= $end['days'] ? e(tn($end['days'], '{n} day left', '{n} days left')) : te('Last day') ?></span></p>
             </div>
-            <span class="badge badge-neutral"><?= $end['days'] ? e(tn($end['days'], '{n} day left', '{n} days left')) : te('Last day') ?></span>
         </div>
         <?php
         $diff = $end['end'] - $end['now'];
@@ -182,7 +190,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
             $usual > 0 ? ($end['basis'] === 'months' ? tn($end['months'], '"Usual" is what happened on the same days last month.', '"Usual" is the average of the same days in the last {n} months.')
                                                      : t('"Usual" is your daily average this month, without your largest expense.')) : '',
             $end['days'] && !$end['basis'] ? t('Finote knows your usual spending after a week of notes. Until then it isn\'t counted.') : '',
-            $end['owed'] >= 1 ? t('Not counted: {amount} others still owe you.', ['amount' => str_replace(' ', "\u{A0}", money($end['owed']))]) : '',
+            $end['owed'] >= 1 ? t('Not counted: {amount} others still owe you.', ['amount' => money($end['owed'])]) : '',
             account_currencies($uid) || $hl ? t('Dollars and crypto keep today\'s value.') : '',
         ]);
         ?>
@@ -206,7 +214,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
 </div>
 
 <div class="wide-split">
-<section class="card">
+<section class="card dash-flow">
     <div class="card__head">
         <div>
             <h2 class="card__title"><?= te('Where your rupiah goes') ?></h2>
@@ -222,7 +230,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
 </section>
 
 <div class="grid grid-main">
-    <div class="card">
+    <div class="card dash-months">
         <div class="card__head">
             <div>
                 <h2 class="card__title"><?= icon('chart-bar') ?> <?= te('Income vs spending') ?></h2>
@@ -232,7 +240,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         </div>
         <div class="card__body"><div class="chart-box"><canvas id="chart-flow" aria-label="<?= te('Income and spending for the last six months') ?>" role="img"></canvas></div></div>
     </div>
-    <div class="card">
+    <div class="card dash-budgets">
         <div class="card__head">
             <h2 class="card__title"><?= icon('chart-donut') ?> <?= te('Budgets') ?></h2>
             <a class="btn btn-ghost btn-sm" href="<?= url('pages/budgets.php') ?>"><?= te('All') ?> <?= icon('chevron-right') ?></a>
@@ -263,14 +271,14 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
 
 <div class="wide-4">
 <div class="grid grid-3">
-    <div class="card">
+    <div class="card dash-insights">
         <div class="card__head">
             <h2 class="card__title"><?= icon('bulb') ?> <?= te('Insights') ?></h2>
             <a class="btn btn-ghost btn-sm" href="<?= url('pages/reports.php') ?>"><?= te('Reports') ?> <?= icon('chevron-right') ?></a>
         </div>
         <div class="card__body--flush">
             <?php foreach ($insights as $i => [$ico, $tone, $html]): ?>
-                <div class="insight<?= $i > 3 ? ' only-wide' : '' ?>">
+                <div class="insight<?= $i > 3 ? ' only-wide' : ($i > 2 ? ' hide-sm' : '') ?>">
                     <span class="icon-tile icon-tile--sm is-<?= e($tone) ?>"><?= icon($ico) ?></span>
                     <p><?= $html ?></p>
                 </div>
@@ -278,7 +286,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         </div>
     </div>
 
-    <div class="card">
+    <div class="card dash-coming">
         <div class="card__head">
             <h2 class="card__title"><?= icon('calendar-event') ?> <?= te('Coming up') ?></h2>
             <span class="badge badge-neutral"><?= te('30 days') ?></span>
@@ -291,7 +299,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                     <?php foreach ($upcoming as $i => $it):
                         $isDebt = str_contains($it['kind'], 'due');
                         $days = days_until($it['date']); ?>
-                        <a class="list-row<?= $i > 4 ? ' only-wide' : '' ?>" href="<?= url($it['link']) ?>">
+                        <a class="list-row<?= $i > 4 ? ' only-wide' : ($i > 3 ? ' hide-sm' : '') ?>" href="<?= url($it['link']) ?>">
                             <span class="icon-tile icon-tile--sm <?= $isDebt ? ($days < 0 ? 'is-expense' : 'is-warning') : 'is-primary' ?>"><?= icon($isDebt ? 'calendar-due' : 'clock') ?></span>
                             <div class="list-row__main">
                                 <span class="list-row__title"><?= e($it['kind'] === 'receivable_due' ? t('{name} owes you', ['name' => $it['title']]) : ($it['kind'] === 'debt_due' ? t('Pay {name}', ['name' => $it['title']]) : dn($it['title']))) ?></span>
@@ -305,7 +313,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         </div>
     </div>
 
-    <div class="card">
+    <div class="card dash-goals">
         <div class="card__head">
             <h2 class="card__title"><?= icon('pig-money') ?> <?= te('Savings goals') ?></h2>
             <a class="btn btn-ghost btn-sm" href="<?= url('pages/savings.php') ?>"><?= te('All') ?> <?= icon('chevron-right') ?></a>
@@ -332,7 +340,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     </div>
 </div>
 
-    <div class="card">
+    <div class="card dash-recent">
         <div class="card__head">
             <h2 class="card__title"><?= icon('history') ?> <?= te('Recent activity') ?></h2>
             <a class="btn btn-ghost btn-sm" href="<?= url('pages/transactions.php') ?>"><?= te('All') ?> <?= icon('chevron-right') ?></a>
@@ -344,7 +352,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                 <div class="list">
                     <?php foreach ($recent as $i => $r):
                         $isTransfer = $r['kind'] === 'transfer_out'; ?>
-                        <div class="list-row<?= $i > 5 ? ' not-wide' : '' ?>">
+                        <div class="list-row<?= $i > 5 ? ' not-wide hide-sm' : ($i > 4 ? ' hide-sm' : '') ?>">
                             <?php if ($isTransfer): ?>
                                 <span class="icon-tile icon-tile--md is-primary"><?= icon('arrows-exchange') ?></span>
                             <?php else: ?>

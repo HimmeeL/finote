@@ -7,12 +7,16 @@
        data-title replaces the text of [data-modal-title] inside the modal.
    - [data-close]                       closes the nearest modal
    - <form data-confirm="Delete this?" data-confirm-label="Delete" data-confirm-tone="danger|primary">
+       or the same on one submit button of a form
    - <input data-money>                 live thousand separators (1.250.000); with data-cur="USDC" also
                                           decimals (setCurrency() switches it, prefix included)
    - <select data-currency-for="name">  the money field called "name" follows the chosen currency
    - [data-new-only] / [data-when-new]  usable / shown only while the form makes something new (id empty)
+   - [data-when-edit]                   shown only while the form changes something that exists
+   - <button data-toggle-filters>       phones: opens and closes the menus in its .toolbar
    - <select data-autosubmit>           submits its form on change
    - <button data-copy="field-id">      copies that input's text (toast "Copied.")
+   - <button data-install>              installs Finote as an app; hidden while the browser doesn't offer that
    - <div class="dropdown"><button data-dropdown>..</button><div class="dropdown__menu">..</div></div>
    - [data-tx-form]                     expense / income / transfer form (fields toggle by kind)
    - window.Finote.toast(type, message) / Finote.rp(n) / Finote.rpShort(n) / Finote.money(n, 'USDC') / Finote.parseRp(s)
@@ -25,6 +29,14 @@
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
     const csrf = () => $('meta[name="csrf-token"]')?.content || '';
     const base = () => $('meta[name="base-url"]')?.content || '/';
+    const TOUCH = window.matchMedia('(pointer: coarse)').matches;
+    // In its own window: installed on a phone or computer, or opened by Finote.exe
+    // (asked again each time: a window that just opened may learn it only after its first page loaded).
+    const OWN_WINDOW = window.matchMedia('(display-mode: standalone)');
+    const asApp = () => OWN_WINDOW.matches || navigator.standalone === true;
+    // Small choices of this device (never figures or names); a browser may refuse to keep them
+    const kept = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+    const keep = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* then not */ } };
 
     // ---- Texts in the chosen language ---------------------------------------
     // The page carries the translations this script needs as JSON (only when the language isn't
@@ -45,18 +57,19 @@
 
     // ---- Money formatting ---------------------------------------------------
     const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+    const NBSP = '\u00A0';   // "Rp" never stays behind on the line before its number (as in PHP)
     function rp(n) {
         const v = Math.round(Number(n) || 0);
-        return (v < 0 ? '-Rp ' : 'Rp ') + nf.format(Math.abs(v));
+        return (v < 0 ? '-Rp' : 'Rp') + NBSP + nf.format(Math.abs(v));
     }
     function rpShort(n) {
-        const v = Number(n) || 0, a = Math.abs(v), s = v < 0 ? '-' : '';
-        const f = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',');
-        if (a >= 1e12) return s + 'Rp ' + f(a / 1e12) + ' T';
-        if (a >= 1e9) return s + 'Rp ' + f(a / 1e9) + ' M';
-        if (a >= 1e6) return s + 'Rp ' + f(a / 1e6) + ' jt';
-        if (a >= 1e3) return s + 'Rp ' + f(a / 1e3) + ' rb';
-        return s + 'Rp ' + nf.format(a);
+        const v = Number(n) || 0, a = Math.abs(v), s = (v < 0 ? '-Rp' : 'Rp') + NBSP;
+        const f = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',') + NBSP;
+        if (a >= 1e12) return s + f(a / 1e12) + 'T';
+        if (a >= 1e9) return s + f(a / 1e9) + 'M';
+        if (a >= 1e6) return s + f(a / 1e6) + 'jt';
+        if (a >= 1e3) return s + f(a / 1e3) + 'rb';
+        return s + nf.format(a);
     }
     function parseRp(str) {
         const d = String(str ?? '').replace(/\D+/g, '');
@@ -80,7 +93,7 @@
         if (!CUR[cur] || cur === 'IDR') return rp(n);
         const [min, max] = CUR[cur];
         const s = dec(n, min, n !== 0 && Number(Math.abs(n).toFixed(max)) === 0 ? 8 : max);
-        return (n < 0 ? '-' : '') + (cur === 'USD' ? 'US$ ' + s : s + ' ' + cur);
+        return (n < 0 ? '-' : '') + (cur === 'USD' ? 'US$' + NBSP + s : s + NBSP + cur);
     }
     /** A whole typed or pasted amount as a number, read like parse_amount() in PHP; null when it can't be. */
     function parseAmount(text, cur) {
@@ -165,9 +178,10 @@
 
     // ---- Toasts ----------------------------------------------------------------
     const TOAST_ICONS = { success: 'circle-check', error: 'alert-circle', warning: 'alert-triangle', info: 'info-circle' };
-    function toast(type, message) {
+    /** A message at the top; it leaves by itself, or (stay) when the function returned is called. */
+    function toast(type, message, stay) {
         const stack = $('#toast-stack');
-        if (!stack) return;
+        if (!stack) return () => {};
         const el = document.createElement('div');
         el.className = 'toast toast--' + (TOAST_ICONS[type] ? type : 'info');
         el.setAttribute('role', type === 'error' ? 'alert' : 'status');
@@ -177,15 +191,17 @@
         const close = () => { el.classList.add('is-leaving'); setTimeout(() => el.remove(), 200); };
         el.querySelector('.toast__close').addEventListener('click', close);
         stack.appendChild(el);
-        setTimeout(close, type === 'error' ? 7000 : 4500);
+        if (!stay) setTimeout(close, type === 'error' ? 7000 : 4500);
+        return close;
     }
 
     // ---- Modals ----------------------------------------------------------------
-    let lastFocus = null;
+    const cameFrom = new WeakMap();   // dialog -> what had the focus before it (dialogs can stand on each other)
     function openModal(modal, trigger) {
         if (!modal) return;
-        lastFocus = trigger || document.activeElement;
+        cameFrom.set(modal, trigger || document.activeElement);
         const form = $('form', modal);
+        $$('[aria-invalid]', modal).forEach(noError);
         if (form && !modal.hasAttribute('data-keep')) {
             form.reset();
             $$('[data-money]', form).forEach((i) => { if (i.defaultValue === '') i.value = ''; setCurrency(i, 'IDR'); });
@@ -199,21 +215,45 @@
             const t = $('[data-modal-title]', modal);
             if (t) t.textContent = trigger.dataset.title;
         }
-        const making = !$('input[name="id"]', modal)?.value;
+        const making = !$$('input[name="id"], input[name="transfer_id"]', modal).some((i) => i.value);
         $$('[data-new-only]', modal).forEach((el) => { el.disabled = !making; });
         $$('[data-when-new]', modal).forEach((el) => { el.hidden = !making; });
+        $$('[data-when-edit]', modal).forEach((el) => { el.hidden = making; });
         modal.hidden = false;
         document.body.classList.add('modal-open');
+        onBack(modal, () => closeModal(modal));
         modal.dispatchEvent(new CustomEvent('modal:open', { detail: { trigger } }));
+        // Phones: a first field that is already filled in (changing something) stays without the
+        // focus, so the keyboard doesn't cover the form before the user has seen it.
         const first = $('[autofocus], input:not([type="hidden"]):not([type="radio"]):not([disabled]), select, textarea', modal);
-        setTimeout(() => first?.focus(), 30);
+        const box = $('.modal__dialog', modal);
+        box.tabIndex = -1;
+        setTimeout(() => (first && !(TOUCH && first.value) ? first : box).focus({ preventScroll: true }), 30);
     }
     function closeModal(modal) {
         if (!modal || modal.hidden) return;
         modal.hidden = true;
+        offBack(modal);
         if (!$$('.modal').some((m) => !m.hidden)) document.body.classList.remove('modal-open');
         modal.dispatchEvent(new CustomEvent('modal:close'));
-        lastFocus?.focus?.();
+        cameFrom.get(modal)?.focus?.({ preventScroll: true });
+    }
+
+    // Android: the back gesture (or button) closes what is open on top - a dialog, the menu - and
+    // doesn't leave the page. Browsers without CloseWatcher (iPhone) go back as usual.
+    const watchers = new Map();   // open element -> its CloseWatcher
+    function onBack(el, close) {
+        if (!TOUCH || !('CloseWatcher' in window) || watchers.has(el)) return;
+        try {
+            const w = new CloseWatcher();
+            w.onclose = () => { watchers.delete(el); close(); };
+            watchers.set(el, w);
+        } catch (e) { /* not allowed now: back stays the browser's */ }
+    }
+    function offBack(el) {
+        const w = watchers.get(el);
+        watchers.delete(el);
+        w?.destroy();
     }
     function fillForm(root, data) {
         Object.entries(data).forEach(([name, value]) => {
@@ -258,7 +298,7 @@
         if (e.target.classList?.contains('modal')) closeModal(e.target);
     });
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && !watchers.size) {   // a CloseWatcher hears Esc too
             const open = $$('.modal').filter((m) => !m.hidden).pop();
             if (open) closeModal(open);
             closeDropdowns();
@@ -266,38 +306,162 @@
         }
     });
 
+    // ---- Fields that still need something ---------------------------------------
+    // Finote's own words under the field, instead of the browser's bubble.
+    let showing = false;   // the first such field of this attempt gets the focus
+    document.addEventListener('invalid', (e) => {
+        const el = e.target, v = el.validity;
+        e.preventDefault();
+        noError(el);
+        const say = document.createElement('span');
+        say.className = 'error-text';
+        say.id = (el.id || el.name) + '-error';
+        say.textContent = v.valueMissing ? t(el.matches('select') ? 'Choose one.' : 'Fill this in.')
+            : v.typeMismatch ? t('Enter a valid email address.') : v.tooShort ? t('Use at least 8 characters.') : el.validationMessage;
+        (el.closest('.input-money, .input-icon, .password-field') || el).after(say);
+        el.setAttribute('aria-invalid', 'true');
+        el.setAttribute('aria-describedby', say.id);
+        if (showing) return;
+        showing = true;
+        setTimeout(() => { showing = false; }, 0);
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: 'center' });
+    }, true);
+    function noError(el) {
+        if (!el.hasAttribute?.('aria-invalid')) return;
+        document.getElementById(el.getAttribute('aria-describedby'))?.remove();
+        el.removeAttribute('aria-invalid');
+        el.removeAttribute('aria-describedby');
+    }
+    ['input', 'change'].forEach((type) => document.addEventListener(type, (e) => noError(e.target)));
+
     // ---- Confirm dialog for destructive forms -------------------------------
-    let pendingForm = null;
+    let pending = null;   // { form, button }: sent again after a yes
     document.addEventListener('submit', (e) => {
         const form = e.target;
-        if (form.matches('[data-confirm]') && !form.dataset.confirmed) {
+        const ask = (e.submitter?.dataset.confirm ? e.submitter : form).dataset;
+        if (ask.confirm && !form.dataset.confirmed) {
             e.preventDefault();
-            pendingForm = form;
+            pending = { form, button: e.submitter };
             const m = $('#confirm-modal');
-            $('[data-confirm-text]', m).textContent = form.dataset.confirm;
-            const title = form.dataset.confirmTitle || t(form.dataset.confirmTone === 'primary' ? 'Please confirm' : 'Are you sure?');
+            $('[data-confirm-text]', m).textContent = ask.confirm;
+            const title = ask.confirmTitle || t(ask.confirmTone === 'primary' ? 'Please confirm' : 'Are you sure?');
             $('#confirm-title', m).textContent = title;
             const ok = $('[data-confirm-ok]', m);
-            ok.textContent = form.dataset.confirmLabel || t('Delete');
-            ok.className = 'btn ' + (form.dataset.confirmTone === 'primary' ? 'btn-primary' : 'btn-danger');
-            $('.confirm__icon', m).className = 'confirm__icon' + (form.dataset.confirmTone === 'primary' ? ' is-primary' : '');
+            ok.textContent = ask.confirmLabel || t('Delete');
+            ok.className = 'btn ' + (ask.confirmTone === 'primary' ? 'btn-primary' : 'btn-danger');
+            $('.confirm__icon', m).className = 'confirm__icon' + (ask.confirmTone === 'primary' ? ' is-primary' : '');
             openModal(m);
             return;
         }
-        // Prevent double submits (money must never be posted twice).
-        if (!e.defaultPrevented) {
-            const btn = e.submitter || $('[type="submit"]', form);
-            if (btn && form.method.toLowerCase() === 'post') {
-                setTimeout(() => { btn.disabled = true; btn.classList.add('is-loading'); }, 0);
-            }
+        if (form.method.toLowerCase() !== 'post' || e.defaultPrevented) return;
+        if (quiet()) {   // nothing heard from the server for a while: is it there?
+            e.preventDefault();
+            sendWhenAwake(form, e.submitter);
+            return;
         }
+        // Prevent double submits (money must never be posted twice).
+        const btn = e.submitter || $('[type="submit"]', form);
+        if (btn) setTimeout(() => busy(btn, true), 0);
     }, true);
+    function busy(btn, on) {
+        btn.disabled = on;
+        btn.classList.toggle('is-loading', on);
+    }
+    /** Send a form again, with the same button: its name and value go along ("action=delete"). */
+    function send(form, button) {
+        if (form.requestSubmit) form.requestSubmit(button?.form === form ? button : undefined); else form.submit();
+    }
     $('#confirm-modal [data-confirm-ok]')?.addEventListener('click', () => {
-        if (!pendingForm) return;
-        pendingForm.dataset.confirmed = '1';
+        if (!pending) return;
+        const { form, button } = pending;
+        pending = null;
+        form.dataset.confirmed = '1';
         closeModal($('#confirm-modal'));
-        if (pendingForm.requestSubmit) pendingForm.requestSubmit(); else pendingForm.submit();
-        pendingForm = null;
+        send(form, button);
+    });
+
+    // ---- The server may be asleep ----------------------------------------------
+    // Render's free plan stops the website after 15 minutes without visitors and needs up to a
+    // minute to start it again. For pages the service worker (sw.js) shows a waiting screen. A form
+    // sent to a sleeping server would be lost, though. So after a quiet while Finote first wakes the
+    // server and then sends the form; until then what was typed stays on the screen.
+    const QUIET = 10 * 60000;
+    let heard = Date.now();   // when the server last answered this page
+    let waking = null;        // the wake-up under way
+    const quiet = () => Date.now() - heard > QUIET;
+
+    /** Ask until the server answers (true), for two minutes at most (false; at once without internet). */
+    function wake() {
+        waking = waking || (async () => {
+            const until = Date.now() + 120000;
+            for (let n = 0; Date.now() < until; n += 1) {
+                let r = null;
+                try {
+                    r = await fetch(base() + 'health.php', { cache: 'no-store', credentials: 'omit' });
+                } catch (e) {
+                    if (navigator.onLine === false || n > 1) return false;
+                }
+                // (cf-mitigated: the host wants a real page load, so let the form be one)
+                if (r && (r.ok || r.headers.get('cf-mitigated'))) { heard = Date.now(); return true; }
+                const host = r?.headers.get('x-render-routing');
+                if (host && !/pending/i.test(host) && n % 4 === 0) ring();
+                await new Promise((done) => setTimeout(done, Math.min(9000, 3000 + n * 1000)));
+            }
+            return false;
+        })().finally(() => { waking = null; });
+        return waking;
+    }
+
+    /** Ask as a page does, in a hidden frame: the host may not take a script's request for a visit. */
+    function ring() {
+        const f = document.createElement('iframe');
+        f.hidden = true;
+        f.setAttribute('sandbox', '');
+        f.src = base() + 'health.php';
+        document.body.append(f);
+        setTimeout(() => f.remove(), 15000);
+    }
+
+    async function sendWhenAwake(form, button) {
+        if (form.dataset.held) return;   // pressed again while waiting
+        form.dataset.held = '1';
+        const btn = button || $('[type="submit"]', form);
+        if (btn) busy(btn, true);
+        let told = () => {};
+        const slow = setTimeout(() => { told = toast('info', t('Finote is waking up. What you typed is safe and is sent as soon as it is ready.'), true); }, 1500);
+        const awake = await wake();
+        clearTimeout(slow);
+        told();
+        if (btn) busy(btn, false);
+        const held = form.dataset.held;   // gone when the dialog was closed meanwhile
+        delete form.dataset.held;
+        if (!held) return;
+        if (awake) { send(form, button); return; }
+        delete form.dataset.confirmed;
+        toast('error', t(navigator.onLine === false ? 'You are offline. Nothing was sent; what you typed is still here.'
+            : 'Finote does not answer. Nothing was sent; what you typed is still here. Try again in a moment.'));
+    }
+    document.addEventListener('modal:close', (e) => {
+        const form = $('form[data-held]', e.target);
+        if (form) delete form.dataset.held;
+    }, true);
+
+    // Back in the app after a while: wake the server straight away. After half an hour also show
+    // today's numbers instead of the old ones, unless something is being typed or a dialog is open.
+    let typed = false;
+    let leftAt = 0;
+    document.addEventListener('input', () => { typed = true; }, true);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { leftAt = Date.now(); return; }
+        if (!quiet()) return;
+        const old = Date.now() - leftAt > 30 * 60000;
+        wake().then((ok) => {
+            if (!ok || !old || document.hidden || !(TOUCH || asApp()) || !document.body.matches('.app-body')) return;
+            if (typed || document.body.classList.contains('modal-open') || sidebar?.classList.contains('is-open')) return;
+            loadingLine(true);
+            location.reload();
+        });
     });
 
     // ---- Dropdowns -----------------------------------------------------------
@@ -321,13 +485,25 @@
 
     // ---- Auto-submit filters -------------------------------------------------
     document.addEventListener('change', (e) => {
-        if (e.target.matches('[data-autosubmit]')) e.target.form?.submit();
+        if (!e.target.matches('[data-autosubmit]') || !e.target.form) return;
+        send(e.target.form);
+    });
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-toggle-filters]');
+        if (b) b.setAttribute('aria-expanded', b.closest('.toolbar').classList.toggle('is-open'));
     });
 
     // ---- Sidebar (mobile) ----------------------------------------------------
     const sidebar = $('#sidebar');
-    function closeSidebar() { sidebar?.classList.remove('is-open'); }
-    $$('[data-sidebar-open]').forEach((b) => b.addEventListener('click', () => sidebar?.classList.add('is-open')));
+    function closeSidebar() {
+        if (!sidebar?.classList.contains('is-open')) return;
+        sidebar.classList.remove('is-open');
+        offBack(sidebar);
+    }
+    $$('[data-sidebar-open]').forEach((b) => b.addEventListener('click', () => {
+        sidebar?.classList.add('is-open');
+        if (sidebar) onBack(sidebar, closeSidebar);
+    }));
     $$('[data-sidebar-close]').forEach((b) => b.addEventListener('click', closeSidebar));
 
     // ---- Topbar shadow on scroll ---------------------------------------------
@@ -594,6 +770,100 @@
         if (!e.target.id) return;
         $$('[data-reveal-for="' + CSS.escape(e.target.id) + '"]').forEach(syncReveal);
     });
+
+    // ---- Phones: the on-screen keyboard -----------------------------------------------
+    // It covers the bottom of the page, where a dialog's fields and buttons are. --kb is how much it
+    // covers, and theme.css puts the dialog above that.
+    const view = window.visualViewport;
+    if (view && TOUCH) {
+        const covered = () => {
+            const kb = view.scale > 1.01 ? 0 : Math.round(window.innerHeight - view.height - view.offsetTop);   // 0 while zoomed in
+            document.documentElement.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
+        };
+        view.addEventListener('scroll', covered);
+        view.addEventListener('resize', () => {
+            covered();
+            const at = document.activeElement;
+            if (at?.closest('.modal__body')) requestAnimationFrame(() => at.scrollIntoView({ block: 'nearest' }));
+        });
+    }
+
+    // ---- A thin line at the top while the next page is on its way ------------------------
+    // (the installed app has no browser bar that shows it).
+    let line = null;
+    let lineTimer = 0;
+    function loadingLine(on) {
+        clearTimeout(lineTimer);
+        if (!on) { line?.remove(); line = null; return; }
+        lineTimer = setTimeout(() => {   // not for pages that come at once
+            line = line || document.createElement('div');
+            line.className = 'loading-line';
+            line.setAttribute('aria-hidden', 'true');
+            document.body.append(line);
+            lineTimer = setTimeout(loadingLine, 30000, false);
+        }, 150);
+    }
+    document.addEventListener('click', (e) => {
+        const a = e.target.closest('a[href]');
+        if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        if (a.target === '_blank' || a.hasAttribute('download') || a.origin !== location.origin) return;
+        if (a.hash && a.pathname === location.pathname && a.search === location.search) return;   // a place on this page
+        loadingLine(true);
+    });
+    document.addEventListener('submit', (e) => { if (!e.defaultPrevented) loadingLine(true); });
+    window.addEventListener('pageshow', () => loadingLine(false));   // back to a page the browser kept
+
+    // ---- Finote as an app ------------------------------------------------------------------
+    // (manifest.webmanifest; Settings -> App has the button and the steps.)
+    let installer = null;   // the browser's own "Install?" question, kept for our button
+    const showInstall = () => $$('[data-install]').forEach((b) => { b.hidden = !installer; });
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; showInstall(); });
+    window.addEventListener('appinstalled', () => {
+        installer = null;
+        showInstall();
+        $('#install-hint')?.remove();
+        toast('success', t('Finote is installed. Open it from its own icon.'));
+    });
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-install] button, [data-install-link]');
+        if (!b || !installer) return;   // the link then opens Settings -> App with the steps
+        e.preventDefault();
+        loadingLine(false);   // no page is on its way after all
+        installer.prompt();
+        installer = null;   // a browser lets it be asked once; the next page gets a new one
+        showInstall();
+    });
+
+    // An app stays signed in, so in it the box is ticked to begin with.
+    function tickInApp() {
+        if (asApp()) $$('input[data-on-in-app]').forEach((i) => { i.checked = true; i.removeAttribute('data-on-in-app'); });
+    }
+    tickInApp();
+    OWN_WINDOW.addEventListener?.('change', tickInApp);
+
+    // The Dashboard's "put Finote on your phone" card (only phones get it), until it is closed or the app is in use.
+    const hint = $('#install-hint');
+    if (hint && !asApp() && kept('finote-install') !== 'no') {
+        hint.hidden = false;
+        $('[data-hint-close]', hint).addEventListener('click', () => { keep('finote-install', 'no'); hint.remove(); });
+    }
+
+    // Held on the app's icon, "Add a transaction" opens the Dashboard with #add.
+    function openAdd() {
+        const form = document.getElementById('tx-modal');
+        if (location.hash !== '#add' || !form) return;
+        history.replaceState(null, '', location.pathname + location.search);
+        openModal(form, $('.fab'));
+    }
+    window.addEventListener('hashchange', openAdd);
+    openAdd();
+
+    // For the service worker's screens (sw.js), which have no page to look these up in.
+    keep('finote-lang', document.documentElement.lang);
+    if (document.body.matches('.app-body')) keep('finote-theme', document.documentElement.dataset.theme);
+    if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register(base() + 'sw.js').catch(() => { /* the website works without it */ });
+    }
 
     // ---- Flash messages from PHP ---------------------------------------------
     (window.FINOTE_FLASH || []).forEach((f) => toast(f.type, f.message));

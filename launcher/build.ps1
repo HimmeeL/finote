@@ -45,7 +45,7 @@ $icoPath = Join-Path $PSScriptRoot 'Finote.ico'
 [IO.File]::WriteAllBytes($icoPath, $ico.ToArray())
 
 $exe = Join-Path $root 'Finote.exe'
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$exe" "/win32icon:$icoPath" /r:System.Windows.Forms.dll /r:System.Core.dll (Join-Path $PSScriptRoot 'Finote.cs')
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$exe" "/win32icon:$icoPath" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll (Join-Path $PSScriptRoot 'Finote.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Compile failed' }
 
 $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Finote.lnk'

@@ -48,7 +48,7 @@
 
     /** Without any amount yet the axis still shows sensible steps (0, 50 rb, 100 rb) instead of 0, 1, 1. */
     const empty = (datasets) => (datasets.every((d) => d.data.every((v) => !v)) ? { suggestedMax: 100000 } : {});
-    const rpTick = (v) => window.Finote.rpShort(v).replace('Rp ', '');
+    const rpTick = (v) => window.Finote.rpShort(v).replace(/Rp\s/, '');
     /** Axis and tooltip texts for amounts in another currency (cfg.cur, e.g. "USDC"). */
     const curTick = (cur) => (v) => window.Finote.money(v, cur).replace(cur, '').replace('US$', '').trim();
     const curLabel = (cur) => (ctx) => ' ' + (ctx.dataset.label ? ctx.dataset.label + ': ' : '') + window.Finote.money(ctx.parsed.y, cur);

@@ -120,6 +120,9 @@ foreach (rows($feeSql, [$uid]) as $f) {
     $feeTx[(int) $f['id']] = (int) $f['transfer_id'];
 }
 
+// What the user wrote, for the edit form (a title falls back to the category's name)
+$written = array_column(rows('SELECT id, description FROM transactions WHERE user_id = ? AND date BETWEEN ? AND ?', [$uid, $from, $to]), 'description', 'id');
+
 $groups = [];
 foreach ($list as $r) {
     $groups[$r['date']][] = $r;
@@ -158,13 +161,15 @@ page_start(t('Transactions'), 'transactions', [
     </div>
 </div>
 
-<div class="card">
+<?php $chosen = count(array_filter([$type, $accountF, $categoryF])); ?>
+<div class="card tx-filter">
     <form class="card__body toolbar" method="get">
         <input type="hidden" name="month" value="<?= e(ym($year, $month)) ?>">
         <div class="input-icon">
             <i class="ti ti-search"></i>
-            <input class="input" type="search" name="q" value="<?= e($search) ?>" placeholder="<?= te('Search note or category') ?>">
+            <input class="input" type="search" name="q" value="<?= e($search) ?>" placeholder="<?= te('Search note or category') ?>" enterkeyhint="search">
         </div>
+        <button type="button" class="btn btn-secondary toolbar__more<?= $chosen ? ' is-on' : '' ?>" data-toggle-filters aria-expanded="false"><?= icon('adjustments-horizontal') ?> <?= te('Filter') ?><?php if ($chosen): ?> <span class="count"><?= $chosen ?></span><?php endif; ?></button>
         <select class="select" name="type" data-autosubmit aria-label="<?= te('Type') ?>">
             <?= options(['' => t('All types'), 'expense' => t('Expenses'), 'income' => t('Income'), 'transfer' => t('Transfers'), 'other' => t('Savings, debts, adjustments')], $type) ?>
         </select>
@@ -215,9 +220,8 @@ page_start(t('Transactions'), 'transactions', [
                                  'to_account_id' => $r['other_account_id'], 'amount' => -$delta, 'received' => $r['other_amount'] ?? '', 'fee' => $fees[(int) $r['ref_id']] ?? '', 'description' => $r['title'] === 'Transfer' ? '' : $r['title'], 'date' => $r['date']];
                         $deleteFields = ['transfer_id' => $r['ref_id']];
                     } elseif ($r['src'] === 'tx' && in_array($r['kind'], ['income', 'expense'], true) && !$isFee) {
-                        $desc = (string) scalar('SELECT description FROM transactions WHERE id = ?', [$r['ref_id']]);
                         $fill = ['id' => $r['ref_id'], 'kind' => $r['kind'], 'account_id' => $r['account_id'], 'amount' => abs($delta),
-                                 'category_id' => $r['category_id'] ?? '', 'description' => $desc, 'date' => $r['date']];
+                                 'category_id' => $r['category_id'] ?? '', 'description' => (string) ($written[$r['ref_id']] ?? ''), 'date' => $r['date']];
                         $deleteFields = ['id' => $r['ref_id']];
                     }
                     if ($isTransfer) {

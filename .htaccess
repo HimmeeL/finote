@@ -20,9 +20,17 @@ DirectoryIndex index.php
     RewriteRule ^(router\.php|Dockerfile)$ - [R=404,L,NC]
 </IfModule>
 
+# Finote as an app: phones want the manifest under its own type.
+AddType application/manifest+json .webmanifest
+AddType image/webp .webp
+
 <IfModule mod_headers.c>
     # Pictures, styles and scripts are versioned (?v=...), so browsers may keep them.
-    <FilesMatch "\.(css|js|svg|png|ico|woff2?)$">
+    <FilesMatch "\.(css|js|svg|png|webp|ico|woff2?)$">
         Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+    # These two keep one address, so a phone must ask whether there is a newer one.
+    <FilesMatch "^(sw\.js|manifest(\.id)?\.webmanifest)$">
+        Header set Cache-Control "no-cache"
     </FilesMatch>
 </IfModule>

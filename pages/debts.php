@@ -102,7 +102,7 @@ page_start(t('Debts & receivables'), 'debts', [
                     </div>
                     <div class="list-row__end">
                         <span class="amount <?= $tab === 'debt' ? 'amount--expense' : 'amount--income' ?>"><?= e(money($d['remaining'])) ?></span>
-                        <span class="text-xs text-3"><?= te('{pct} paid of {total}', ['pct' => pct($d['pct_paid']), 'total' => money_short($d['total'])]) ?></span>
+                        <span class="list-row__paid text-xs text-3"><?= te('{pct} paid of {total}', ['pct' => pct($d['pct_paid']), 'total' => money_short($d['total'])]) ?></span>
                     </div>
                 </a>
             <?php endforeach; ?>

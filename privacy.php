@@ -43,6 +43,9 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             <p>Satu cookie menjaga kamu tetap masuk. Cookie kedua hanya dipasang kalau kamu mencentang “Tetap masuk”;
                 cookie ini membuatmu tetap masuk sampai kamu keluar, dan Finote hanya menyimpan hash-nya. Cookie ketiga mengingat bahasa yang kamu
                 pilih, kalau kamu memilihnya. Tidak ada cookie iklan atau pelacakan.</p>
+            <p>Finote sebagai aplikasi di HP atau komputer adalah website yang sama di jendelanya sendiri. Yang tersimpan
+                di perangkatmu hanya pilihan kecil: bahasa, tampilan terang atau gelap, dan apakah ajakan memasang sudah
+                ditutup. Catatan dan angkamu tidak disimpan di sana.</p>
 
             <h2>Tempat datamu disimpan</h2>
             <p>Aplikasi berjalan di Render dan databasenya di Supabase, keduanya di Singapura. Font berasal dari
@@ -93,6 +96,9 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             <p>One cookie keeps you signed in. A second one is set only when you tick “Keep me signed in”; it keeps
                 you signed in until you sign out, and Finote stores only a hash of it. A third one remembers the language you picked, if you
                 pick one. There are no advertising or tracking cookies.</p>
+            <p>Finote as an app on your phone or computer is the same website in a window of its own. Your device keeps
+                only small choices: the language, light or dark, and whether the card about installing was closed. Your
+                records and figures are not stored there.</p>
 
             <h2>Where your data lives</h2>
             <p>The app runs on Render and the database on Supabase, both in Singapore. Fonts come from Google

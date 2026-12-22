@@ -113,7 +113,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
 <div class="grid grid-auto">
     <?php foreach ($budgets as $b):
         $state = $b['state']; ?>
-        <article class="card card__body stack c-<?= e(palette_key($b['color'])) ?>">
+        <article class="card card__body stack budget-card c-<?= e(palette_key($b['color'])) ?>">
             <div class="row">
                 <?= icon_tile($b['icon'], $b['color'], 'md') ?>
                 <div class="grow">

@@ -86,6 +86,8 @@ return [
     'Please confirm' => 'Mohon konfirmasi',
     'Show password' => 'Tampilkan kata sandi',
     'Hide password' => 'Sembunyikan kata sandi',
+    'Choose one.' => 'Pilih salah satu.',
+    'Fill this in.' => 'Isi dulu bagian ini.',
     'Weak' => 'Lemah',
     'Fair' => 'Cukup',
     'Good' => 'Baik',
