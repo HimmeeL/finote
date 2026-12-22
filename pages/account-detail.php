@@ -42,7 +42,7 @@ page_start(dn($acc['name']), 'accounts', [
 <div class="grid grid-3">
     <div class="card card-hero stat">
         <span class="stat__label"><?= icon($type['icon']) ?> <?= te('Current balance') ?></span>
-        <span class="stat__value stat__value--lg"><?= e(cur_money($balance, $cur)) ?></span>
+        <?= figure(e(cur_money($balance, $cur)), 'stat__value--lg') ?>
         <?php if ($cur !== 'IDR'): ?>
             <span class="stat__meta num"><strong><?= $balanceRp === null ? te('No {currency} rate yet, so it is not in your total.', ['currency' => $cur]) : '≈ ' . e(money($balanceRp)) ?></strong><?php if ($rt = fx_rate_text($cur)): ?><span><?= e($rt[0] . ' (' . $rt[1] . ')') ?></span><?php endif; ?></span>
         <?php endif; ?>
@@ -50,12 +50,12 @@ page_start(dn($acc['name']), 'accounts', [
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Money in this month') ?></span>
-        <span class="stat__value text-income"><?= e(cur_money($flow['in'], $cur)) ?></span>
+        <?= figure(e(cur_money($flow['in'], $cur)), 'text-income') ?>
         <span class="stat__meta"><?= te('Income, transfers in and other moves') ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('Money out this month') ?></span>
-        <span class="stat__value text-expense"><?= e(cur_money($flow['out'], $cur)) ?></span>
+        <?= figure(e(cur_money($flow['out'], $cur)), 'text-expense') ?>
         <span class="stat__meta"><?= te('Spending, transfers out and other moves') ?></span>
     </div>
 </div>

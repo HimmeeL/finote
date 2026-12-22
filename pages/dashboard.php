@@ -75,7 +75,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     <div class="card card-hero dash-hero">
         <div class="stack">
             <span class="text-2 fw-600"><?= te('Total balance') ?></span>
-            <div class="dash-hero__balance"><?= e(money($nw['money'])) ?></div>
+            <div class="dash-hero__balance"<?= figure_ems(money($nw['money'])) ?>><?= e(money($nw['money'])) ?></div>
             <p class="text-2"><?= t('Net worth {amount}, with savings and debts', ['amount' => '<strong class="num">' . e(money($nw['net'])) . '</strong>']) ?></p>
             <div class="row wrap">
                 <span class="hero-chip"><?= icon('arrow-down-left') ?> <?= te('{amount} in', ['amount' => money_short($month['income'])]) ?></span>
@@ -102,12 +102,12 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
 <div class="grid grid-3">
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Income this month') ?></span>
-        <span class="stat__value text-income"><?= e(money($month['income'])) ?></span>
+        <?= figure(e(money($month['income'])), 'text-income') ?>
         <span class="stat__meta"><?= e(tn($month['count'], '{n} transaction so far', '{n} transactions so far')) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('Spending this month') ?></span>
-        <span class="stat__value text-expense"><?= e(money($month['expense'])) ?></span>
+        <?= figure(e(money($month['expense'])), 'text-expense') ?>
         <span class="stat__meta">
             <?php if ($spendChange !== null): ?>
                 <span class="trend <?= $spendChange > 0 ? 'trend--bad' : 'trend--good' ?>"><?= icon($spendChange > 0 ? 'trending-up' : 'trending-down') ?><?= e(pct(abs($spendChange))) ?></span> <?= te('vs same day last month') ?>
@@ -116,7 +116,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-warning"><?= icon('coin') ?></span><?= te('Safe to spend per day') ?></span>
-        <span class="stat__value"><?= $safePerDay === null ? '-' : e(money($safePerDay)) ?></span>
+        <?= figure($safePerDay === null ? '-' : e(money($safePerDay))) ?>
         <span class="stat__meta"><?= $safePerDay === null ? t('{link} to see this', ['link' => '<a href="' . url('pages/budgets.php') . '">' . te('Set budgets') . '</a>']) : e(tn($daysLeft, 'from budgets · {n} day left', 'from budgets · {n} days left')) ?></span>
     </div>
 </div>
@@ -157,7 +157,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                 <div class="row">
                     <?= icon_tile($p['icon'], $p['color'], 'sm') ?>
                     <div class="grow stack-sm" style="gap:.25rem">
-                        <div class="row-between text-sm"><span class="truncate"><strong><?= e($p['label']) ?></strong><?php if ($share > 0): ?> <span class="text-xs text-3"><?= $share < 1 ? '&lt;1%' : e(pct($share)) ?></span><?php endif; ?></span><strong class="num <?= $p['total'] < 0 ? 'text-expense' : '' ?>"><?= e(money($p['total'])) ?></strong></div>
+                        <div class="row-between wrap text-sm" style="row-gap:0"><span class="truncate"><strong><?= e($p['label']) ?></strong><?php if ($share > 0): ?> <span class="text-xs text-3"><?= $share < 1 ? '&lt;1%' : e(pct($share)) ?></span><?php endif; ?></span><strong class="num <?= $p['total'] < 0 ? 'text-expense' : '' ?>" style="margin-left:auto"><?= e(money($p['total'])) ?></strong></div>
                         <?= progress_bar($share, 'ok', $p['label']) ?>
                     </div>
                 </div>
@@ -191,7 +191,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                                                      : t('"Usual" is your daily average this month, without your largest expense.')) : '',
             $end['days'] && !$end['basis'] ? t('Finote knows your usual spending after a week of notes. Until then it isn\'t counted.') : '',
             $end['owed'] >= 1 ? t('Not counted: {amount} others still owe you.', ['amount' => money($end['owed'])]) : '',
-            account_currencies($uid) || $hl ? t('Dollars and crypto keep today\'s value.') : '',
+            account_currencies($uid) || $hl ? t('Money in other currencies keeps today\'s value.') : '',
         ]);
         ?>
         <div class="card__body dash-end__body">

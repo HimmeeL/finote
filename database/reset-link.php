@@ -2,7 +2,7 @@
 /**
  * Make a one-time password reset link for a user (admin tool, command line only).
  *
- *   php database/reset-link.php someone@email.com
+ *   php database/reset-link.php someone@email.com      (or their username)
  *
  * Finote has no mail server, so the "Forgot password" page cannot email the link.
  * Showing it on screen would let anyone who knows an email take over that account,
@@ -15,10 +15,10 @@ if (PHP_SAPI !== 'cli') {
 $_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__);
 require __DIR__ . '/../app/bootstrap.php';
 
-$email = mb_strtolower(trim($argv[1] ?? ''));
-$user = $email !== '' ? row('SELECT id, fullname FROM users WHERE email = ?', [$email]) : null;
+$login = mb_strtolower(trim($argv[1] ?? ''));
+$user = login_looks_right($login) ? user_by_login($login) : null;
 if (!$user) {
-    exit("No account with that email.\n");
+    exit("No account with that email or username.\n");
 }
 $token = bin2hex(random_bytes(32));
 q('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL', [$user['id']]);

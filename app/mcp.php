@@ -254,7 +254,7 @@ function mcp_instructions(): string
     return 'Finote is the user\'s own money notebook, in Indonesian rupiah (IDR). Start with get_overview: it gives today\'s date '
         . 'and the accounts and categories with their IDs, plus this month\'s totals, budgets, savings goals and debts. '
         . 'Amounts are whole rupiah, without decimals or separators (25rb = 25000, 1,5 juta = 1500000). An account with a '
-        . 'currency (USD, USDC, USDT, BTC, ETH or HYPE) is different: amounts in it are in that currency, decimals allowed '
+        . '"currency" (such as USD, SGD or USDC) is different: amounts in it are in that currency, decimals allowed '
         . '(12.5), and Finote works out the rupiah value itself. Dates are YYYY-MM-DD '
         . 'in Asia/Jakarta time; a date after today makes an entry scheduled. To record several entries, send them together '
         . 'in one add_transactions call. Use the account and category the user named; when that is unclear, ask instead of '

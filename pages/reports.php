@@ -107,22 +107,22 @@ page_start(t('Reports'), 'reports', [
 <div class="grid grid-4">
     <div class="card stat">
         <span class="stat__label"><?= te('Income') ?></span>
-        <span class="stat__value text-income"><?= e(money($totals['income'])) ?></span>
+        <?= figure(e(money($totals['income'])), 'text-income') ?>
         <span class="stat__meta"><?= $trend($change($totals['income'], $prev['income']), true) ?> <?= te('vs {period}', ['period' => $prevLabel]) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><?= te('Spending') ?></span>
-        <span class="stat__value text-expense"><?= e(money($totals['expense'])) ?></span>
+        <?= figure(e(money($totals['expense'])), 'text-expense') ?>
         <span class="stat__meta"><?= $trend($change($totals['expense'], $prev['expense']), false) ?> <?= te('vs {period}', ['period' => $prevLabel]) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><?= te('Kept (net)') ?></span>
-        <span class="stat__value"><?= amount_html($totals['net'], 'auto') ?></span>
+        <?= figure(amount_html($totals['net'], 'auto')) ?>
         <span class="stat__meta"><?= $totals['savings_rate'] === null ? te('No income') : te('{pct} of income', ['pct' => pct($totals['savings_rate'])]) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><?= te('Average per day') ?></span>
-        <span class="stat__value"><?= e(money($avgDaily)) ?></span>
+        <?= figure(e(money($avgDaily))) ?>
         <span class="stat__meta"><?= e(tn($totals['count'], '{n} transaction', '{n} transactions')) ?></span>
     </div>
 </div>

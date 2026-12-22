@@ -10,7 +10,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
 ?>
         <div>
             <h1 class="auth__title"><?= te('Privacy policy') ?></h1>
-            <p class="auth__sub"><?= te('Last updated {date}', ['date' => '22 ' . month_name(12) . ' 2026']) ?></p>
+            <p class="auth__sub"><?= te('Last updated {date}', ['date' => '23 ' . month_name(12) . ' 2026']) ?></p>
         </div>
 
 <?php if (lang() === 'id'): ?>
@@ -21,7 +21,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
 
             <h2>Yang disimpan Finote</h2>
             <ul>
-                <li><strong>Akunmu:</strong> nama, alamat email, dan kata sandi. Kata sandi hanya disimpan sebagai
+                <li><strong>Akunmu:</strong> nama, username, alamat email, dan kata sandi. Kata sandi hanya disimpan sebagai
                     hash satu arah, jadi tidak ada yang bisa membacanya.</li>
                 <li><strong>Yang kamu catat:</strong> akun, transaksi, transfer, kategori, anggaran, target tabungan,
                     dan utang. Semuanya milik akunmu dan tidak bisa dilihat pengguna lain.</li>
@@ -29,7 +29,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                     email, dan namamu, tidak lebih. Finote tidak pernah melihat kata sandi Google-mu dan tidak punya
                     akses ke Gmail, Drive, atau kontakmu.</li>
                 <li><strong>Catatan keamanan:</strong> saat ada yang mencoba masuk, membuat akun, atau mereset kata
-                    sandi, Finote mencatat email yang diketik, alamat jaringan (IP), dan waktunya, untuk mencegah orang
+                    sandi, Finote mencatat email atau username yang diketik, alamat jaringan (IP), dan waktunya, untuk mencegah orang
                     menebak-nebak kata sandi. Catatan ini dihapus setelah satu hari.</li>
                 <li><strong>Reset kata sandi:</strong> kode 6 digit hanya disimpan sebagai hash dan hanya bisa dipakai
                     sekali, selama 10 menit. Email reset dikirim lewat Gmail.</li>
@@ -51,7 +51,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             <p>Aplikasi berjalan di Render dan databasenya di Supabase, keduanya di Singapura. Font berasal dari
                 Google Fonts, sedangkan grafik dan ikon dari jsDelivr. Browsermu memuat file-file itu langsung, jadi
                 layanan tersebut melihat alamat jaringanmu.</p>
-            <p>Kalau kamu punya akun dalam dolar atau kripto, Finote mengambil kurs terbaru dari Coinbase atau
+            <p>Kalau kamu punya akun dalam mata uang lain atau kripto, Finote mengambil kurs terbaru dari Coinbase atau
                 CoinGecko. Permintaan itu datang dari server Finote dan tidak berisi apa pun tentang kamu.</p>
 
             <h2>Pilihanmu</h2>
@@ -74,7 +74,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
 
             <h2>What Finote keeps</h2>
             <ul>
-                <li><strong>Your account:</strong> your name, email address and password. The password is stored
+                <li><strong>Your account:</strong> your name, username, email address and password. The password is stored
                     only as a one-way hash, so nobody can read it.</li>
                 <li><strong>What you record:</strong> your accounts, transactions, transfers, categories, budgets,
                     savings goals and debts. They belong to your account and other users can't see them.</li>
@@ -82,7 +82,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                     email address and name, and nothing else. Finote never sees your Google password and has no
                     access to your Gmail, Drive or contacts.</li>
                 <li><strong>Security records:</strong> when someone tries to sign in, create an account or reset a
-                    password, Finote notes the email typed, the network (IP) address and the time, to stop password
+                    password, Finote notes the email or username typed, the network (IP) address and the time, to stop password
                     guessing. These notes are removed after one day.</li>
                 <li><strong>Password reset:</strong> the 6-digit code is stored only as a hash and works once, for
                     10 minutes. Reset emails are sent through Gmail.</li>
@@ -104,7 +104,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             <p>The app runs on Render and the database on Supabase, both in Singapore. Fonts come from Google
                 Fonts, and the charts and icons from jsDelivr. Your browser loads those files directly, so those
                 services see your network address.</p>
-            <p>If you have an account in dollars or crypto, Finote gets the newest rates from Coinbase or CoinGecko.
+            <p>If you have an account in another currency or crypto, Finote gets the newest rates from Coinbase or CoinGecko.
                 That request comes from Finote's server and says nothing about you.</p>
 
             <h2>Your choices</h2>

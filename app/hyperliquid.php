@@ -345,7 +345,7 @@ function hyperliquid_figures(array $hl): void
     ?>
             <div class="acc-card__main">
                 <span class="text-xs text-3 fw-600"><?= te('Balance') ?></span>
-                <div class="acc-card__balance num <?= $hl['total'] < 0 ? 'text-expense' : '' ?>"><?= e(cur_money($hl['total'], 'USDC')) ?></div>
+                <div class="acc-card__balance num <?= $hl['total'] < 0 ? 'text-expense' : '' ?>"<?= figure_ems(cur_money($hl['total'], 'USDC')) ?>><?= e(cur_money($hl['total'], 'USDC')) ?></div>
                 <span class="text-sm text-2 fw-600 num"><?= $hl['idr'] === null ? te('No {currency} rate yet, so it is not in your total.', ['currency' => 'USDC']) : '≈ ' . e(money($hl['idr'])) ?></span>
             </div>
             <div class="acc-card__figures">

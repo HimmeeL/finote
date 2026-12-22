@@ -88,7 +88,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
     <div class="hero-grid">
         <div class="stack-sm">
             <span class="badge badge-glass"><?= icon('chart-donut') ?> <?= e(month_name($month) . ' ' . $year) ?></span>
-            <div class="stat__value stat__value--lg num"><?= e(money(max(0, $bt['remaining']))) ?></div>
+            <?= figure(e(money(max(0, $bt['remaining']))), 'stat__value--lg num', 'div') ?>
             <p class="text-2"><?= $bt['remaining'] >= 0 ? te('left to spend') : te('over budget by {amount}', ['amount' => money(-$bt['remaining'])]) ?> · <?= te('{spent} of {total} used', ['spent' => money($bt['spent']), 'total' => money($bt['amount'])]) ?></p>
             <?= progress_bar($bt['pct'], 'primary') ?>
         </div>
@@ -153,7 +153,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
         <div class="card__body">
             <div class="grid grid-auto" style="gap:.625rem">
                 <?php foreach (array_slice($suggest, 0, 6) as $c): ?>
-                    <div class="row card card__body" style="padding:.75rem .875rem">
+                    <div class="row card card__body suggest">
                         <?= icon_tile($c['icon'], $c['color'], 'sm') ?>
                         <div class="grow"><strong class="truncate" style="display:block"><?= e(dn($c['name'])) ?></strong><span class="text-xs text-3"><?= te('avg {amount}/month', ['amount' => money($avg[(int) $c['id']])]) ?></span></div>
                         <button type="button" class="btn btn-soft btn-sm" data-open="budget-modal" data-title="<?= te('New budget') ?>" data-fill='<?= attr_json(['category_id' => $c['id'], 'amount' => $avg[(int) $c['id']]]) ?>'><?= icon('plus') ?> <?= te('Use') ?></button>

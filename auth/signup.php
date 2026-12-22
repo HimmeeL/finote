@@ -5,6 +5,7 @@ guest_only();
 
 $errors = [];
 $name = '';
+$username = '';
 $email = '';
 
 if (is_post()) {
@@ -20,6 +21,7 @@ if (is_post()) {
     q("INSERT INTO login_attempts (email, ip, attempted_at) VALUES ('#signup', ?, ?)", [$ip, now_dt()]);
     q("DELETE FROM login_attempts WHERE email = '#signup' AND attempted_at < ?", [date('Y-m-d H:i:s', time() - 86400)]);
     $name = mb_substr(trim((string) ($_POST['fullname'] ?? '')), 0, 100);
+    $username = username_clean($_POST['username'] ?? '');
     $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
     $password = (string) ($_POST['password'] ?? '');
 
@@ -28,6 +30,9 @@ if (is_post()) {
     } else {
         if ($name === '') {
             $errors['fullname'] = t('Enter your name.');
+        }
+        if ($problem = username_error($username)) {
+            $errors['username'] = $problem;
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
             $errors['email'] = t('Enter a valid email address.');
@@ -42,14 +47,25 @@ if (is_post()) {
     }
 
     if (!$errors) {
-        $uid = db_transaction(function () use ($name, $email, $password) {
-            $id = insert_id('INSERT INTO users (fullname, email, password) VALUES (?, ?, ?)', [$name, $email, password_hash($password, PASSWORD_DEFAULT)]);
-            seed_user_defaults($id);
-            return $id;
-        });
-        login_user(['id' => $uid]);
-        flash('success', t('Welcome to Finote, {name}! Your Cash account and categories are ready.', ['name' => explode(' ', $name)[0]]));
-        redirect_after_login();
+        try {
+            $uid = db_transaction(function () use ($name, $username, $email, $password) {
+                $id = insert_id('INSERT INTO users (fullname, email, password) VALUES (?, ?, ?)', [$name, $email, password_hash($password, PASSWORD_DEFAULT)]);
+                username_save($id, $username);
+                seed_user_defaults($id);
+                return $id;
+            });
+        } catch (PDOException $e) {
+            if (!already_there($e)) {
+                throw $e;
+            }
+            $uid = 0;   // someone else took the username or the email in the same moment
+            $errors[scalar('SELECT COUNT(*) FROM users WHERE email = ?', [$email]) ? 'email' : 'username'] = t('That was taken just now. Try another one.');
+        }
+        if ($uid) {
+            login_user(['id' => $uid]);
+            flash('success', t('Welcome to Finote, {name}! Your Cash account and categories are ready.', ['name' => explode(' ', $name)[0]]));
+            redirect_after_login();
+        }
     }
 }
 
@@ -68,6 +84,13 @@ auth_start(t('Create account'), ['google_font' => $google]);
                 <div>
                     <input class="input<?= isset($errors['fullname']) ? ' is-invalid' : '' ?>" id="fullname" name="fullname" value="<?= e($name) ?>" placeholder="<?= te('Your name') ?>" autocomplete="name" required autofocus></div>
                 <?php if (isset($errors['fullname'])): ?><span class="error-text"><?= e($errors['fullname']) ?></span><?php endif; ?>
+            </div>
+            <div class="field">
+                <label class="label" for="username"><?= te('Username') ?></label>
+                <div>
+                    <input class="input<?= isset($errors['username']) ? ' is-invalid' : '' ?>" id="username" name="username" value="<?= e($username) ?>" maxlength="20" placeholder="<?= te('e.g. budi23') ?>" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+                <?php if (isset($errors['username'])): ?><span class="error-text"><?= e($errors['username']) ?></span>
+                <?php else: ?><span class="hint"><?= te('Short and easy to type. Sign in with it instead of your email.') ?></span><?php endif; ?>
             </div>
             <div class="field">
                 <label class="label" for="email"><?= te('Email') ?></label>

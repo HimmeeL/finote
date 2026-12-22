@@ -4,6 +4,7 @@ return [
     // Messages
     'Enter your current password to change your email.' => 'Masukkan kata sandimu saat ini untuk mengganti email.',
     'Confirm with Google first, then change your email.' => 'Konfirmasi lewat Google dulu, lalu ganti emailmu.',
+    "That email address doesn't look right." => 'Alamat email itu sepertinya salah.',
     'Another account already uses that email.' => 'Email itu sudah dipakai akun lain.',
     'Profile saved.' => 'Profil tersimpan.',
     'Dark mode is on.' => 'Mode gelap aktif.',
@@ -37,6 +38,8 @@ return [
     'Security' => 'Keamanan',
     'Member since {date}' => 'Anggota sejak {date}',
     'Current password' => 'Kata sandi saat ini',
+    'Sign in with this instead of your email.' => 'Pakai ini untuk masuk, sebagai ganti email.',
+    'To sign in with it you also need a password (Security).' => 'Untuk masuk dengan ini kamu juga perlu kata sandi (Keamanan).',
     'Needed because your email is how you sign in.' => 'Diperlukan karena kamu masuk memakai email.',
     'Confirmed with Google. You can change your email now.' => 'Sudah dikonfirmasi lewat Google. Sekarang kamu bisa mengganti email.',
     "Your email is how you sign in, so confirm it's you with Google first." => 'Kamu masuk memakai email, jadi konfirmasi dulu lewat Google bahwa ini kamu.',

@@ -132,17 +132,17 @@ page_start(t('Savings goals'), 'savings', [
 <div class="grid grid-3">
     <div class="card card-hero stat">
         <span class="stat__label"><?= icon('pig-money') ?> <?= te('Total saved') ?></span>
-        <span class="stat__value stat__value--lg"><?= e(money($totalSaved)) ?></span>
+        <?= figure(e(money($totalSaved)), 'stat__value--lg') ?>
         <span class="stat__meta"><?= e(tn(count($goals), 'across {n} goal', 'across {n} goals')) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-primary"><?= icon('target') ?></span><?= te('Active targets') ?></span>
-        <span class="stat__value"><?= e(money($totalTarget)) ?></span>
+        <?= figure(e(money($totalTarget))) ?>
         <span class="stat__meta"><?= e(tn(count($activeGoals), '{n} active goal', '{n} active goals')) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-warning"><?= icon('calendar-repeat') ?></span><?= te('Needed each month') ?></span>
-        <span class="stat__value"><?= e(money($monthlyNeed)) ?></span>
+        <?= figure(e(money($monthlyNeed))) ?>
         <span class="stat__meta"><?= te('to hit every dated goal on time') ?></span>
     </div>
 </div>
@@ -236,7 +236,7 @@ page_start(t('Savings goals'), 'savings', [
                 </div>
             </div>
             <div>
-                <div class="acc-card__balance num"><?= e(money($g['saved'])) ?></div>
+                <div class="acc-card__balance num"<?= figure_ems(money($g['saved'])) ?>><?= e(money($g['saved'])) ?></div>
                 <span class="text-sm text-3"><?= $g['target'] ? te('of {target} · {remaining} to go', ['target' => money($g['target']), 'remaining' => money($g['remaining'])]) : te('Open-ended savings') ?></span>
             </div>
             <?php if ($g['pct'] !== null): ?><?= progress_bar($g['pct'], $g['status'] === 'completed' ? 'done' : 'color') ?><?php endif; ?>

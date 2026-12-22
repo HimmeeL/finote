@@ -16,8 +16,12 @@ if (is_post()) {
     if ($action === 'profile') {
         $name = mb_substr(trim((string) input('fullname')), 0, 100);
         $email = mb_strtolower(trim((string) input('email')));
+        $had = username_of($uid);
+        $username = isset($_POST['username']) ? username_clean($_POST['username']) : $had;   // '' removes it
         if ($name === '') {
             flash('error', t('Enter your name.'));
+        } elseif ($username !== $had && $username !== '' && ($problem = username_error($username, $uid))) {
+            flash('error', $problem);
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
             flash('error', t('That email address doesn\'t look right.'));
         } elseif ($email !== mb_strtolower((string) $user['email'])
@@ -27,8 +31,20 @@ if (is_post()) {
         } elseif (scalar('SELECT COUNT(*) FROM users WHERE email = ? AND id <> ?', [$email, $uid])) {
             flash('error', t('Another account already uses that email.'));
         } else {
-            q('UPDATE users SET fullname = ?, email = ? WHERE id = ?', [$name, $email, $uid]);
-            flash('success', t('Profile saved.'));
+            try {
+                db_transaction(function () use ($name, $username, $had, $email, $uid): void {
+                    q('UPDATE users SET fullname = ?, email = ? WHERE id = ?', [$name, $email, $uid]);
+                    if ($username !== $had) {
+                        username_save($uid, $username);
+                    }
+                });
+                flash('success', t('Profile saved.'));
+            } catch (PDOException $e) {
+                if (!already_there($e)) {
+                    throw $e;
+                }
+                flash('error', t('That was taken just now. Try another one.'));
+            }
         }
     } elseif ($action === 'theme') {
         $theme = input('theme') === 'dark' ? 'dark' : 'light';
@@ -147,6 +163,7 @@ foreach (rows('SELECT category_id, COUNT(*) n FROM transactions WHERE user_id = 
 $stats = row('SELECT (SELECT COUNT(*) FROM transactions WHERE user_id = ?) tx, (SELECT COUNT(*) FROM accounts WHERE user_id = ?) acc,
                      (SELECT COUNT(*) FROM savings_goals WHERE user_id = ?) goals', [$uid, $uid, $uid]);
 
+$username = username_of($uid);
 $gReady = google_ready();
 $gLink = google_link_of($uid);
 $gFresh = google_recent();
@@ -179,8 +196,13 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                     <div><strong class="text-lg"><?= e($user['fullname']) ?></strong><div class="text-sm text-3"><?= te('Member since {date}', ['date' => fmt_date($user['created_at'])]) ?></div></div></div>
                 <div class="form-row">
                     <div class="field"><label class="label" for="p-name"><?= te('Full name') ?></label><input class="input" id="p-name" name="fullname" value="<?= e($user['fullname']) ?>" maxlength="100" required></div>
-                    <div class="field"><label class="label" for="p-email"><?= te('Email') ?></label><input class="input" type="email" id="p-email" name="email" value="<?= e($user['email']) ?>" required></div>
+                    <div class="field">
+                        <label class="label" for="p-username"><?= te('Username') ?> <small><?= te('(optional)') ?></small></label>
+                        <input class="input" id="p-username" name="username" value="<?= e($username) ?>" maxlength="20" pattern="[A-Za-z0-9._]{3,20}" data-invalid="<?= te('Use 3 to 20 letters, numbers, dots, or underscores.') ?>" placeholder="<?= te('e.g. budi23') ?>" autocomplete="off" autocapitalize="none" spellcheck="false">
+                        <span class="hint"><?= te($hasPw ? 'Sign in with this instead of your email.' : 'To sign in with it you also need a password (Security).') ?></span>
+                    </div>
                 </div>
+                <div class="field"><label class="label" for="p-email"><?= te('Email') ?></label><input class="input" type="email" id="p-email" name="email" value="<?= e($user['email']) ?>" required></div>
                 <div class="field" data-reveal-for="p-email" hidden>
                     <?php if ($hasPw): ?>
                         <label class="label" for="p-cur"><?= te('Current password') ?></label>

@@ -14,7 +14,7 @@ define('FINOTE_ROOT', dirname(__DIR__));
 // Finote's version, shown at the bottom of Settings (the website and the desktop app show the same
 // one when they run the same code). Raise both with every release: README -> Versions.
 const FINOTE_VERSION = '1.6.0';
-const FINOTE_RELEASED = '2026-12-22';
+const FINOTE_RELEASED = '2026-12-23';
 // The short address people type on their phone (firebase-link/: it only sends them on to the website).
 const FINOTE_LINK = 'finote-web.web.app';
 
@@ -555,7 +555,7 @@ function parse_money($input): ?int
 function money_error($input, string $what = 'an amount', string $cur = 'IDR'): string
 {
     $typed = (string) (is_array($input) ? '' : $input);
-    if ($cur !== 'IDR') {
+    if ((CURRENCIES[$cur]['input'] ?? 0) > 0) {   // with decimals: more ways to write it than whole rupiah or yen
         return preg_match('/\d/', $typed) && parse_amount($typed, $cur) === null
             ? t('Finote can\'t read that amount. Write it like {example}.', ['example' => cur_money(1234.5, $cur)])
             : t('Enter ' . $what . ' greater than zero.');
@@ -823,6 +823,59 @@ function redirect_after_login(): never
     redirect('pages/dashboard.php');
 }
 
+// Usernames: a short name to sign in with instead of a long email address. They have a table of
+// their own, so an account made before 1.6.0 simply has none until its owner picks one in Settings.
+// Kept in small letters; never an "@", so a username can't be mistaken for someone's email address.
+const USERNAME_RULE = '/^(?=.*[a-z0-9])[a-z0-9._]{3,20}$/D';
+
+/** What was typed as a username, ready to keep or look up. */
+function username_clean($typed): string
+{
+    return is_string($typed) ? strtolower(trim($typed)) : '';
+}
+
+/** Why this username can't be used, or null when it can. $uid: the account it is for (0: a new one). */
+function username_error(string $name, int $uid = 0): ?string
+{
+    if (!preg_match(USERNAME_RULE, $name)) {
+        return t('Use 3 to 20 letters, numbers, dots, or underscores.');
+    }
+    $owner = (int) auto_q('usernames', 'SELECT user_id FROM usernames WHERE username = ?', [$name])->fetchColumn();
+    return $owner && $owner !== $uid ? t('That username is taken. Try another one.') : null;
+}
+
+/** The username of an account, '' when it has none. */
+function username_of(int $uid): string
+{
+    return (string) auto_q('usernames', 'SELECT username FROM usernames WHERE user_id = ?', [$uid])->fetchColumn();
+}
+
+/** Set or change it, or remove it with ''. Call username_error() first (it also makes the table). */
+function username_save(int $uid, string $name): void
+{
+    q('DELETE FROM usernames WHERE user_id = ?', [$uid]);
+    if ($name !== '') {
+        q('INSERT INTO usernames (user_id, username, created_at) VALUES (?, ?, ?)', [$uid, $name, now_dt()]);
+    }
+}
+
+/** Could this be an email address or a username at all? (Both in small letters.) */
+function login_looks_right(string $login): bool
+{
+    return str_contains($login, '@')
+        ? filter_var($login, FILTER_VALIDATE_EMAIL) !== false && strlen($login) <= 150
+        : preg_match(USERNAME_RULE, $login) === 1;
+}
+
+/** The account behind what was typed at sign-in, an email address or a username; null when there is none. */
+function user_by_login(string $login): ?array
+{
+    if (str_contains($login, '@')) {
+        return row('SELECT * FROM users WHERE email = ?', [$login]);
+    }
+    return auto_q('usernames', 'SELECT u.* FROM usernames n JOIN users u ON u.id = n.user_id WHERE n.username = ?', [$login])->fetch() ?: null;
+}
+
 function login_user(array $user, bool $remember = false): void
 {
     remember_try('remember_forget');   // a token this browser kept from an earlier sign-in stops working
@@ -911,8 +964,14 @@ function missing_table(PDOException $e): bool
     return in_array((string) $e->getCode(), ['42P01', '42S02'], true); // PostgreSQL, MySQL
 }
 
+/** True when a value that must be unique is there already (someone else was a moment earlier). */
+function already_there(PDOException $e): bool
+{
+    return (string) $e->getCode() === '23505' || (int) ($e->errorInfo[1] ?? 0) === 1062;   // PostgreSQL, MySQL
+}
+
 /**
- * Tables added after the first release (remember_tokens, reset_codes, google_accounts, ai_grants,
+ * Tables added after the first release (remember_tokens, reset_codes, google_accounts, ai_grants, usernames,
  * those for other currencies and hyperliquid_links) make themselves the first time they are needed,
  * so an existing database needs no manual step. q() on such a table: if it isn't there yet, it is
  * made and the query runs again.
@@ -1019,6 +1078,26 @@ function auto_table_create(string $table): void
                 CONSTRAINT fk_ga_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             SQL],
+        // A short name to sign in with instead of the email address. Accounts without one have no row.
+        'usernames' => $pg ? [<<<'SQL'
+            CREATE TABLE IF NOT EXISTS usernames (
+                id          INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                user_id     INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+                username    VARCHAR(20) NOT NULL UNIQUE,
+                created_at  TIMESTAMP NOT NULL
+            )
+            SQL,
+        ] : [<<<'SQL'
+            CREATE TABLE IF NOT EXISTS usernames (
+                id          INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+                user_id     INT UNSIGNED NOT NULL,
+                username    VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                created_at  DATETIME NOT NULL,
+                UNIQUE KEY uq_un_user (user_id),
+                UNIQUE KEY uq_un_name (username),
+                CONSTRAINT fk_un_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            SQL],
         // AI apps the user allowed in (app/ai.php). Only SHA-256 hashes of codes and tokens are kept.
         'ai_grants' => $pg ? [<<<'SQL'
             CREATE TABLE IF NOT EXISTS ai_grants (
@@ -1074,7 +1153,7 @@ function auto_table_create(string $table): void
                 CONSTRAINT fk_ag_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             SQL],
-        // Accounts in dollars or crypto (app/currency.php). A rupiah account has no row here.
+        // Accounts in another currency (app/currency.php). A rupiah account has no row here.
         'account_currency' => $pg ? [<<<'SQL'
             CREATE TABLE IF NOT EXISTS account_currency (
                 id          INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,

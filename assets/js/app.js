@@ -19,7 +19,7 @@
    - <button data-install>              installs Finote as an app; hidden while the browser doesn't offer that
    - <div class="dropdown"><button data-dropdown>..</button><div class="dropdown__menu">..</div></div>
    - [data-tx-form]                     expense / income / transfer form (fields toggle by kind)
-   - window.Finote.toast(type, message) / Finote.rp(n) / Finote.rpShort(n) / Finote.money(n, 'USDC') / Finote.parseRp(s)
+   - window.Finote.toast(type, message) / Finote.rp(n) / Finote.rpShort(n) / Finote.money(n, 'USDC') / Finote.figure(el, text) / Finote.parseRp(s)
    - Finote.t('English text', {name: value})  the text in the chosen language (from #finote-i18n)
    ============================================================================= */
 (function () {
@@ -71,6 +71,12 @@
         if (a >= 1e3) return s + f(a / 1e3) + 'rb';
         return s + nf.format(a);
     }
+    /** Prints the main figure of a card. --ems (about how wide it is) lets a long one shrink: see figure_ems() in app/layout.php. */
+    function figure(el, text) {
+        const n = (re) => (text.match(re) || []).length, digits = n(/\d/g), marks = n(/[.,]/g), spaces = n(/\s/g);
+        el.textContent = text;
+        el.style.setProperty('--ems', (digits * .56 + marks * .37 + spaces * .14 + (text.length - digits - marks - spaces) * .71).toFixed(2));
+    }
     function parseRp(str) {
         const d = String(str ?? '').replace(/\D+/g, '');
         return d === '' ? 0 : parseInt(d.slice(0, 12), 10);
@@ -85,6 +91,7 @@
         CUR = {};
     }
     const curOf = (input) => (CUR[input.dataset.cur] ? input.dataset.cur : 'IDR');
+    const wholeOnly = (cur) => !CUR[cur]?.[2];   // rupiah, yen, ...: no decimals
     const dec = (n, min, max) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: min, maximumFractionDigits: max }).format(Math.abs(n));
     /** The bare number as it stands in a field, with every decimal that counts. */
     const plain = (n, cur) => (cur === 'IDR' ? nf.format(Math.round(Math.abs(n))) : dec(n, 0, CUR[cur][2]));
@@ -97,7 +104,7 @@
     }
     /** A whole typed or pasted amount as a number, read like parse_amount() in PHP; null when it can't be. */
     function parseAmount(text, cur) {
-        if (cur === 'IDR') return /\d/.test(text) ? parseRp(text) : null;
+        if (wholeOnly(cur)) return /\d/.test(text) ? parseRp(text) : null;
         const s = String(text ?? '').replace(/[^\d.,]+/g, '');
         if (!/\d/.test(s)) return null;
         const dots = s.split('.').length - 1, commas = s.split(',').length - 1;
@@ -122,14 +129,14 @@
         const tag = input.closest('.input-money')?.querySelector('span');
         if (tag) tag.textContent = now === 'IDR' ? 'Rp' : (now === 'USD' ? 'US$' : now);
         input.closest('.input-money')?.classList.toggle('input-money--code', now !== 'IDR');
-        input.inputMode = now === 'IDR' ? 'numeric' : 'decimal';
+        input.inputMode = wholeOnly(now) ? 'numeric' : 'decimal';
         if (was === now) return;
         const n = input.value === '' ? null : parseAmount(input.value, was);
         input.dataset.cur = now;
         input.value = n === null ? '' : plain(n, now);
     }
 
-    /** Dollars and crypto while typing. ev: the input event (which key it was). */
+    /** An amount with decimals (dollars, crypto) while typing. ev: the input event (which key it was). */
     function formatForeignInput(input, cur, ev) {
         let text = input.value;
         let caret = input.selectionStart ?? text.length;
@@ -161,7 +168,7 @@
     }
 
     function formatMoneyInput(input, ev) {
-        if (curOf(input) !== 'IDR') return formatForeignInput(input, curOf(input), ev);
+        if (!wholeOnly(curOf(input))) return formatForeignInput(input, curOf(input), ev);
         const before = input.value;
         const caretFromEnd = before.length - (input.selectionStart ?? before.length);
         const digits = before.replace(/\D+/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
@@ -317,7 +324,7 @@
         say.className = 'error-text';
         say.id = (el.id || el.name) + '-error';
         say.textContent = v.valueMissing ? t(el.matches('select') ? 'Choose one.' : 'Fill this in.')
-            : v.typeMismatch ? t('Enter a valid email address.') : v.tooShort ? t('Use at least 8 characters.') : el.validationMessage;
+            : el.dataset.invalid ? el.dataset.invalid : v.typeMismatch ? t('Enter a valid email address.') : v.tooShort ? t('Use at least 8 characters.') : el.validationMessage;
         (el.closest('.input-money, .input-icon, .password-field') || el).after(say);
         el.setAttribute('aria-invalid', 'true');
         el.setAttribute('aria-describedby', say.id);
@@ -868,5 +875,5 @@
     // ---- Flash messages from PHP ---------------------------------------------
     (window.FINOTE_FLASH || []).forEach((f) => toast(f.type, f.message));
 
-    window.Finote = { toast, rp, rpShort, money, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$ };
+    window.Finote = { toast, rp, rpShort, money, figure, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$ };
 })();

@@ -1,6 +1,6 @@
 <?php
 /**
- * Money that isn't rupiah: US dollars and crypto.
+ * Money that isn't rupiah: other countries' money and crypto.
  *
  * An account has one currency, chosen when it is made. Rupiah accounts work exactly as before and
  * have no row in account_currency. For the others:
@@ -19,17 +19,51 @@
 declare(strict_types=1);
 
 /**
- * min/max: decimals shown. input: decimals that can be typed and stored.
- * Adding a currency: a row here, and its place in fx_fetch() for both price lists.
+ * min/max: decimals shown. input: decimals that can be typed and stored. coin: a crypto's name at
+ * CoinGecko (the others are countries' money).
+ * Adding a currency is one row here, if both price lists know it (see fx_fetch()), plus its name in
+ * app/lang/id/currency.php.
  */
 const CURRENCIES = [
-    'IDR'  => ['label' => 'Rupiah (IDR)',    'min' => 0, 'max' => 0, 'input' => 0],
-    'USD'  => ['label' => 'US dollar (USD)', 'min' => 2, 'max' => 2, 'input' => 2],
-    'USDC' => ['label' => 'USD Coin (USDC)', 'min' => 2, 'max' => 2, 'input' => 8],
-    'USDT' => ['label' => 'Tether (USDT)',   'min' => 2, 'max' => 2, 'input' => 8],
-    'BTC'  => ['label' => 'Bitcoin (BTC)',   'min' => 0, 'max' => 8, 'input' => 8],
-    'ETH'  => ['label' => 'Ether (ETH)',     'min' => 0, 'max' => 6, 'input' => 8],
-    'HYPE' => ['label' => 'HYPE',            'min' => 0, 'max' => 4, 'input' => 8],
+    'IDR'  => ['label' => 'Rupiah',               'min' => 0, 'max' => 0, 'input' => 0],
+    // Countries, the ones Indonesians meet most first
+    'USD'  => ['label' => 'US dollar',            'min' => 2, 'max' => 2, 'input' => 2],
+    'SGD'  => ['label' => 'Singapore dollar',     'min' => 2, 'max' => 2, 'input' => 2],
+    'MYR'  => ['label' => 'Malaysian ringgit',    'min' => 2, 'max' => 2, 'input' => 2],
+    'EUR'  => ['label' => 'Euro',                 'min' => 2, 'max' => 2, 'input' => 2],
+    'GBP'  => ['label' => 'British pound',        'min' => 2, 'max' => 2, 'input' => 2],
+    'JPY'  => ['label' => 'Japanese yen',         'min' => 0, 'max' => 0, 'input' => 0],
+    'CNY'  => ['label' => 'Chinese yuan',         'min' => 2, 'max' => 2, 'input' => 2],
+    'KRW'  => ['label' => 'Korean won',           'min' => 0, 'max' => 0, 'input' => 0],
+    'TWD'  => ['label' => 'Taiwan dollar',        'min' => 0, 'max' => 2, 'input' => 2],
+    'HKD'  => ['label' => 'Hong Kong dollar',     'min' => 2, 'max' => 2, 'input' => 2],
+    'THB'  => ['label' => 'Thai baht',            'min' => 2, 'max' => 2, 'input' => 2],
+    'PHP'  => ['label' => 'Philippine peso',      'min' => 2, 'max' => 2, 'input' => 2],
+    'VND'  => ['label' => 'Vietnamese dong',      'min' => 0, 'max' => 0, 'input' => 0],
+    'INR'  => ['label' => 'Indian rupee',         'min' => 2, 'max' => 2, 'input' => 2],
+    'SAR'  => ['label' => 'Saudi riyal',          'min' => 2, 'max' => 2, 'input' => 2],
+    'AED'  => ['label' => 'UAE dirham',           'min' => 2, 'max' => 2, 'input' => 2],
+    'AUD'  => ['label' => 'Australian dollar',    'min' => 2, 'max' => 2, 'input' => 2],
+    'NZD'  => ['label' => 'New Zealand dollar',   'min' => 2, 'max' => 2, 'input' => 2],
+    'CAD'  => ['label' => 'Canadian dollar',      'min' => 2, 'max' => 2, 'input' => 2],
+    'CHF'  => ['label' => 'Swiss franc',          'min' => 2, 'max' => 2, 'input' => 2],
+    // Crypto
+    'USDC' => ['label' => 'USD Coin',             'min' => 2, 'max' => 2, 'input' => 8, 'coin' => 'usd-coin'],
+    'USDT' => ['label' => 'Tether',               'min' => 2, 'max' => 2, 'input' => 8, 'coin' => 'tether'],
+    'BTC'  => ['label' => 'Bitcoin',              'min' => 0, 'max' => 8, 'input' => 8, 'coin' => 'bitcoin'],
+    'ETH'  => ['label' => 'Ether',                'min' => 0, 'max' => 6, 'input' => 8, 'coin' => 'ethereum'],
+    'HYPE' => ['label' => 'HYPE',                 'min' => 0, 'max' => 4, 'input' => 8, 'coin' => 'hyperliquid'],
+    'SOL'  => ['label' => 'Solana',               'min' => 0, 'max' => 4, 'input' => 8, 'coin' => 'solana'],
+    'BNB'  => ['label' => 'BNB',                  'min' => 0, 'max' => 5, 'input' => 8, 'coin' => 'binancecoin'],
+    'XRP'  => ['label' => 'XRP',                  'min' => 0, 'max' => 4, 'input' => 8, 'coin' => 'ripple'],
+    'DOGE' => ['label' => 'Dogecoin',             'min' => 0, 'max' => 2, 'input' => 8, 'coin' => 'dogecoin'],
+    'ADA'  => ['label' => 'Cardano',              'min' => 0, 'max' => 2, 'input' => 8, 'coin' => 'cardano'],
+    'SUI'  => ['label' => 'Sui',                  'min' => 0, 'max' => 4, 'input' => 8, 'coin' => 'sui'],
+    'TON'  => ['label' => 'Toncoin',              'min' => 0, 'max' => 4, 'input' => 8, 'coin' => 'the-open-network'],
+    'LINK' => ['label' => 'Chainlink',            'min' => 0, 'max' => 4, 'input' => 8, 'coin' => 'chainlink'],
+    'AVAX' => ['label' => 'Avalanche',            'min' => 0, 'max' => 4, 'input' => 8, 'coin' => 'avalanche-2'],
+    'LTC'  => ['label' => 'Litecoin',             'min' => 0, 'max' => 5, 'input' => 8, 'coin' => 'litecoin'],
+    'DOT'  => ['label' => 'Polkadot',             'min' => 0, 'max' => 4, 'input' => 8, 'coin' => 'polkadot'],
 ];
 
 const FX_FRESH = 600;   // seconds a rate is used before Finote asks for a new one
@@ -39,7 +73,7 @@ const FX_RETRY = 120;   // never asks more often than this, also when the price 
 // Writing and reading amounts
 // ---------------------------------------------------------------------------
 
-/** "US$ 1.234,56" / "1.234,56 USDC" / "0,0125 BTC"; rupiah exactly as money(). */
+/** "US$ 1.234,56" / "1.234,56 SGD" / "0,0125 BTC"; rupiah exactly as money(). */
 function cur_money($amount, string $cur = 'IDR', bool $withSign = false): string
 {
     if ($cur === 'IDR' || !isset(CURRENCIES[$cur])) {
@@ -70,13 +104,13 @@ function cur_digits(float $n, int $min, int $max): string
 }
 
 /**
- * Read a typed amount in a currency: whole rupiah (parse_money), otherwise a number with decimals.
+ * Read a typed amount in a currency: whole rupiah or yen (parse_money), otherwise a number with decimals.
  * "1.234,56" and "1,234.56" are the same; a single point is a decimal sign ("0.5") unless it groups
  * thousands ("1.234", as the form writes them). Null when empty, unreadable or over 12 digits.
  */
 function parse_amount($input, string $cur = 'IDR'): int|float|null
 {
-    if ($cur === 'IDR' || !isset(CURRENCIES[$cur])) {
+    if ((CURRENCIES[$cur]['input'] ?? 0) === 0) {
         return parse_money($input);
     }
     $s = is_scalar($input) ? (string) preg_replace('/[^\d.,]+/', '', (string) $input) : '';
@@ -287,21 +321,23 @@ function fx_fetch(): array
             }
         }
     }
-    $missing = array_diff($want, array_keys($out));
+    $missing = array_values(array_diff($want, array_keys($out)));
     if (!$missing) {
         return $out;
     }
 
-    // CoinGecko: the price of each coin in rupiah and in dollars; a dollar follows from the two
-    $ids = ['USDC' => 'usd-coin', 'USDT' => 'tether', 'BTC' => 'bitcoin', 'ETH' => 'ethereum', 'HYPE' => 'hyperliquid'];
-    [$status, $body] = http_get(($test ?: 'https://api.coingecko.com') . '/api/v3/simple/price?ids=' . implode(',', $ids) . '&vs_currencies=idr,usd');
+    // CoinGecko, for what is missing: the price of each coin in rupiah. For countries' money the
+    // price of one bitcoin in rupiah and in that money: the rate follows from the two.
+    $coins = array_values(array_unique(array_merge(['bitcoin'], array_column(array_intersect_key(CURRENCIES, array_flip($missing)), 'coin'))));
+    $money = array_map('strtolower', array_values(array_filter($missing, static fn (string $c): bool => !isset(CURRENCIES[$c]['coin']))));
+    [$status, $body] = http_get(($test ?: 'https://api.coingecko.com') . '/api/v3/simple/price?ids=' . implode(',', $coins)
+        . '&vs_currencies=' . implode(',', ['idr', ...$money]));
     $price = $status === 200 ? json_decode($body, true) : null;
+    $of = static fn (string $coin, string $in): float => is_numeric($price[$coin][$in] ?? null) ? (float) $price[$coin][$in] : 0.0;
     foreach (is_array($price) ? $missing : [] as $cur) {
-        $p = $price[$cur === 'USD' ? 'bitcoin' : $ids[$cur]] ?? [];
-        $idr = is_numeric($p['idr'] ?? null) ? (float) $p['idr'] : 0.0;
-        if ($cur === 'USD') {
-            $idr = is_numeric($p['usd'] ?? null) && $p['usd'] > 0 ? $idr / (float) $p['usd'] : 0.0;
-        }
+        $coin = CURRENCIES[$cur]['coin'] ?? null;
+        $btc = $coin === null ? $of('bitcoin', strtolower($cur)) : 0.0;
+        $idr = $coin !== null ? $of($coin, 'idr') : ($btc > 0 ? $of('bitcoin', 'idr') / $btc : 0.0);
         if (fx_plausible($cur, $idr)) {
             $out[$cur] = [$idr, 'CoinGecko'];
         }
@@ -312,17 +348,36 @@ function fx_fetch(): array
 /** A broken answer must not turn someone's total into nonsense: a dollar is worth thousands of rupiah. */
 function fx_plausible(string $cur, float $idr): bool
 {
-    return is_finite($idr) && ($cur === 'USD' ? $idr > 5000 && $idr < 100000 : $idr > 0.01 && $idr < 1e13);
+    [$least, $most] = $cur === 'USD' ? [5000, 100000] : (isset(CURRENCIES[$cur]['coin']) ? [0.01, 1e13] : [0.05, 500000]);
+    return is_finite($idr) && $idr > $least && $idr < $most;
 }
 
-/** "1 USDC = Rp 18.387" with where and when it is from: [text, "Coinbase, 07:10"], or null. */
+/** "1 USDC = Rp 18.387" (small ones with decimals: "1 JPY = Rp 113,88") with where and when it is from: [text, "Coinbase, 07:10"], or null. */
 function fx_rate_text(string $cur): ?array
 {
     $r = fx_rates()[$cur] ?? null;
     if (!$r) {
         return null;
     }
-    return ['1 ' . $cur . ' = ' . money($r['idr']), $r['source'] . ', ' . fmt_clock($r['at'])];
+    $idr = $r['idr'];
+    $text = $idr >= 1000 ? money($idr) : 'Rp' . NBSP . number_format($idr, $idr >= 1 ? 2 : 4, ',', '.');
+    return ['1 ' . $cur . ' = ' . $text, $r['source'] . ', ' . fmt_clock($r['at'])];
+}
+
+/** The list for choosing a currency: rupiah, then countries' money, then crypto ("SGD · Singapore dollar", "XRP"). */
+function currency_options(string $selected = 'IDR'): string
+{
+    $groups = ['' => '', t('Other countries') => '', t('Crypto') => ''];
+    foreach (CURRENCIES as $code => $c) {
+        $group = $code === 'IDR' ? '' : t(isset($c['coin']) ? 'Crypto' : 'Other countries');
+        $text = $c['label'] === $code ? $code : $code . ' · ' . t($c['label']);
+        $groups[$group] .= '<option value="' . $code . '"' . ($code === $selected ? ' selected' : '') . '>' . e($text) . '</option>';
+    }
+    $h = '';
+    foreach ($groups as $name => $options) {
+        $h .= $name === '' ? $options : '<optgroup label="' . e($name) . '">' . $options . '</optgroup>';
+    }
+    return $h;
 }
 
 /** The message when an amount can't be valued because no rate was ever received. */

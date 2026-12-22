@@ -114,7 +114,7 @@ page_start(t('Accounts'), 'accounts', [
     <div class="hero-grid">
         <div class="stack-sm">
             <span class="badge badge-glass"><?= icon('wallet') ?> <?= e(tn(count($active), 'Across {n} active account', 'Across {n} active accounts')) ?></span>
-            <div class="stat__value stat__value--lg num"><?= e(money($total)) ?></div>
+            <?= figure(e(money($total)), 'stat__value--lg num', 'div') ?>
             <p class="text-2 hide-sm"><?= te('Every balance is worked out from its own history, so it always matches your transactions.') ?></p>
             <?php if ($inUse): ?>
                 <p class="rates num"><?php foreach ($inUse as $c): if ($rt = fx_rate_text($c)): ?><span title="<?= e($rt[1]) ?>"><?= e($rt[0]) ?></span><?php endif; endforeach; ?></p>
@@ -172,7 +172,7 @@ page_start(t('Accounts'), 'accounts', [
             </div>
             <div class="acc-card__main">
                 <span class="text-xs text-3 fw-600"><?= te('Balance') ?></span>
-                <div class="acc-card__balance num <?= $a['balance'] < 0 ? 'text-expense' : '' ?>"><?= e(cur_money($a['balance'], $cur)) ?></div>
+                <div class="acc-card__balance num <?= $a['balance'] < 0 ? 'text-expense' : '' ?>"<?= figure_ems(cur_money($a['balance'], $cur)) ?>><?= e(cur_money($a['balance'], $cur)) ?></div>
                 <?php if ($cur !== 'IDR'): ?>
                     <span class="text-sm text-2 fw-600 num"><?= $a['balance_rp'] === null ? te('No {currency} rate yet, so it is not in your total.', ['currency' => $cur]) : '≈ ' . e(money($a['balance_rp'])) ?></span>
                 <?php endif; ?>
@@ -248,7 +248,7 @@ page_start(t('Accounts'), 'accounts', [
                 </div>
                 <div class="field">
                     <label class="label" for="acc-currency"><?= te('Currency') ?></label>
-                    <select class="select" id="acc-currency" name="currency" data-currency-for="initial_balance" data-new-only><?= options(array_map(fn($c) => t($c['label']), CURRENCIES), 'IDR') ?></select>
+                    <select class="select" id="acc-currency" name="currency" data-currency-for="initial_balance" data-new-only><?= currency_options() ?></select>
                     <span class="hint" data-when-new><?= te('Kept in this currency and also counted in rupiah at today\'s rate. It can\'t be changed later.') ?></span>
                 </div>
                 <div class="field">

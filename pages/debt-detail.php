@@ -89,7 +89,7 @@ page_start($d['person_name'], 'debts', [
     <div class="hero-grid">
         <div class="stack-sm">
             <div class="row wrap"><span class="badge badge-glass"><?= icon($isDebt ? 'arrow-up-right' : 'arrow-down-left') ?> <?= te($isDebt ? 'You owe' : 'Owes you') ?></span><?= $statusBadge ?></div>
-            <div class="stat__value stat__value--lg num"><?= e(money($d['remaining'])) ?></div>
+            <?= figure(e(money($d['remaining'])), 'stat__value--lg num', 'div') ?>
             <p class="text-2"><?= e($d['description'] ?: t('No description')) ?> · <?= te('{paid} of {total} paid', ['paid' => money($d['paid']), 'total' => money($d['total'])]) ?></p>
             <?= progress_bar($d['pct_paid'], 'primary') ?>
         </div>

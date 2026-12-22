@@ -14,7 +14,7 @@
  *                  receivable: principal/addition -, payment +
  * Only rows dated <= $asOf (default: today) count toward a balance.
  *
- * Accounts in dollars or crypto (app/currency.php): their balance and movements are in their own
+ * Accounts in another currency (app/currency.php): their balance and movements are in their own
  * currency; every total across accounts, and everything about income and spending, is in rupiah.
  */
 
@@ -690,7 +690,7 @@ function net_worth(int $uid): array
  * Net worth month by month, for the Dashboard chart: how it stood at the end of each month, from the first
  * month with anything recorded ($months of them at most), and today as the last point, which is exactly
  * net_worth()['net']. Opening balances count from the start: that money was there before it was written
- * down. Dollars and crypto have the rate of their time, Hyperliquid its own history.
+ * down. Other currencies have the rate of their time, Hyperliquid its own history.
  * [['label' => 'Nov', 'date' => '2026-11-30', 'net' => 12500000.0], ...]
  */
 function net_worth_series(int $uid, int $months = 12): array

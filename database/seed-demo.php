@@ -4,7 +4,7 @@
  *
  *   php database/seed-demo.php
  *
- * Login:  demo@finote.test  /  demo12345
+ * Login:  demo  (or demo@finote.test)  /  demo12345
  * Re-running deletes and rebuilds ONLY the demo account. Other users are never touched.
  * Amounts are generated relative to today, so the demo always looks current.
  *
@@ -40,6 +40,8 @@ if ($deleteOnly) {
 mt_srand(20261118);   // same "random" data every run
 
 fx_tables_ready();   // new tables can't be made once the transaction below has started
+$name = username_clean(strtok(DEMO_EMAIL, '@'));   // "demo"
+define('DEMO_USERNAME', username_error($name, (int) scalar('SELECT id FROM users WHERE email = ?', [DEMO_EMAIL])) === null ? $name : '');
 db_transaction(function () {
     q('DELETE FROM users WHERE email = ?', [DEMO_EMAIL]);
     q('INSERT INTO users (fullname, email, password, created_at) VALUES (?, ?, ?, ?)',
@@ -47,6 +49,7 @@ db_transaction(function () {
          password_hash(DEMO_PASSWORD, PASSWORD_DEFAULT), date('Y-m-d H:i:s', strtotime('-7 months'))]);
     $uid = (int) db()->lastInsertId();
 
+    username_save($uid, DEMO_USERNAME);
     seed_user_defaults($uid);
     $cat = [];
     foreach (categories_for($uid) as $c) {

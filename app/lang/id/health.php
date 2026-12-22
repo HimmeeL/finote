@@ -4,21 +4,6 @@ return [
     'A quick check-up of your finances, with tips to improve' => 'Cek cepat kondisi keuanganmu, lengkap dengan tips perbaikannya',
     'The score combines how much you save, how well you keep to budgets, how long your savings would last, and how much you owe. It updates every time you record something.' => 'Skor ini menggabungkan seberapa banyak kamu menabung, seberapa disiplin kamu dengan anggaran, berapa lama tabunganmu bisa bertahan, dan seberapa besar utangmu. Skornya diperbarui setiap kali kamu mencatat sesuatu.',
 
-    // The 50/30/20 check
-    'The 50/30/20 check' => 'Cek 50/30/20',
-    'Last 3 months · income {amount}' => '3 bulan terakhir · pemasukan {amount}',
-    'Add your income to compare your spending with the 50/30/20 rule.' => 'Catat pemasukanmu untuk membandingkan pengeluaran dengan aturan 50/30/20.',
-    'Needs' => 'Kebutuhan',
-    'Wants' => 'Keinginan',
-    'Saved' => 'Ditabung',
-    'Rent, bills, food, transport, health, education' => 'Sewa, tagihan, makan, transportasi, kesehatan, pendidikan',
-    'Shopping, entertainment and everything else' => 'Belanja, hiburan, dan lainnya',
-    'What was left of your income' => 'Sisa dari pemasukanmu',
-    '· ideal at least {pct}%' => '· idealnya minimal {pct}%',
-    '· ideal at most {pct}%' => '· idealnya maksimal {pct}%',
-    'OK' => 'Sesuai',
-    'Off' => 'Meleset',
-
     // Emergency fund
     'Recommended (6 months of spending)' => 'Disarankan (6 bulan pengeluaran)',
     'You have {amount}' => 'Kamu punya {amount}',

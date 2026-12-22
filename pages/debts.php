@@ -52,17 +52,17 @@ page_start(t('Debts & receivables'), 'debts', [
 <div class="grid grid-3">
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('I owe') ?></span>
-        <span class="stat__value text-expense"><?= e(money($totals['debt'])) ?></span>
+        <?= figure(e(money($totals['debt'])), 'text-expense') ?>
         <span class="stat__meta"><?= e(tn($totals['debt_count'], '{n} active debt', '{n} active debts')) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Owed to me') ?></span>
-        <span class="stat__value text-income"><?= e(money($totals['receivable'])) ?></span>
+        <?= figure(e(money($totals['receivable'])), 'text-income') ?>
         <span class="stat__meta"><?= e(tn($totals['receivable_count'], '{n} active receivable', '{n} active receivables')) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm <?= $totals['overdue'] ? 'is-expense' : 'is-neutral' ?>"><?= icon('alarm') ?></span><?= te('Overdue') ?></span>
-        <span class="stat__value"><?= $totals['overdue'] ?></span>
+        <?= figure($totals['overdue']) ?>
         <span class="stat__meta"><?= te('Net position') ?> <?= amount_html($totals['receivable'] - $totals['debt'], 'auto') ?></span>
     </div>
 </div>

@@ -144,19 +144,19 @@ page_start(t('Transactions'), 'transactions', [
 <div class="grid grid-4">
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Income') ?></span>
-        <span class="stat__value text-income"><?= e(money($totals['income'])) ?></span>
+        <?= figure(e(money($totals['income'])), 'text-income') ?>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('Spending') ?></span>
-        <span class="stat__value text-expense"><?= e(money($totals['expense'])) ?></span>
+        <?= figure(e(money($totals['expense'])), 'text-expense') ?>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-primary"><?= icon('scale') ?></span><?= te('Net') ?></span>
-        <span class="stat__value"><?= amount_html($totals['net'], 'auto') ?></span>
+        <?= figure(amount_html($totals['net'], 'auto')) ?>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-warning"><?= icon('percentage') ?></span><?= te('Kept') ?></span>
-        <span class="stat__value"><?= $totals['savings_rate'] === null ? '-' : e(pct($totals['savings_rate'])) ?></span>
+        <?= figure($totals['savings_rate'] === null ? '-' : e(pct($totals['savings_rate']))) ?>
         <span class="stat__meta"><?= te('of income this month') ?></span>
     </div>
 </div>

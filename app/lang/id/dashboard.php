@@ -62,7 +62,7 @@ return [
     '"Usual" is your daily average this month, without your largest expense.' => '"Biasanya" = rata-rata harianmu bulan ini, tanpa pengeluaran terbesarmu.',
     "Finote knows your usual spending after a week of notes. Until then it isn't counted." => 'Finote mengenal belanja biasamu setelah seminggu mencatat. Sebelum itu belum dihitung.',
     'Not counted: {amount} others still owe you.' => 'Tidak dihitung: {amount} yang masih terutang kepadamu.',
-    "Dollars and crypto keep today's value." => 'Dolar dan kripto memakai nilai hari ini.',
+    "Money in other currencies keeps today's value." => 'Uang dalam mata uang lain memakai nilai hari ini.',
     'Where your rupiah goes' => 'Ke mana rupiahmu pergi',
     '{month} so far, you spent {amount} more than you earned' => '{month} sejauh ini, pengeluaranmu {amount} lebih besar dari pemasukan',
     '{month} so far' => '{month} sejauh ini',

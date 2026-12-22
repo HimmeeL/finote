@@ -1,8 +1,9 @@
 <?php
 /**
  * Forgot password. Finote emails a 6-digit code (app/reset_codes.php, app/mail.php); the code and
- * a new password are then entered on this same page. The page never tells whether an email has an
- * account: it answers the same way, it just doesn't send anything.
+ * a new password are then entered on this same page. The page never tells whether an email or
+ * username has an account, nor the email behind a username: it answers the same way, it just
+ * doesn't send anything.
  *
  * Without mail settings (config.php 'mail') the page explains how an admin makes a reset link
  * instead (php database/reset-link.php someone@email.com). 'reset_link_on_screen' => true shows
@@ -16,8 +17,8 @@ guest_only();
 const RESET_WAIT = 60;   // seconds between two codes asked for from the same browser
 
 $canMail = mail_ready();
-$email = (string) ($_SESSION['reset_email'] ?? '');
-$step = $canMail && $email !== '' ? 'code' : 'email';
+$login = (string) ($_SESSION['reset_email'] ?? '');   // what was typed: an email address or a username
+$step = $canMail && $login !== '' ? 'code' : 'email';
 $error = null;
 $noMail = false;
 $link = null;
@@ -33,15 +34,15 @@ if (is_post()) {
     verify_csrf();
     $action = (string) ($_POST['action'] ?? 'send');
 
-    if ($action === 'other') {   // "Use another email"
+    if ($action === 'other') {   // "Use another account"
         unset($_SESSION['reset_email'], $_SESSION['reset_sent_at']);
         redirect('auth/forgot-password.php');
     }
 
     if (!$canMail) {
-        $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
+        $login = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
         if (config('reset_link_on_screen') === true) {
-            $user = filter_var($email, FILTER_VALIDATE_EMAIL) ? row('SELECT id FROM users WHERE email = ?', [$email]) : null;
+            $user = login_looks_right($login) ? user_by_login($login) : null;
             if ($user) {
                 $token = bin2hex(random_bytes(32));
                 q('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL', [$user['id']]);
@@ -53,11 +54,11 @@ if (is_post()) {
         $noMail = true;
     } elseif ($action === 'send' || $action === 'resend') {
         if ($action === 'send') {
-            $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
+            $login = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
         }
         $wait = RESET_WAIT - (time() - (int) ($_SESSION['reset_sent_at'] ?? 0));
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 150) {
-            $error = t('Enter the email address of your Finote account.');
+        if (!login_looks_right($login)) {
+            $error = t('Enter the email or username of your Finote account.');
             $step = 'email';
         } elseif ($wait > 0) {
             $error = t('Wait {n} seconds before asking for another code.', ['n' => $wait]);
@@ -67,19 +68,19 @@ if (is_post()) {
             $error = t('Finote can\'t send more emails today. Try again tomorrow.');
         } else {
             $note('#reset');
-            $user = row('SELECT id FROM users WHERE email = ?', [$email]);
+            $user = user_by_login($login);
             $sent = true;
             if ($user) {
                 $issued = reset_code_issue((int) $user['id']);   // null: this account asked too often, say nothing
                 if ($issued) {
-                    $sent = mail_reset_code($email, $issued[1], RESET_CODE_MINUTES);
+                    $sent = mail_reset_code((string) $user['email'], $issued[1], RESET_CODE_MINUTES);
                     if (!$sent) {
                         q('DELETE FROM reset_codes WHERE id = ?', [$issued[0]]);
                     }
                 }
             }
             if ($sent) {
-                $_SESSION['reset_email'] = $email;
+                $_SESSION['reset_email'] = $login;
                 $_SESSION['reset_sent_at'] = time();
                 redirect('auth/forgot-password.php');
             }
@@ -88,8 +89,8 @@ if (is_post()) {
     } elseif ($action === 'reset') {
         $code = (string) preg_replace('/\D+/', '', (string) ($_POST['code'] ?? ''));   // "123 456" is fine too
         $pw = (string) ($_POST['password'] ?? '');
-        if ($email === '') {
-            $error = t('Enter your email again to get a new code.');
+        if ($login === '') {
+            $error = t('Enter your email or username again to get a new code.');
         } elseif ($tries('#code') >= 30) {
             $error = t('Too many wrong codes from this network. Try again in an hour.');
         } elseif (strlen($code) !== 6) {
@@ -101,7 +102,7 @@ if (is_post()) {
         } elseif ($pw !== ($_POST['confirm'] ?? '')) {
             $error = t('The two passwords don\'t match.');
         } else {
-            $user = row('SELECT id FROM users WHERE email = ?', [$email]);
+            $user = user_by_login($login);
             if ($user ? reset_code_use((int) $user['id'], $code, $pw) : reset_code_dummy()) {
                 unset($_SESSION['reset_email'], $_SESSION['reset_sent_at']);
                 flash('success', t('Password changed. Sign in with your new password.'));
@@ -118,7 +119,7 @@ auth_start(t('Forgot password'));
 <?php if ($step === 'code'): ?>
         <div>
             <h1 class="auth__title"><?= te('Check your email') ?></h1>
-            <p class="auth__sub"><?= t('If {email} has a Finote account, a {code} code is on its way. It works for {n} minutes.', ['email' => '<strong>' . e($email) . '</strong>', 'code' => '<span class="nowrap">' . te('6-digit') . '</span>', 'n' => RESET_CODE_MINUTES]) ?></p>
+            <p class="auth__sub"><?= t('If {login} has a Finote account, a {code} code is on its way to its email. It works for {n} minutes.', ['login' => '<strong>' . e($login) . '</strong>', 'code' => '<span class="nowrap">' . te('6-digit') . '</span>', 'n' => RESET_CODE_MINUTES]) ?></p>
         </div>
 
         <?php if ($error): ?>
@@ -147,13 +148,13 @@ auth_start(t('Forgot password'));
         </form>
         <div class="auth__row">
             <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="resend"><button type="submit" class="link-btn"><?= te('Send a new code') ?></button></form>
-            <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="other"><button type="submit" class="link-btn"><?= te('Use another email') ?></button></form>
+            <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="other"><button type="submit" class="link-btn"><?= te('Use another account') ?></button></form>
         </div>
         <p class="auth__note"><?= te('No email after a minute? Look in Spam or Promotions.') ?></p>
 <?php else: ?>
         <div>
             <h1 class="auth__title"><?= te('Forgot your password?') ?></h1>
-            <p class="auth__sub"><?= $canMail ? t('Enter your email and we\'ll send you a {code} code.', ['code' => '<span class="nowrap">' . te('6-digit') . '</span>']) : te('Enter your email and we\'ll make a reset link for you.') ?></p>
+            <p class="auth__sub"><?= $canMail ? t('Enter your email or username and we\'ll send a {code} code to your email.', ['code' => '<span class="nowrap">' . te('6-digit') . '</span>']) : te('Enter your email or username and we\'ll make a reset link for you.') ?></p>
         </div>
 
         <?php if ($error): ?>
@@ -168,9 +169,9 @@ auth_start(t('Forgot password'));
         <form method="post" class="form" novalidate>
             <?= csrf_field() ?><input type="hidden" name="action" value="send">
             <div class="field">
-                <label class="label" for="email"><?= te('Email') ?></label>
+                <label class="label" for="email"><?= te('Email or username') ?></label>
                 <div>
-                    <input class="input" type="email" id="email" name="email" value="<?= e($email) ?>" placeholder="<?= te('you@email.com') ?>" autocomplete="email" required autofocus></div>
+                    <input class="input" type="text" inputmode="email" id="email" name="email" value="<?= e($login) ?>" maxlength="150" placeholder="<?= te('Your email or username') ?>" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></div>
             </div>
             <button type="submit" class="btn btn-primary btn-lg btn-block"><?= te($canMail ? 'Send code' : 'Create reset link') ?></button>
         </form>

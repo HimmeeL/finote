@@ -20,7 +20,7 @@
 --   'income' / 'expense'. Transfers, savings and debts move money between places;
 --   they are never counted as income or spending.
 --
---   An account can be in dollars or crypto (account_currency). Its history is then kept in that
+--   An account can be in another currency (account_currency). Its history is then kept in that
 --   currency (foreign_amounts) and transactions.amount / transfers.amount hold what each entry was
 --   worth in rupiah, so budgets and reports keep adding up. See app/currency.php.
 -- =============================================================================
@@ -29,7 +29,7 @@ CREATE DATABASE IF NOT EXISTS finote CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 USE finote;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS hyperliquid_links, foreign_amounts, account_currency, exchange_rates, ai_grants, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
+DROP TABLE IF EXISTS hyperliquid_links, foreign_amounts, account_currency, exchange_rates, ai_grants, usernames, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
                      savings_goals, budgets, transactions, transfers, categories, accounts, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -102,6 +102,18 @@ CREATE TABLE google_accounts (
     UNIQUE KEY uq_ga_sub (google_sub),
     UNIQUE KEY uq_ga_user (user_id),
     CONSTRAINT fk_ga_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Username: a short name to sign in with instead of the email address. Small letters, digits, "." and
+-- "_", never an "@" (so it can't be mistaken for an email). An account without one has no row.
+CREATE TABLE usernames (
+    id          INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id     INT UNSIGNED NOT NULL,
+    username    VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_un_user (user_id),
+    UNIQUE KEY uq_un_name (username),
+    CONSTRAINT fk_un_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- AI apps the user allowed in (Settings -> AI, app/ai.php): one row per app. Only SHA-256 hashes of

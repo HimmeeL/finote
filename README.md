@@ -18,12 +18,14 @@ Features:
 - **Quick add**: the *Add* button (or the `N` key) opens the transaction form on every page,
   with one-tap amount chips; a budget warning appears right after an expense that pushes a budget over 75%.
 - **Money health** (`pages/health.php`): a 0-100 score from saving rate, budget discipline, emergency
-  cushion and debt load, each with a tip; a 50/30/20 check; an emergency-fund target; a savings simulator.
+  cushion and debt load, each with a tip; an emergency-fund target; a savings simulator.
 - **Dashboard**: net worth month by month, where the money is (by account type), the balance expected
   at the end of the month, money-flow diagram (income splitting into categories), insights (change vs
   the same day last month, biggest category and expense), safe to spend per day.
-- **Dollars and crypto** next to rupiah (see *Other currencies*), and for the owner the balance on
-  Hyperliquid (see *Hyperliquid balance*).
+- **Username or email**: a short username is chosen at sign-up and works wherever the email does (sign
+  in, forgot password). Accounts from before 1.6.0 add one in *Settings -> Profile*.
+- **Other countries' money and crypto** next to rupiah (see *Other currencies*), and for the owner the
+  balance on Hyperliquid (see *Hyperliquid balance*).
 - **Every screen size**, from a small phone to a 4K monitor (see *Screen sizes*).
 - **An app on the phone and on Windows**, with its own icon and window (see *Phone app*, *Desktop app*).
 - **English and Indonesian**: English by default; *Settings -> Language* inside the app, an *EN | ID*
@@ -48,10 +50,16 @@ Breakpoints are in `em`, charts and diagrams read the same root size (`unit()` i
 from 1680 px (`@media (min-width: 105em)`) the pages place more side by side instead of leaving a gap.
 New CSS: use `rem`; `px` only for hairline borders and pill corners (`999px`).
 
+Large amounts stay inside their card on every screen: print a card's main figure with `figure()`
+(`app/layout.php`; in JavaScript `Finote.figure()`). It notes about how wide the text is (`--ems`), and
+the CSS (*Figures* in `theme.css`) makes a long one smaller to fit.
+
 ## Other currencies
 
-An account has one currency, chosen when it is made: rupiah, US dollar, USDC, USDT, BTC, ETH or HYPE
-(`CURRENCIES` in `app/currency.php`). It can't be changed later, because its history is written in it.
+An account has one currency, chosen when it is made: rupiah, 20 other countries' money (USD, SGD, MYR,
+EUR, GBP, JPY, CNY, KRW, TWD, HKD, THB, PHP, VND, INR, SAR, AED, AUD, NZD, CAD, CHF) or 16 kinds of
+crypto (USDC, USDT, BTC, ETH, HYPE, SOL, BNB, XRP, DOGE, ADA, SUI, TON, LINK, AVAX, LTC, DOT):
+`CURRENCIES` in `app/currency.php`. It can't be changed later, because its history is written in it.
 
 - What happens on such an account is kept in **its own currency** (`foreign_amounts`): 100 USDC stays
   100 USDC. Beside it, `transactions.amount` / `transfers.amount` hold what that was worth in rupiah
@@ -64,7 +72,8 @@ An account has one currency, chosen when it is made: rupiah, US dollar, USDC, US
   is kept (`exchange_rates`), so past months are valued with the rate of their time. Without any rate
   Finote says so and leaves that money out of the total.
 - Savings goals and debts use rupiah accounts.
-- Adding a currency: one row in `CURRENCIES` and its name in both price lists (`fx_fetch()`).
+- Adding a currency: one row in `CURRENCIES` (a crypto also with its name at CoinGecko) and its
+  Indonesian name in `app/lang/id/currency.php`. Check first that both price lists know it.
 
 The tables `account_currency`, `foreign_amounts` and `exchange_rates` create themselves on first use;
 the existing tables are unchanged, and rupiah accounts have no row in the new ones.
@@ -110,7 +119,7 @@ Google project, so it cannot be used.)
 Notes: Render's free service sleeps after 15 minutes without visitors (the first visit then takes
 about a minute; whoever visited before sees Finote's own waiting screen, see *Phone app*). A Supabase free project pauses after a week without activity; open the Supabase
 dashboard to wake it. An admin can always make a one-time password reset link:
-`php -d extension=pdo_pgsql database/reset-link.php someone@email.com`.
+`php -d extension=pdo_pgsql database/reset-link.php someone@email.com` (or their username).
 
 Expo day (19 Dec 2026): `.github/workflows/expo-keep-awake.yml` pings `/health.php` every 5 minutes
 from 06:00 to 21:00 WIB, so no visitor meets a sleeping site. It does nothing in other years; delete
@@ -231,7 +240,7 @@ website's database (`DB_DRIVER=pgsql`): Claude can't reach a laptop, and the dat
    - **Use Supabase** (same data as the website): fill in the Supabase values, `DB_DRIVER` = `pgsql`.
    - **Use local MySQL**: set `DB_DRIVER` = `mysql`, start MySQL in Laragon and import
      `database/schema.sql` (optional demo data: `php database/seed-demo.php`,
-     sign in with `demo@finote.test` / `demo12345`).
+     sign in with `demo` / `demo12345`).
 2. Run `Finote.exe --local` (see *Desktop app*), or
    `php -d extension=pdo_pgsql -S 127.0.0.1:8090 router.php` and open http://127.0.0.1:8090.
 
@@ -272,7 +281,7 @@ app/lang/id/              Indonesian texts, one file per part of the app ([Engli
 app/http.php              HTTPS GET/POST helper (uses the Windows certificate store on Windows)
 app/reset_codes.php       6-digit password reset codes
 app/finance.php           every money calculation (the single source of truth)
-app/currency.php          dollars and crypto: writing and reading amounts, exchange rates
+app/currency.php          other currencies: writing and reading amounts, exchange rates
 app/hyperliquid.php       the owner's Hyperliquid balance (read-only)
 app/insights.php          money health score, insights, spending heatmap (built on finance.php)
 app/visuals.php           money-flow diagram and score gauge
@@ -299,8 +308,8 @@ launcher/                 the Windows desktop app (Finote.exe): the website in i
 
 Prepared statements everywhere, CSRF tokens on every form, `password_hash` / `password_verify`,
 session id regenerated on sign-in, secure cookies and HSTS over HTTPS, every record checked for
-ownership before it is read or changed, output escaped with `e()`. Sign-in is limited per email
-and per network, sign-ups per network. Errors are logged, never shown with code details.
+ownership before it is read or changed, output escaped with `e()`. Sign-in is limited per email or
+username typed and per network, sign-ups per network. Errors are logged, never shown with code details.
 `app/`, `config/`, `database/`, `storage/` and the tool files are blocked from the web by
 `.htaccess` (Apache) and `router.php` (PHP's built-in server). On Supabase, Row Level Security is
 on for every table and the public API keys have no access (also for tables added later).
@@ -364,6 +373,9 @@ finote-web.web.app. In short: **Android** Chrome -> ⋮ -> *Install and create s
   and `/health.php` never pass through it.
 - **Nothing typed is lost.** A form sent after 10 quiet minutes first wakes the server and then goes out,
   once (`sendWhenAwake()` in `assets/js/app.js`); closing the dialog cancels it.
+- **It updates by itself.** Because nothing is stored, the next page after a deploy already is the new
+  version (styles and scripts carry `?v=<time of the file>`); an app that was in the background for half
+  an hour shows it without a tap, unless something is being typed. Nobody has to install it again.
 - The app needs the internet: no copy of anyone's money is kept on the phone.
 - An iPhone keeps the app's sign-in apart from Safari's, so sign in once inside the app (*Keep me signed
   in* is ticked there to begin with).
@@ -392,7 +404,7 @@ in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
-| 1.6.0   | 22 Dec 2026 | Accounts in dollars and crypto; the owner's Hyperliquid balance; net worth by month, money by account type and end-of-month estimate on the Dashboard; adapts to every screen size up to 4K; installs as an app on Android and iPhone, with a tidier phone layout; the desktop app opens the website, so it always is the same version and signs in with Google |
+| 1.6.0   | 23 Dec 2026 | Sign in with a username or email; accounts in 20 other countries' money and 16 kinds of crypto; the owner's Hyperliquid balance; net worth by month, money by account type and end-of-month estimate on the Dashboard; adapts to every screen size up to 4K; installs as an app on Android and iPhone, with a tidier phone layout; the desktop app opens the website, so it always is the same version and signs in with Google; no more 50/30/20 check (it doesn't fit larger amounts) |
 | 1.5.0   | 22 Dec 2026 | *Clear all data* in Settings -> Security: start over like a new account |
 | 1.4.1   | 21 Dec 2026 | Version in Settings; the desktop app shows the website's AI address |
 | 1.4.0   | 21 Dec 2026 | AI apps (MCP): Claude reads and records your money; *Keep me signed in* until Sign out |

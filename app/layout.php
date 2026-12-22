@@ -41,7 +41,7 @@ function money_tips(): array
 {
     return [
         [t('Pay yourself first'), t('Move money to savings on payday, before you start spending.')],
-        [t('The 50/30/20 rule'), t('Try 50% needs, 30% wants and 20% savings of your income.')],
+        [t('Earn more, save more'), t('When your income grows, let your savings grow with it, not only your spending.')],
         [t('Emergency fund'), t('Aim for 3 to 6 months of spending kept somewhere easy to reach.')],
         [t('Small leaks add up'), t('Rp 25.000 coffee a day is about Rp 750.000 a month.')],
         [t('Wait 24 hours'), t('For anything you did not plan to buy, sleep on it first.')],
@@ -442,6 +442,25 @@ function amount_html($amount, string $kind = 'auto', bool $signed = true, string
         $prefix = '-';
     }
     return '<span class="amount amount--' . e($kind) . '">' . $prefix . $abs . '</span>';
+}
+
+/**
+ * The main figure of a card. $html: as it is printed (escaped), e.g. e(money($n)). A long amount gets
+ * smaller instead of leaving its card: see figure_ems().
+ */
+function figure(string $html, string $class = '', string $tag = 'span'): string
+{
+    return '<' . $tag . ' class="' . trim('stat__value ' . $class) . '"' . figure_ems($html) . '>' . $html . '</' . $tag . '>';
+}
+
+/** style="--ems:9.35": about how wide a figure is, in em, worked out from its characters (theme.css, "Figures"; Finote.figure() in app.js). */
+function figure_ems(string $html): string
+{
+    $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $digits = (int) preg_match_all('/\d/', $text);
+    $marks = (int) preg_match_all('/[.,]/', $text);
+    $spaces = (int) preg_match_all('/[\s\x{a0}]/u', $text);
+    return ' style="--ems:' . round($digits * .56 + $marks * .37 + $spaces * .14 + (mb_strlen($text) - $digits - $marks - $spaces) * .71, 2) . '"';
 }
 
 /**

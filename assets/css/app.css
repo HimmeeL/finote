@@ -286,8 +286,8 @@ a.card { color: inherit; display: block; }
 /* Stat tiles */
 .stat { padding: 1.125rem 1.25rem; display: flex; flex-direction: column; gap: .375rem; }
 .stat__label { display: flex; align-items: center; gap: .5rem; color: var(--text-2); font-size: .8125rem; font-weight: 600; }
-.stat__value { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
-.stat__value--lg { font-size: 2.25rem; }
+.stat__value { --fs: 1.5rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+.stat__value--lg { --fs: 2.25rem; }
 .stat__meta { font-size: .78125rem; color: var(--text-3); display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; }
 .trend { display: inline-flex; align-items: center; gap: .125rem; font-weight: 700; font-size: .75rem; }
 .trend--good { color: var(--income-ink); }
@@ -551,7 +551,7 @@ a.list-row:hover, .list-row:hover { background: var(--surface-2); color: inherit
 .insight p strong { color: var(--text); }
 
 /* Heatmap calendar */
-.heatmap { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .375rem; }
+.heatmap { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .375rem min(.375rem, 1.6%); }
 .heatmap__dow { font-size: .6875rem; font-weight: 700; color: var(--text-3); text-align: center; text-transform: uppercase; }
 .heatmap__day { aspect-ratio: 1; border-radius: .625rem; background: var(--surface-3); display: flex; flex-direction: column; justify-content: space-between; padding: .375rem .4375rem; font-size: .6875rem; font-weight: 700; color: var(--text-2); min-height: 2.5rem; position: relative; }
 .heatmap__day.is-empty { background: transparent; }
@@ -579,13 +579,13 @@ a.list-row:hover, .list-row:hover { background: var(--surface-2); color: inherit
 .rates { display: flex; flex-wrap: wrap; gap: .375rem .5rem; font-size: .75rem; font-weight: 600; }
 .rates > span { padding: .1875rem .625rem; border-radius: 99px; background: rgba(4, 45, 30, .26); color: #fff; }
 .acc-card__main { flex: 1 0 auto; }   /* the lines under it stand level with the cards beside it */
-.acc-card__balance { font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; }
+.acc-card__balance { --fs: 1.375rem; font-weight: 800; letter-spacing: -0.02em; }
 .acc-card.is-archived { opacity: .6; }
 /* Names with their amounts behind them */
 .figures { display: flex; flex-direction: column; gap: .375rem; margin: 0; font-size: .8125rem; }
 .figures > div { display: flex; justify-content: space-between; gap: .25rem .75rem; flex-wrap: wrap; }
 .figures dt { color: var(--text-2); }
-.figures dd { margin: 0; font-weight: 700; }
+.figures dd { margin: 0 0 0 auto; font-weight: 700; }
 .figures + .figures { padding-top: .75rem; border-top: 1px solid var(--border); }
 .acc-card__figures { display: flex; flex-direction: column; gap: .75rem; }
 /* An account card as wide as the page: the balance on the left, its figures as tiles beside it */
@@ -828,8 +828,8 @@ body.modal-open { overflow: hidden; }
     .card__head { padding: 1rem 1rem 0; }
     .card__body { padding: 1rem; }
     .stat { padding: 1rem; }
-    .stat__value { font-size: 1.3125rem; }
-    .stat__value--lg { font-size: 1.875rem; }
+    .stat__value { --fs: 1.3125rem; }
+    .stat__value--lg { --fs: 1.875rem; }
     .hero-grid { padding: 1.125rem; }
     .list-row__actions { opacity: 1; }
     .modal { padding: 0; align-items: end; }
@@ -851,11 +851,11 @@ body.modal-open { overflow: hidden; }
 
 @media (max-width: 45em) {
     .input, .select, .textarea, .input-sm, .select-sm { font-size: 1rem; } /* stops iPhone zooming into fields */
-    .health-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    .health-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
     .health-hero .badge { align-self: center !important; }
     .grid-4:has(> .stat) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
     .grid-4 > .stat { padding: .875rem; }
-    .grid-4 > .stat .stat__value { font-size: 1.0625rem; }
+    .grid-4 > .stat .stat__value { --fs: 1.0625rem; }
     .grid-4 > .stat .stat__label { font-size: .75rem; }
     .list-row__title { white-space: normal; overflow-wrap: anywhere; }
     /* transactions: amount on top, buttons under it */

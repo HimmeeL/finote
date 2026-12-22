@@ -80,7 +80,7 @@ return [
         'test_server'   => $env('GOOGLE_TEST_SERVER'),
     ],
 
-    // Exchange rates for accounts in dollars or crypto (app/currency.php) need no key.
+    // Exchange rates for accounts in other currencies (app/currency.php) need no key.
     // RATES_TEST_SERVER: Finote's test suite only.
     'rates' => [
         'test_server' => $env('RATES_TEST_SERVER'),

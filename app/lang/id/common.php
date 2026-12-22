@@ -39,8 +39,8 @@ return [
     // Money tips in the sidebar
     'Pay yourself first' => 'Bayar dirimu dulu',
     'Move money to savings on payday, before you start spending.' => 'Pindahkan uang ke tabungan saat gajian, sebelum mulai belanja.',
-    'The 50/30/20 rule' => 'Aturan 50/30/20',
-    'Try 50% needs, 30% wants and 20% savings of your income.' => 'Coba bagi pemasukanmu: 50% kebutuhan, 30% keinginan, dan 20% tabungan.',
+    'Earn more, save more' => 'Penghasilan naik, tabungan ikut naik',
+    'When your income grows, let your savings grow with it, not only your spending.' => 'Saat pemasukanmu bertambah, naikkan juga tabunganmu, bukan cuma belanjanya.',
     'Emergency fund' => 'Dana darurat',
     'Aim for 3 to 6 months of spending kept somewhere easy to reach.' => 'Siapkan 3 sampai 6 bulan pengeluaran di tempat yang mudah diambil.',
     'Small leaks add up' => 'Pengeluaran kecil itu menumpuk',
