@@ -323,7 +323,8 @@ function hl_ask(array $questions): array
                          'json' => (string) json_encode(['type' => $type] + ($address === null ? [] : ['user' => $address]))];
     }
     $out = [];
-    foreach ($requests ? http_all($requests) : [] as $k => [$status, $body]) {
+    // 4 seconds to connect: every answer is needed, and a home network can be slow
+    foreach ($requests ? http_all($requests, 4) : [] as $k => [$status, $body]) {
         $data = json_decode($body, true);
         if ($status === 200 && ($data !== null || trim($body) === 'null')) {
             $out[$k] = $data;

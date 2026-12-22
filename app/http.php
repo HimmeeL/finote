@@ -21,10 +21,10 @@ function http_get(string $url): array
 
 /**
  * Several requests at the same time, each [url, json => a JSON body to POST (none: GET)], with short
- * limits because a page is waiting: 2 seconds to connect, 5 in all. Same keys back: [status, body].
- * Redirects are not followed.
+ * limits because a page is waiting: $connect seconds to connect, 5 in all. Same keys back:
+ * [status, body]. Redirects are not followed.
  */
-function http_all(array $requests): array
+function http_all(array $requests, int $connect = 2): array
 {
     $out = [];
     if (!function_exists('curl_multi_init')) {
@@ -45,7 +45,7 @@ function http_all(array $requests): array
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_CONNECTTIMEOUT => $connect,
             CURLOPT_TIMEOUT        => 5,
             CURLOPT_ENCODING       => '',
             CURLOPT_USERAGENT      => HTTP_AGENT,
