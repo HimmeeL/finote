@@ -115,6 +115,18 @@ if (is_post()) {
             unset($_SESSION['google_ok']);
             flash('success', t('Google is disconnected. Sign in with your email and password.'));
         }
+    } elseif ($action === 'hyperliquid_connect' && hyperliquid_allowed($uid)) {   // the owner's own wallet address, to read its balance
+        $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
+        if ($hasPw ? !password_verify((string) ($_POST['password'] ?? ''), $hash) : !google_recent()) {
+            flash('error', t($hasPw ? 'Password is not correct. Nothing was connected.' : 'Confirm with Google first. Nothing was connected.'));
+        } elseif ($problem = hyperliquid_connect($uid, (string) ($_POST['address'] ?? ''))) {
+            flash('error', $problem);
+        } else {
+            flash('success', t('Hyperliquid is connected. Its balance now counts in your total.'));
+        }
+    } elseif ($action === 'hyperliquid_disconnect' && hyperliquid_allowed($uid)) {
+        hyperliquid_disconnect($uid);
+        flash('success', t('Hyperliquid is disconnected. Its address and balance were removed from Finote.'));
     } elseif ($action === 'ai_disconnect') {   // Settings -> AI: that app's tokens stop working
         if (ai_disconnect($uid, input_id('id'))) {
             flash('success', t('Disconnected. That app can no longer use your Finote.'));
@@ -125,7 +137,8 @@ if (is_post()) {
     redirect('pages/profile.php', input('tab') ? ['tab' => input('tab')] : []);
 }
 
-$tab = in_array(input('tab'), ['profile', 'categories', 'security', 'ai'], true) ? input('tab') : 'profile';
+$hlMine = hyperliquid_allowed($uid);   // only the owner has this tab (app/hyperliquid.php)
+$tab = in_array(input('tab'), ['profile', 'categories', 'security', 'ai', ...($hlMine ? ['hyperliquid'] : [])], true) ? input('tab') : 'profile';
 $cats = categories_for($uid);
 $usage = [];
 foreach (rows('SELECT category_id, COUNT(*) n FROM transactions WHERE user_id = ? AND category_id IS NOT NULL GROUP BY category_id', [$uid]) as $r) {
@@ -152,6 +165,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
     <a class="tab<?= $tab === 'categories' ? ' is-active' : '' ?>" href="?tab=categories"><?= icon('category') ?> <?= te('Categories') ?> <span class="count"><?= count($cats) ?></span></a>
     <a class="tab<?= $tab === 'security' ? ' is-active' : '' ?>" href="?tab=security"><?= icon('lock') ?> <?= te('Security') ?></a>
     <a class="tab<?= $tab === 'ai' ? ' is-active' : '' ?>" href="?tab=ai"><?= icon('sparkles') ?> <?= te('AI') ?></a>
+    <?php if ($hlMine): ?><a class="tab<?= $tab === 'hyperliquid' ? ' is-active' : '' ?>" href="?tab=hyperliquid"><?= icon('chart-candle') ?> Hyperliquid</a><?php endif; ?>
 </nav>
 
 <?php if ($tab === 'profile'): ?>
@@ -375,6 +389,72 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
         </div>
     </div>
 
+<?php elseif ($tab === 'hyperliquid'): /* only the owner gets here: $tab above */
+    $link = hyperliquid_link($uid);
+    $hl = hyperliquid_balance($uid); ?>
+    <div class="grid grid-main plain-x">
+        <?php if ($link): ?>
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2 class="card__title"><?= icon('chart-candle') ?> <?= te('Your Hyperliquid balance') ?></h2>
+                    <p class="card__sub"><?= te('Wallet {address}, connected {date}', ['address' => hyperliquid_short_address($link['address']), 'date' => fmt_date(substr((string) $link['created_at'], 0, 10))]) ?></p>
+                </div>
+                <?= badge(t('Read-only'), 'income', 'eye') ?>
+            </div>
+            <div class="card__body stack-lg">
+                <?php if ($hl): ?>
+                <?php hyperliquid_figures($hl); ?>
+                <span class="hint"><?= te('Updated {time}. Finote reads it again when you open a page, at most every two minutes. It counts in your total balance and net worth, not in your emergency cushion.', ['time' => fmt_clock($hl['at'])]) ?></span>
+                <?php else: ?>
+                <div class="callout callout--warning"><?= icon('cloud-off') ?><span><?= te('Hyperliquid isn\'t answering right now. Try again in a few minutes.') ?></span></div>
+                <?php endif; ?>
+                <form method="post" data-confirm="<?= te('Disconnect Hyperliquid? Finote forgets the address and its balance leaves your total. Your money on Hyperliquid is not touched.') ?>" data-confirm-label="<?= te('Disconnect') ?>">
+                    <?= csrf_field() ?><input type="hidden" name="action" value="hyperliquid_disconnect"><input type="hidden" name="tab" value="hyperliquid">
+                    <button class="btn btn-secondary" type="submit"><?= icon('unlink') ?> <?= te('Disconnect') ?></button>
+                </form>
+            </div>
+        </div>
+        <?php else: ?>
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2 class="card__title"><?= icon('chart-candle') ?> <?= te('Connect your Hyperliquid balance') ?></h2>
+                    <p class="card__sub"><?= te('See it here in USDC and in rupiah, counted in your total balance and net worth.') ?></p>
+                </div>
+            </div>
+            <form method="post" class="card__body form" autocomplete="off" id="wallet-form">
+                <?= csrf_field() ?><input type="hidden" name="action" value="hyperliquid_connect"><input type="hidden" name="tab" value="hyperliquid">
+                <div class="field">
+                    <label class="label" for="hl-address"><?= te('Wallet address') ?></label>
+                    <input class="input input--mono" id="hl-address" name="address" placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                    <span class="hint"><?= te('The address of your main account: 0x and 40 characters. Sub-accounts are added by themselves.') ?></span>
+                </div>
+                <?php if ($hasPw): ?>
+                <div class="field"><label class="label" for="hl-pw"><?= te('Your password') ?></label><input class="input" type="password" id="hl-pw" name="password" autocomplete="current-password" required></div>
+                <?php elseif ($gFresh): ?>
+                <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
+                <?php else: ?>
+                <p class="text-2 text-sm"><?= te('First, confirm it\'s you with Google.') ?></p>
+                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div><?php endif; ?>
+                <?php endif; ?>
+                <div><button class="btn btn-primary" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('plug-connected') ?> <?= te('Connect') ?></button></div>
+            </form>
+        </div>
+        <?php endif; ?>
+        <div class="card card--warm">
+            <div class="card__head"><h2 class="card__title"><?= icon('shield-lock') ?> <?= te('What Finote can do with it') ?></h2></div>
+            <ul class="card__body consent__list">
+                <li><?= icon('eye') ?><span><?= te('It only reads the balance. A wallet address can\'t be used for anything else.') ?></span></li>
+                <li><?= icon('ban') ?><span><?= te('It can\'t trade, transfer or withdraw.') ?></span></li>
+                <li><?= icon('key-off') ?><span><?= te('It never asks for a private key or seed phrase. Never type those here or on any other website.') ?></span></li>
+                <li><?= icon('user-shield') ?><span><?= te('Only your Finote account has this page. Other users can\'t see it and can\'t connect Hyperliquid.') ?></span></li>
+                <li><?= icon('sparkles') ?><span><?= te('AI apps connected to your Finote don\'t get this balance.') ?></span></li>
+                <li><?= icon('info-circle') ?><span><?= te('Not counted: money on HyperEVM or in another wallet.') ?></span></li>
+            </ul>
+        </div>
+    </div>
+
 <?php else: ?>
     <?php if ($gReady || $gLink): ?>
     <div class="card">
@@ -467,4 +547,16 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
     <span><?= icon('info-circle') ?> <?= te('Version {version}', ['version' => FINOTE_VERSION]) ?> <i class="sep"></i> <?= te('Released {date}', ['date' => fmt_date(FINOTE_RELEASED)]) ?></span>
     <span><?= te(finote_on_this_computer() ? 'Desktop app' : 'Website') ?><?php if ($build !== ''): ?> <i class="sep"></i> <?= te('build {code}', ['code' => $build]) ?><?php endif; ?></span>
 </p>
-<?php page_end(); ?>
+<?php
+// Only on the owner's Hyperliquid tab: a private key pasted by mistake must not even leave the browser.
+page_end($tab === 'hyperliquid' ? ['inline' => '
+window.addEventListener("submit", function (e) {
+    if (e.target.id !== "wallet-form") return;
+    const field = e.target.elements.address, v = field.value.trim();
+    if (/^0x[0-9a-f]{40}$/i.test(v)) return;
+    e.preventDefault();
+    const secret = /^(0x)?[0-9a-f]{64}$/i.test(v) || v.split(/\s+/).length > 11;
+    if (secret) field.value = "";
+    Finote.toast("error", secret ? ' . js_json(hl_text_secret()) . ' : ' . js_json(hl_text_address()) . ');
+    field.focus();
+}, true);'] : []); ?>

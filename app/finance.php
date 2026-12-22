@@ -174,11 +174,42 @@ function total_balance(int $uid, ?string $asOf = null): float
     return $sum;
 }
 
-/** Currencies the user has an account in that have no known rate yet, so no total counts them: ['BTC']. */
+/** Currencies the user has money in that have no known rate yet, so no total counts them: ['BTC']. */
 function unvalued_currencies(int $uid): array
 {
-    $cur = array_unique(array_column(account_currencies($uid), 'currency'));
-    return array_values(array_filter($cur, static fn (string $c): bool => fx_rate($c) === null));
+    $cur = array_column(account_currencies($uid), 'currency');
+    if (hyperliquid_balance($uid)) {
+        $cur[] = 'USDC';
+    }
+    return array_values(array_filter(array_unique($cur), static fn (string $c): bool => fx_rate($c) === null));
+}
+
+/**
+ * Where the money is, in rupiah: one row per account type in use, then archived accounts that still hold
+ * something, then the owner's Hyperliquid. Accounts and the Dashboard both show these, so they always
+ * agree; together they are net_worth()['money'].
+ * [key => ['label' => shown name, 'icon' => ..., 'color' => palette key, 'total' => rupiah], ...]
+ */
+function money_by_type(int $uid): array
+{
+    $sum = [];
+    foreach (accounts_with_balance($uid, true) as $a) {
+        $key = $a['is_archived'] ? 'archived' : $a['type'];
+        $sum[$key] = ($sum[$key] ?? 0.0) + ($a['balance_rp'] ?? 0.0);
+    }
+    $out = [];
+    foreach (ACCOUNT_TYPES as $key => $type) {
+        if (isset($sum[$key])) {
+            $out[$key] = ['label' => t($type['label']), 'icon' => $type['icon'], 'color' => $type['color'], 'total' => $sum[$key]];
+        }
+    }
+    if (abs($sum['archived'] ?? 0.0) >= 1) {
+        $out['archived'] = ['label' => t('Archived'), 'icon' => 'archive', 'color' => 'slate', 'total' => $sum['archived']];
+    }
+    if ($hl = hyperliquid_balance($uid)) {
+        $out['hyperliquid'] = ['label' => 'Hyperliquid', 'icon' => 'chart-candle', 'color' => 'teal', 'total' => $hl['idr'] ?? 0.0];
+    }
+    return $out;
 }
 
 /** Balance of one account (as of today by default). */
@@ -641,15 +672,17 @@ function refresh_debt_status(int $uid, int $debtId): void
 function net_worth(int $uid): array
 {
     $accounts = total_balance($uid);
+    $money = $accounts + (hyperliquid_balance($uid)['idr'] ?? 0.0);
     $savings = savings_total($uid);
     $d = debt_totals($uid);
     return [
-        'accounts'    => $accounts,
+        'accounts'    => $accounts,   // the accounts in Finote
+        'money'       => $money,      // the same and, for the owner, Hyperliquid: the "Total balance"
         'savings'     => $savings,
         'receivables' => $d['receivable'],
         'debts'       => $d['debt'],
-        'assets'      => $accounts + $savings + $d['receivable'],
-        'net'         => $accounts + $savings + $d['receivable'] - $d['debt'],
+        'assets'      => $money + $savings + $d['receivable'],
+        'net'         => $money + $savings + $d['receivable'] - $d['debt'],
     ];
 }
 

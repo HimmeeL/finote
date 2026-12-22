@@ -98,12 +98,10 @@ if (is_post()) {
 $all = accounts_with_balance($uid, true);
 $active = array_values(array_filter($all, fn($a) => !$a['is_archived']));
 $archived = array_values(array_filter($all, fn($a) => $a['is_archived']));
-$total = array_sum(array_column($active, 'balance_rp'));   // in rupiah, whatever currency each account is in
-$byType = [];
-foreach ($active as $a) {
-    $byType[$a['type']] = ($byType[$a['type']] ?? 0) + $a['balance_rp'];
-}
-$inUse = array_values(array_unique(array_diff(array_column($active, 'currency'), ['IDR'])));
+$byType = money_by_type($uid);
+$total = array_sum(array_column($byType, 'total'));   // in rupiah, whatever currency each account is in
+$hl = hyperliquid_balance($uid);                      // null for everybody but the owner
+$inUse = array_values(array_unique(array_merge(array_diff(array_column($active, 'currency'), ['IDR']), $hl ? ['USDC'] : [])));
 $noRate = unvalued_currencies($uid);
 [$from, $to] = month_bounds((int) date('Y'), (int) date('n'));
 
@@ -123,8 +121,8 @@ page_start(t('Accounts'), 'accounts', [
             <?php endif; ?>
         </div>
         <div class="hero-split">
-            <?php foreach (ACCOUNT_TYPES as $k => $t): if (!isset($byType[$k])) continue; ?>
-                <div><span><?= icon($t['icon']) ?> <?= te($t['label']) ?></span><strong class="num"><?= e(money_short($byType[$k])) ?></strong></div>
+            <?php foreach ($byType as $t): ?>
+                <div><span><?= icon($t['icon']) ?> <?= e($t['label']) ?></span><strong class="num"><?= e(money_short($t['total'])) ?></strong></div>
             <?php endforeach; ?>
         </div>
     </div>
@@ -188,6 +186,21 @@ page_start(t('Accounts'), 'accounts', [
             <span class="text-xs text-3"><?= te('{pct} of your money', ['pct' => pct($share)]) ?></span>
         </article>
     <?php endforeach; ?>
+    <?php if ($hl): $share = $total > 0 ? max(0, $hl['idr'] ?? 0) / $total * 100 : 0; ?>
+        <article class="card acc-card acc-card--wide c-teal" id="hyperliquid">
+            <div class="row">
+                <?= icon_tile('chart-candle', 'teal', 'lg') ?>
+                <div class="grow">
+                    <strong class="fw-800 text-lg truncate" style="display:block">Hyperliquid</strong>
+                    <span class="text-xs text-3"><?= te('Read-only · updated {time}', ['time' => fmt_clock($hl['at'])]) ?></span>
+                </div>
+                <a class="btn btn-ghost btn-icon btn-sm" href="<?= url('pages/profile.php', ['tab' => 'hyperliquid']) ?>" aria-label="<?= te('Settings') ?>"><?= icon('settings') ?></a>
+            </div>
+            <div class="acc-card__wide"><?php hyperliquid_figures($hl); ?></div>
+            <div class="progress progress--sm progress--color"><div class="progress__bar" style="width:<?= number_format(min(100, $share), 1, '.', '') ?>%"></div></div>
+            <span class="text-xs text-3"><?= te('{pct} of your money', ['pct' => pct($share)]) ?></span>
+        </article>
+    <?php endif; ?>
 </div>
 
 <?php if ($archived): ?>

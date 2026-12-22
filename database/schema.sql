@@ -29,7 +29,7 @@ CREATE DATABASE IF NOT EXISTS finote CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 USE finote;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS foreign_amounts, account_currency, exchange_rates, ai_grants, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
+DROP TABLE IF EXISTS hyperliquid_links, foreign_amounts, account_currency, exchange_rates, ai_grants, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
                      savings_goals, budgets, transactions, transfers, categories, accounts, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -371,6 +371,20 @@ CREATE TABLE exchange_rates (
     source      VARCHAR(20) NOT NULL,
     fetched_at  DATETIME NOT NULL,
     UNIQUE KEY uq_er_day (currency, day)
+) ENGINE=InnoDB;
+
+-- The owner's Hyperliquid wallet (app/hyperliquid.php, also makes this on first use): only its public
+-- address and the last balance read, as JSON. There is no key here: Finote can't trade or withdraw.
+CREATE TABLE hyperliquid_links (
+    id          INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id     INT UNSIGNED NOT NULL,
+    address     CHAR(42) NOT NULL,
+    snapshot    TEXT NOT NULL,
+    fetched_at  DATETIME NOT NULL,
+    checked_at  DATETIME NOT NULL,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_hl_user (user_id),
+    CONSTRAINT fk_hl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Failed sign-ins, for the brute-force brake (8 per email or IP per 15 minutes).

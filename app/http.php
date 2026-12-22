@@ -1,10 +1,17 @@
 <?php
 /**
  * Requests from Finote's server to other services over HTTPS (the email script, Google sign-in,
- * exchange rates).
+ * exchange rates, the owner's Hyperliquid balance).
  */
 
 const HTTP_AGENT = 'php-curl';   // some services refuse requests without any name; this says nothing about Finote or its users
+
+/** Finote's own test suite only: a stand-in for a service on this computer. Ignored unless it is http://127.0.0.1:port. */
+function http_test_server(string $service): string
+{
+    $t = (string) (((array) config($service, []))['test_server'] ?? '');
+    return preg_match('#^http://127\.0\.0\.1:\d{2,5}$#', $t) ? $t : '';
+}
 
 /** GET $url: [HTTP status, response body]; status 0 = no answer in time. */
 function http_get(string $url): array

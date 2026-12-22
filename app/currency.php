@@ -268,18 +268,11 @@ function fx_store(array $rates): void
     db()->prepare($sql)->execute($values);
 }
 
-/** Finote's own test suite only: fake price lists on this computer. Ignored unless it is http://127.0.0.1:port. */
-function fx_test_server(): string
-{
-    $t = (string) (((array) config('rates', []))['test_server'] ?? '');
-    return preg_match('#^http://127\.0\.0\.1:\d{2,5}$#', $t) ? $t : '';
-}
-
 /** Ask the price lists: ['USD' => [18387.33, 'Coinbase'], ...], [] when nobody answers. */
 function fx_fetch(): array
 {
     $want = array_values(array_diff(array_keys(CURRENCIES), ['IDR']));
-    $test = fx_test_server();
+    $test = http_test_server('rates');
     $out = [];
 
     // Coinbase: how much of everything one US dollar buys
@@ -329,8 +322,7 @@ function fx_rate_text(string $cur): ?array
     if (!$r) {
         return null;
     }
-    $ts = (int) strtotime($r['at']);
-    return ['1 ' . $cur . ' = ' . money($r['idr']), $r['source'] . ', ' . (date('Y-m-d', $ts) === today() ? '' : fmt_day_month($r['at']) . ' ') . date('H:i', $ts)];
+    return ['1 ' . $cur . ' = ' . money($r['idr']), $r['source'] . ', ' . fmt_clock($r['at'])];
 }
 
 /** The message when an amount can't be valued because no rate was ever received. */

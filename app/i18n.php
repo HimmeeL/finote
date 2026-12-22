@@ -271,6 +271,13 @@ function fmt_day_month(string $date): string
     return date('j', $t) . ' ' . month_name((int) date('n', $t), true);
 }
 
+/** A moment: 09:41 when it was today, otherwise 21 Dec 09:41. */
+function fmt_clock(string $dt): string
+{
+    $t = (int) strtotime($dt);
+    return (date('Y-m-d', $t) === today() ? '' : fmt_day_month($dt) . ' ') . date('H:i', $t);
+}
+
 /** Wed, 16 Dec 2026 / Rab, 16 Des 2026 */
 function fmt_weekday_date(string $date): string
 {

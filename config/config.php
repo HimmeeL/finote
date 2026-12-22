@@ -86,6 +86,14 @@ return [
         'test_server' => $env('RATES_TEST_SERVER'),
     ],
 
+    // The owner's Hyperliquid balance (app/hyperliquid.php): read-only, and only for the Finote account
+    // with this id. 30 is the owner's account in the shared database; in any other database nobody has
+    // it. HYPERLIQUID_OWNER_ID=0 switches it off. HYPERLIQUID_TEST_SERVER: Finote's test suite only.
+    'hyperliquid' => [
+        'owner_id'    => (int) $env('HYPERLIQUID_OWNER_ID', $env('DB_DRIVER', 'mysql') === 'pgsql' ? '30' : '0'),
+        'test_server' => $env('HYPERLIQUID_TEST_SERVER'),
+    ],
+
     // Forgot password shows the reset link on screen. Never on a public site.
     'reset_link_on_screen' => false,
 ];

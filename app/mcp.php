@@ -621,6 +621,7 @@ function mcp_tool_overview(int $uid, array $a): array
         'user'          => explode(' ', trim($name))[0],
         'accounts'      => $accounts,
         'total_balance' => mcp_rp(total_balance($uid)),   // in rupiah, other currencies at the newest rate
+        ...(hyperliquid_link($uid) ? ['not_included' => 'The Dashboard also counts a Hyperliquid balance. Finote does not share that with AI apps, so its total is different from this one.'] : []),
         'categories'    => $cats,
         'month'         => ['month' => sprintf('%04d-%02d', $y, $mo), 'income' => mcp_rp($t['income']), 'expense' => mcp_rp($t['expense']),
                             'net' => mcp_rp($t['net']), 'entries' => (int) $t['count']],

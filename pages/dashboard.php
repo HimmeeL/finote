@@ -38,6 +38,9 @@ if ($month['net'] > 0) {
 }
 $flowSource = t($month['net'] >= 0 ? 'Income' : 'Spending');
 $topAccounts = $accounts;
+if ($hl = hyperliquid_balance($uid)) {   // the owner's only
+    $topAccounts[] = ['id' => 0, 'name' => 'Hyperliquid', 'balance' => $hl['total'], 'currency' => 'USDC', 'balance_rp' => $hl['idr'], 'type_icon' => 'chart-candle'];
+}
 usort($topAccounts, fn($a, $b) => $b['balance_rp'] <=> $a['balance_rp']);
 $topAccounts = array_reverse(array_slice($topAccounts, 0, 3));
 
@@ -55,7 +58,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     <div class="card card-hero dash-hero">
         <div class="stack">
             <span class="text-2 fw-600"><?= te('Total balance') ?></span>
-            <div class="dash-hero__balance"><?= e(money($nw['accounts'])) ?></div>
+            <div class="dash-hero__balance"><?= e(money($nw['money'])) ?></div>
             <p class="text-2"><?= t('Net worth {amount}, with savings and debts', ['amount' => '<strong class="num">' . e(money($nw['net'])) . '</strong>']) ?></p>
             <div class="row wrap">
                 <span class="hero-chip"><?= icon('arrow-down-left') ?> <?= te('{amount} in', ['amount' => money_short($month['income'])]) ?></span>
@@ -65,7 +68,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         <?php if ($topAccounts): ?>
             <div class="dash-cards">
                 <?php foreach ($topAccounts as $a): ?>
-                    <a href="<?= url('pages/account-detail.php', ['id' => $a['id']]) ?>"><span class="truncate"><?= e(dn($a['name'])) ?></span><b><?= e(cur_money($a['balance'], $a['currency'])) ?><?php if ($a['currency'] !== 'IDR' && $a['balance_rp'] !== null): ?><small>≈ <?= e(money($a['balance_rp'])) ?></small><?php endif; ?></b><?= icon($a['type_icon']) ?></a>
+                    <a href="<?= $a['id'] ? url('pages/account-detail.php', ['id' => $a['id']]) : url('pages/accounts.php') . '#hyperliquid' ?>"><span class="truncate"><?= e(dn($a['name'])) ?></span><b><?= e(cur_money($a['balance'], $a['currency'])) ?><?php if ($a['currency'] !== 'IDR' && $a['balance_rp'] !== null): ?><small>≈ <?= e(money($a['balance_rp'])) ?></small><?php endif; ?></b><?= icon($a['type_icon']) ?></a>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>

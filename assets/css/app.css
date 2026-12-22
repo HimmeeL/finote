@@ -570,6 +570,24 @@ a.list-row:hover, .list-row:hover { background: var(--surface-2); color: inherit
 .acc-card__main { flex: 1 0 auto; }   /* the lines under it stand level with the cards beside it */
 .acc-card__balance { font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; }
 .acc-card.is-archived { opacity: .6; }
+/* Names with their amounts behind them */
+.figures { display: flex; flex-direction: column; gap: .375rem; margin: 0; font-size: .8125rem; }
+.figures > div { display: flex; justify-content: space-between; gap: .25rem .75rem; flex-wrap: wrap; }
+.figures dt { color: var(--text-2); }
+.figures dd { margin: 0; font-weight: 700; }
+.figures + .figures { padding-top: .75rem; border-top: 1px solid var(--border); }
+.acc-card__figures { display: flex; flex-direction: column; gap: .75rem; }
+/* An account card as wide as the page: the balance on the left, its figures as tiles beside it */
+.acc-card--wide { grid-column: 1 / -1; }
+.acc-card__wide { display: grid; gap: .875rem 2rem; }
+.acc-card__wide > .callout { grid-column: 1 / -1; }
+@media (min-width: 56em) {
+    .acc-card__wide { grid-template-columns: minmax(16rem, 1fr) minmax(0, 2.6fr); align-items: center; }
+    .acc-card__wide .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .625rem; }
+    .acc-card__wide .figures + .figures { padding-top: 0; border-top: 0; }
+    .acc-card__wide .figures > div { display: block; padding: .625rem .875rem; border-radius: .875rem; background: var(--c-soft); }
+    .acc-card__wide .figures dd { font-size: .9375rem; }
+}
 
 /* Modal ------------------------------------------------------------------------ */
 .modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1.25rem; background: var(--scrim); backdrop-filter: blur(.1875rem); animation: fade-in .15s ease; }
@@ -675,6 +693,8 @@ body.modal-open { overflow: hidden; }
 /* Settings -> AI */
 .copy-field { display: flex; gap: .5rem; flex-wrap: wrap; }
 .copy-field .input { flex: 1 1 15rem; min-width: 0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .8125rem; }
+.input--mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.plain-x, .toast { font-feature-settings: "calt" 0; }   /* the font turns the x of "0x…" into a times sign */
 .ai-steps__title { font-size: .875rem; font-weight: 800; }
 .ai-steps { list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: .625rem; padding: 0; margin: 0; }
 .ai-steps li { counter-increment: step; position: relative; padding-left: 2.25rem; color: var(--text-2); line-height: 1.55; }
