@@ -306,9 +306,10 @@ assets/css/app.css        design system: colour tokens and components
 assets/css/theme.css      gradients, glass, pill controls, scrollbars, dark mode
 assets/css/landing.css    landing page
 assets/js/app.js          modals, money inputs, quick-add form, confirmations, toasts
+assets/js/forms.js        sends the forms; keeps what is typed until it is saved (server side: app/forms.php)
 assets/js/charts.js       Chart.js defaults shared by every chart
 manifest*.webmanifest     Finote as an app on a phone (English, Indonesian); pictures in assets/images/app/
-sw.js                     the app's waiting and "no connection" screens; stores nothing
+sw.js                     the app's waiting and "no connection" screens, where an entry can be written down too
 config/config.php         settings (from environment variables or config/local.php)
 database/supabase.sql     PostgreSQL schema (Supabase)       database/schema.sql  MySQL schema
 database/*.php            data migration, demo data, admin password-reset link
@@ -339,6 +340,9 @@ Hardening added after the December 2026 security review:
   (`CDN_*_SRI` in `app/bootstrap.php`). When you upgrade either one, update its hash too.
 - **Sessions** sign out after 2 hours idle or 12 hours in total. They are tied to the database and
   to the password, so changing or resetting a password signs out every other device.
+- **A restart or a new version signs nobody out.** Sessions live in the container and are gone with it, so
+  every sign-in also gets a token like the one below: without *Keep me signed in* one that ends with
+  the browser, and after the same 2 and 12 hours.
 - **Keep me signed in** (the Remember me tick box on Sign in) keeps that device signed in **until
   Sign out**. Finote is used by its owner on their own devices, so the token has no fixed end:
   using it (at most once a day) moves its end 400 days ahead again, the longest a browser keeps a
@@ -373,6 +377,38 @@ Hardening added after the December 2026 security review:
 - **`/health.php`** answers `ok` when the database can be reached (503 otherwise), without a cookie;
   handy for an uptime monitor.
 
+## Nothing typed gets lost
+
+`assets/js/forms.js` sends every form of the app's pages itself and leaves the page as it is until the server has
+said what happened; `app/forms.php` is the server's half. Without JavaScript the forms work as they always did.
+
+| What happens | What the person sees |
+|---|---|
+| The server finds a mistake | The form stays open with everything in it, and says what is wrong |
+| Signed out while typing | The sign-in page says that it is safe; after signing in Finote saves it by itself |
+| A new version or a restart | Nothing: they stay signed in (see *Security basics*) and it is saved |
+| No signal, server asleep, broken or without its database, a Wi-Fi with a sign-in page of its own | The entry goes to the list at the top of the page and is saved by itself later |
+| The answer gets lost on the way | It is sent again and still saved once |
+| Page closed, loaded again, or stopped by the phone; a crash or an empty battery | The form comes back as it was |
+| A tap next to the dialog, *Back*, Cancel | Kept in the list; after Cancel, *Undo* |
+| Somebody else signs in on that device | It waits, locked, for the person who typed it |
+| No connection when Finote is opened | *Write it down now* on the offline screen |
+| Signing up or in: no signal, server asleep, another language | What was typed stays in the form (a password only as long as the page is open) |
+
+- **Once.** Every form carries a key of its own (`_once`). `save_once()` writes it down (`form_keys`) in the same
+  transaction as what the form saves, so a form that arrives again changes nothing. **Every handler that saves
+  something wraps its writes in `save_once()`** and says how it ended with `flash()`: `flash('error', ...)` means that
+  nothing was saved, and the form shows it.
+- **Kept on the device**: one `localStorage` item per entry, encrypted (AES-GCM) with a random key per account that only
+  a signed-in page gets. Forms in dialogs are kept by themselves, one on the page itself needs `data-note="name"`.
+  Passwords never. Drafts nobody came back for go after 30 days.
+- **Two copies.** A browser writes `localStorage` to the disk only now and then, up to a minute later. So every change
+  also goes to IndexedDB (`finote-notes`), which is on the disk within a third of a second. The changes are numbered; after
+  a crash the next page takes over the ones `localStorage` doesn't know (`put()` and `restore()`, in forms.js and sw.js).
+- The offline screen needs the key and the names of accounts and categories; they are in IndexedDB (the key can be used
+  but not read there), only with *Keep me signed in*, and the sign-in page deletes them.
+- Not covered: the browser's data being cleared, and a device that never gets a connection again.
+
 ## Phone app (Android, iPhone)
 
 The website installs as an app: its own icon, full screen, no app store, and always the newest version.
@@ -383,17 +419,17 @@ finote-web.web.app. In short: **Android** Chrome -> ⋮ -> *Install and create s
 - `manifest.webmanifest` (English) and `manifest.id.webmanifest` (Indonesian): name, icons, colours, the
   three shortcuts behind a long press on the icon, and the pictures on the install screen
   (`assets/images/app/`, demo data only).
-- `sw.js`, the service worker, **stores nothing**. It only steps in when a page can't come: while
+- `sw.js`, the service worker, **stores no page**. It only steps in when a page can't come: while
   Render's free server wakes up (its answers then: 503 `hibernate-pending-wake`, 429
   `hibernate-rate-limited` or 502 `no-deploy`) or without internet, it shows Finote's own screen, which
   opens the page by itself as soon as the server answers. Forms, files, the way back from Google, `/mcp`
   and `/health.php` never pass through it.
-- **Nothing typed is lost.** A form sent after 10 quiet minutes first wakes the server and then goes out,
-  once (`sendWhenAwake()` in `assets/js/app.js`); closing the dialog cancels it.
+- On a device that stays signed in, that screen has *Write it down now*: an expense or income that Finote
+  saves by itself later (see *Nothing typed gets lost*).
 - **It updates by itself.** Because nothing is stored, the next page after a deploy already is the new
   version (styles and scripts carry `?v=<time of the file>`); an app that was in the background for half
   an hour shows it without a tap, unless something is being typed. Nobody has to install it again.
-- The app needs the internet: no copy of anyone's money is kept on the phone.
+- No copy of anyone's money is kept on the phone, so looking at it needs the internet.
 - An iPhone keeps the app's sign-in apart from Safari's, so sign in once inside the app (*Keep me signed
   in* is ticked there to begin with).
 - To take the worker away, replace `sw.js` by one whose `activate` calls
@@ -434,6 +470,7 @@ in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
+| 1.8.0   | 23 Dec 2026 | Nothing typed gets lost: a form keeps what is in it until it is saved, whatever happens (signed out, no signal, server asleep, page closed), waiting entries are saved by themselves and never twice, and an expense or income can be written down without a connection; a new version of Finote signs nobody out any more |
 | 1.7.0   | 23 Dec 2026 | A real Windows app, downloaded from the website, instead of the Edge window: it renews itself and signs in with Google through the browser; lighter: nothing keeps moving while a page just stands there, and the next page is asked for while the mouse rests on its link; pages no longer slide sideways, and scroll only when something is out of view; the Hyperliquid form says which password it means |
 | 1.6.0   | 23 Dec 2026 | Sign in with a username or email; accounts in 20 other countries' money and 16 kinds of crypto; the owner's Hyperliquid balance; net worth by month, money by account type and end-of-month estimate on the Dashboard; adapts to every screen size up to 4K; installs as an app on Android and iPhone, with a tidier phone layout; the desktop app opens the website, so it always is the same version and signs in with Google; no more 50/30/20 check (it doesn't fit larger amounts) |
 | 1.5.0   | 22 Dec 2026 | *Clear all data* in Settings -> Security: start over like a new account |

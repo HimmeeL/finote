@@ -11,7 +11,7 @@ if (is_post()) {
     $action = input('action');
 
     if ($action === 'delete') {
-        $done = delete_money_entry($uid, input_id('id'), input_id('transfer_id'));   // app/finance.php
+        $done = save_once(fn () => delete_money_entry($uid, input_id('id'), input_id('transfer_id')));   // app/forms.php, app/finance.php
         match ($done) {
             'transfer'    => flash('success', t('Transfer deleted.')),
             'transaction' => flash('success', t('Transaction deleted.')),
@@ -37,7 +37,7 @@ if (is_post()) {
             flash('error', $entry['error']);
             redirect_back('pages/transactions.php');
         }
-        $saved = db_transaction(fn () => write_money_entry($uid, $entry));
+        $saved = save_once(fn () => write_money_entry($uid, $entry));
         ['kind' => $kind, 'amount' => $amount, 'date' => $date, 'category_id' => $catId] = $entry;
 
         $label = ['expense' => 'Expense', 'income' => 'Income', 'transfer' => 'Transfer'][$kind];

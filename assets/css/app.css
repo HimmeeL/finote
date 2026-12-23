@@ -647,6 +647,8 @@ body.modal-open { overflow: hidden; }
 .toast--warning .ti { color: var(--warning); }
 .toast--info .ti { color: var(--primary); }
 .toast__close { margin-left: auto; border: 0; background: none; color: var(--text-3); cursor: pointer; padding: 0; }
+.toast__act { flex: none; margin-left: auto; font-size: inherit; padding: 0; }
+.toast__act + .toast__close { margin-left: 0; }
 .toast.is-leaving { opacity: 0; transform: translateY(-.5rem); transition: all .2s; }
 
 /* Empty state ----------------------------------------------------------------- */
@@ -730,6 +732,18 @@ body.modal-open { overflow: hidden; }
 .scan strong { color: var(--text); }
 .app-side { align-content: start; }
 /* The Dashboard's "as an app" card (phones, until it is closed) */
+/* What is typed but not saved yet (assets/js/forms.js): the list at the top of the page, and the line in a form */
+.notes { padding: .25rem 0; }
+.notes__row { display: flex; align-items: center; gap: .75rem; padding: .625rem .75rem .625rem 1.125rem; }
+.notes__row + .notes__row { border-top: 1px solid var(--border); }
+.notes__row > .ti { flex: none; font-size: 1.375rem; color: var(--primary); }
+.notes__row.is-refused > .ti { color: var(--expense); }
+.notes__row > div { flex: 1; min-width: 0; line-height: 1.35; }
+.notes__row strong { display: block; font-size: .875rem; overflow-wrap: anywhere; }
+.notes__row span { color: var(--text-2); font-size: .8125rem; }
+.notes__row.is-refused span { color: var(--expense-ink); }
+.notes__row .btn { flex: none; }
+.form-say .link-btn { font-size: inherit; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: .1875rem; }
 .install-hint { display: flex; align-items: center; gap: .75rem; padding: .75rem .5rem .75rem .875rem; }
 .install-hint img { flex: none; width: 2.75rem; height: 2.75rem; }
 .install-hint > div { flex: 1; min-width: 0; line-height: 1.35; }

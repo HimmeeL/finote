@@ -33,18 +33,20 @@ if (is_post()) {
         } elseif (scalar('SELECT COUNT(*) FROM accounts WHERE user_id = ? AND name = ? AND id <> ?', [$uid, $name, $id])) {
             flash('error', t('You already have an account called "{name}".', ['name' => dn($name)]));
         } elseif ($id) {
-            q('UPDATE accounts SET name = ?, type = ?, color = ?, note = ?, initial_balance = ? WHERE id = ? AND user_id = ?',
-                [$name, $type, $color, $note, $initialRp, $id, $uid]);
-            if ($cur !== 'IDR') {
-                q('UPDATE account_currency SET opening = ? WHERE account_id = ? AND user_id = ?', [number_format($initial, 8, '.', ''), $id, $uid]);
-                account_currencies_changed($uid);
-            }
+            save_once(function () use ($name, $type, $color, $note, $initial, $initialRp, $cur, $id, $uid): void {
+                q('UPDATE accounts SET name = ?, type = ?, color = ?, note = ?, initial_balance = ? WHERE id = ? AND user_id = ?',
+                    [$name, $type, $color, $note, $initialRp, $id, $uid]);
+                if ($cur !== 'IDR') {
+                    q('UPDATE account_currency SET opening = ? WHERE account_id = ? AND user_id = ?', [number_format($initial, 8, '.', ''), $id, $uid]);
+                }
+            });
+            account_currencies_changed($uid);
             flash('success', t('Account updated.'));
         } else {
             if ($cur !== 'IDR') {
                 fx_tables_ready();
             }
-            db_transaction(function () use ($uid, $name, $type, $initial, $initialRp, $color, $note, $cur): void {
+            save_once(function () use ($uid, $name, $type, $initial, $initialRp, $color, $note, $cur): void {
                 $newId = insert_id('INSERT INTO accounts (user_id, name, type, initial_balance, color, note) VALUES (?, ?, ?, ?, ?, ?)',
                     [$uid, $name, $type, $initialRp, $color, $note]);
                 if ($cur !== 'IDR') {
@@ -72,7 +74,7 @@ if (is_post()) {
             } elseif (abs($delta) < ($cur === 'IDR' ? 1 : 0.00000001)) {
                 flash('info', t('The balance already matches. Nothing to change.'));
             } else {
-                db_transaction(function () use ($uid, $id, $delta, $deltaRp, $cur, $date): void {
+                save_once(function () use ($uid, $id, $delta, $deltaRp, $cur, $date): void {
                     $txId = insert_id("INSERT INTO transactions (user_id, account_id, type, amount, description, date) VALUES (?, ?, 'adjustment', ?, ?, ?)",
                         [$uid, $id, $cur === 'IDR' ? $delta : round($deltaRp), mb_substr((string) input('note'), 0, 255) ?: 'Balance adjustment', $date]);
                     foreign_amounts_put($uid, 'transaction_id', $txId, [$id => $delta]);
@@ -82,13 +84,13 @@ if (is_post()) {
         }
     } elseif ($action === 'archive' && $acc) {
         $to = $acc['is_archived'] ? 0 : 1;
-        q('UPDATE accounts SET is_archived = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]);
+        save_once(fn () => q('UPDATE accounts SET is_archived = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]));
         flash('success', t($to ? '{name} archived. Its history is kept.' : '{name} is active again.', ['name' => dn($acc['name'])]));
     } elseif ($action === 'delete' && $acc) {
         if (account_has_history($id)) {
             flash('error', t('{name} has history, so it can only be archived.', ['name' => dn($acc['name'])]));
         } else {
-            q('DELETE FROM accounts WHERE id = ? AND user_id = ?', [$id, $uid]);
+            save_once(fn () => q('DELETE FROM accounts WHERE id = ? AND user_id = ?', [$id, $uid]));
             flash('success', t('{name} deleted.', ['name' => dn($acc['name'])]));
         }
     }

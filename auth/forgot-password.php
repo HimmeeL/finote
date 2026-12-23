@@ -33,6 +33,11 @@ $note = static function (string $kind) use ($ip): void {   // counts toward this
 if (is_post()) {
     verify_csrf();
     $action = (string) ($_POST['action'] ?? 'send');
+    if ($canMail && $login === '' && ($action === 'reset' || $action === 'resend')) {
+        // The server restarted while the email was on its way; the form still knows for whom it was.
+        $login = mb_strtolower(trim((string) ($_POST['login'] ?? '')));
+        $step = $login !== '' ? 'code' : 'email';
+    }
 
     if ($action === 'other') {   // "Use another account"
         unset($_SESSION['reset_email'], $_SESSION['reset_sent_at']);
@@ -127,10 +132,10 @@ auth_start(t('Forgot password'));
         <?php endif; ?>
 
         <form method="post" class="form" novalidate>
-            <?= csrf_field() ?><input type="hidden" name="action" value="reset">
+            <?= csrf_field() ?><input type="hidden" name="action" value="reset"><input type="hidden" name="login" value="<?= e($login) ?>">
             <div class="field">
                 <label class="label" for="code"><?= te('Code from the email') ?></label>
-                <input class="input input--code" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required autofocus>
+                <input class="input input--code" type="text" id="code" name="code" value="<?= e($code ?? '') ?>" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required autofocus>
             </div>
             <div class="field">
                 <label class="label" for="password"><?= te('New password') ?></label>
@@ -147,7 +152,7 @@ auth_start(t('Forgot password'));
             <button type="submit" class="btn btn-primary btn-lg btn-block"><?= te('Change password') ?></button>
         </form>
         <div class="auth__row">
-            <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="resend"><button type="submit" class="link-btn"><?= te('Send a new code') ?></button></form>
+            <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="resend"><input type="hidden" name="login" value="<?= e($login) ?>"><button type="submit" class="link-btn"><?= te('Send a new code') ?></button></form>
             <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="other"><button type="submit" class="link-btn"><?= te('Use another account') ?></button></form>
         </div>
         <p class="auth__note"><?= te('No email after a minute? Look in Spam or Promotions.') ?></p>

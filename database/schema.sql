@@ -29,7 +29,7 @@ CREATE DATABASE IF NOT EXISTS finote CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 USE finote;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS hyperliquid_links, foreign_amounts, account_currency, exchange_rates, ai_grants, usernames, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
+DROP TABLE IF EXISTS form_keys, hyperliquid_links, foreign_amounts, account_currency, exchange_rates, ai_grants, usernames, google_accounts, reset_codes, remember_tokens, login_attempts, password_resets, debt_entries, debts, savings_entries,
                      savings_goals, budgets, transactions, transfers, categories, accounts, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -397,6 +397,19 @@ CREATE TABLE hyperliquid_links (
     created_at  DATETIME NOT NULL,
     UNIQUE KEY uq_hl_user (user_id),
     CONSTRAINT fk_hl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Forms that were saved (app/forms.php, also makes this on first use): the form's own key and a hash of
+-- what was in it, so a form that is sent again is not saved again. The row 'notes' holds the key that
+-- locks what is typed but not saved yet on the user's devices.
+CREATE TABLE form_keys (
+    id          INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id     INT UNSIGNED NOT NULL,
+    form_key    VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    detail      VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_fk_form (user_id, form_key),
+    CONSTRAINT fk_fk_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Failed sign-ins, for the brute-force brake (8 per email or IP per 15 minutes).

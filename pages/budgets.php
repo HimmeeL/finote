@@ -26,29 +26,27 @@ if (is_post()) {
                 [$uid, $catId, $old['year'], $old['month'], $id])) {
                 flash('error', t('{category} already has a budget this month.', ['category' => dn($cat['name'])]));
             } else {
-                q('UPDATE budgets SET category_id = ?, amount = ? WHERE id = ? AND user_id = ?', [$catId, $amount, $id, $uid]);
+                save_once(fn () => q('UPDATE budgets SET category_id = ?, amount = ? WHERE id = ? AND user_id = ?', [$catId, $amount, $id, $uid]));
                 flash('success', t('{category} budget set to {amount}.', ['category' => dn($cat['name']), 'amount' => money($amount)]));
             }
         } else {
             $have = scalar('SELECT id FROM budgets WHERE user_id = ? AND category_id = ? AND year = ? AND month = ?', [$uid, $catId, $year, $month]);
-            if ($have) {
-                q('UPDATE budgets SET amount = ? WHERE id = ? AND user_id = ?', [$amount, $have, $uid]);
-            } else {
-                q('INSERT INTO budgets (user_id, category_id, amount, year, month) VALUES (?, ?, ?, ?, ?)', [$uid, $catId, $amount, $year, $month]);
-            }
+            save_once(fn () => $have
+                ? q('UPDATE budgets SET amount = ? WHERE id = ? AND user_id = ?', [$amount, $have, $uid])
+                : q('INSERT INTO budgets (user_id, category_id, amount, year, month) VALUES (?, ?, ?, ?, ?)', [$uid, $catId, $amount, $year, $month]));
             flash('success', t('{category} budget set to {amount}.', ['category' => dn($cat['name']), 'amount' => money($amount)]));
         }
     } elseif ($action === 'delete') {
         $id = input_id('id');
         if (owned('budgets', $id, $uid)) {
-            q('DELETE FROM budgets WHERE id = ? AND user_id = ?', [$id, $uid]);
+            save_once(fn () => q('DELETE FROM budgets WHERE id = ? AND user_id = ?', [$id, $uid]));
             flash('success', t('Budget removed.'));
         }
     } elseif ($action === 'copy') {
         [$py, $pm] = shift_month($year, $month, -1);
-        $n = q(sql_insert_ignore('INSERT INTO budgets (user_id, category_id, amount, year, month)
+        $n = save_once(fn () => q(sql_insert_ignore('INSERT INTO budgets (user_id, category_id, amount, year, month)
                 SELECT user_id, category_id, amount, ' . sql_int('?') . ', ' . sql_int('?') . ' FROM budgets WHERE user_id = ? AND year = ? AND month = ?'),
-            [$year, $month, $uid, $py, $pm])->rowCount();
+            [$year, $month, $uid, $py, $pm])->rowCount());
         flash($n ? 'success' : 'info', $n ? tn($n, 'Copied {n} budget from {month}.', 'Copied {n} budgets from {month}.', ['month' => month_name($pm)])
             : t('Nothing new to copy from {month}.', ['month' => month_name($pm)]));
     }
@@ -77,7 +75,8 @@ $expenseCats = categories_for($uid, 'expense');
 $suggest = array_values(array_filter($expenseCats, fn($c) => !in_array((int) $c['id'], $budgeted, true) && ($avg[(int) $c['id']] ?? 0) > 0));
 $unbudgetedSpend = $monthTotals['expense'] - $bt['spent'];
 
-$actions = '<form method="post" class="inline-form">' . csrf_field() . '<input type="hidden" name="action" value="copy">'
+$here = e(url('pages/budgets.php', ['month' => ym($year, $month)]));   // the month goes along with every form
+$actions = '<form method="post" action="' . $here . '" class="inline-form">' . csrf_field() . '<input type="hidden" name="action" value="copy">'
     . '<button class="btn btn-secondary" type="submit">' . icon('copy') . ' ' . te('Copy last month') . '</button></form>'
     . '<button type="button" class="btn btn-primary" data-open="budget-modal" data-title="' . te('New budget') . '">' . icon('plus') . ' ' . te('New budget') . '</button>';
 page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per category, every month'), 'actions' => $actions]);
@@ -133,7 +132,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
             <div class="row" style="justify-content:flex-end;gap:.25rem">
                 <a class="btn btn-ghost btn-sm" href="<?= url('pages/transactions.php', ['month' => ym($year, $month), 'category' => $b['category_id']]) ?>"><?= icon('list') ?> <?= te('Details') ?></a>
                 <button type="button" class="btn btn-ghost btn-sm" data-open="budget-modal" data-title="<?= te('Edit budget') ?>" data-fill='<?= attr_json(['id' => $b['id'], 'category_id' => $b['category_id'], 'amount' => $b['amount']]) ?>'><?= icon('pencil') ?> <?= te('Edit') ?></button>
-                <form method="post" class="inline-form" data-confirm="<?= te('Remove the {name} budget? Your transactions stay.', ['name' => dn($b['name'])]) ?>">
+                <form method="post" action="<?= $here ?>" class="inline-form" data-confirm="<?= te('Remove the {name} budget? Your transactions stay.', ['name' => dn($b['name'])]) ?>">
                     <?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
                     <button type="submit" class="btn btn-danger-ghost btn-icon btn-sm" aria-label="<?= te('Remove') ?>"><?= icon('trash') ?></button>
                 </form>
@@ -166,7 +165,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
 
 <div class="modal" id="budget-modal" role="dialog" aria-modal="true" aria-labelledby="budget-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
-        <form method="post" class="form">
+        <form method="post" action="<?= $here ?>" class="form">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="id" value="" data-clear>

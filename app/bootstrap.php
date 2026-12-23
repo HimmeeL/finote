@@ -12,7 +12,7 @@ declare(strict_types=1);
 define('FINOTE_ROOT', dirname(__DIR__));
 
 // Finote's version, shown at the bottom of Settings. Raise both with every release: README -> Versions.
-const FINOTE_VERSION = '1.7.0';
+const FINOTE_VERSION = '1.8.0';
 const FINOTE_RELEASED = '2026-12-23';
 // The short address people type on their phone (firebase-link/: it only sends them on to the website).
 const FINOTE_LINK = 'finote-web.web.app';
@@ -59,6 +59,9 @@ function finote_fatal(Throwable $e): void
     }
     while (ob_get_level()) {
         ob_end_clean();
+    }
+    if (function_exists('form_request') && form_request() && !headers_sent()) {
+        form_json($dbDown ? 503 : 500, ['down' => t($dbDown ? 'Finote can\'t reach the database' : 'Something went wrong')]);
     }
     if (!headers_sent()) {
         http_response_code($dbDown ? 503 : 500);
@@ -432,6 +435,9 @@ function finote_on_this_computer(): bool
 function redirect(string $path, array $query = []): never
 {
     $target = preg_match('#^https?://#', $path) ? $path : url($path, $query);
+    if (form_request()) {
+        form_answer($target);
+    }
     header('Location: ' . $target);
     exit;
 }
@@ -441,11 +447,7 @@ function redirect_back(string $fallback = 'pages/dashboard.php'): never
 {
     $ref = $_SERVER['HTTP_REFERER'] ?? '';
     $host = $_SERVER['HTTP_HOST'] ?? '';
-    if ($ref !== '' && parse_url($ref, PHP_URL_HOST) === parse_url('http://' . $host, PHP_URL_HOST)) {
-        header('Location: ' . $ref);
-        exit;
-    }
-    redirect($fallback);
+    redirect($ref !== '' && parse_url($ref, PHP_URL_HOST) === parse_url('http://' . $host, PHP_URL_HOST) ? $ref : $fallback);
 }
 
 // ---------------------------------------------------------------------------
@@ -676,17 +678,32 @@ function csrf_field(): string
 /** Call at the top of every POST handler. */
 function verify_csrf(): void
 {
-    $sent = $_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-    if (!is_string($sent) || !hash_equals(csrf_token(), $sent)) {
+    $sent = $_SERVER['HTTP_X_FINOTE_FORM'] ?? $_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    $good = is_string($sent) && hash_equals(csrf_token(), $sent);
+    if (form_request()) {
+        form_check($good);   // app/forms.php
+        return;
+    }
+    // Signing in (or up) on a page that was open while the server restarted: the server forgot that
+    // page's key. The browser itself says which site a form comes from; no page can fake that header.
+    if (!$good && !uid() && ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'same-origin') {
+        return;
+    }
+    if (!$good) {
         http_response_code(419);
         flash('error', t('Your session expired. Try again.'));
         redirect_back();
     }
 }
 
-/** type: success | error | info | warning */
+/** type: success | info | warning | error ('error' always means: nothing was saved) */
 function flash(string $type, string $message): void
 {
+    if ($type === 'error' && form_request()) {
+        $GLOBALS['__finote_form_errors'][] = $message;   // the page is still there and shows it in its form
+        return;
+    }
+    $GLOBALS['__finote_form_said'] = true;
     $_SESSION['flash'][] = ['type' => $type, 'message' => $message];
 }
 
@@ -768,11 +785,12 @@ function current_user(): ?array
             if ($now - (int) $_SESSION['seen_at'] >= 60) {
                 $_SESSION['seen_at'] = $now;
             }
+            remember_in_use($now);
         }
     }
     if (!$user) {
         unset($_SESSION['user_id'], $_SESSION['auth_fp'], $_SESSION['login_at'], $_SESSION['seen_at'], $_SESSION['remember']);
-        $user = remember_try('remember_resume');   // "Remember me": sign this browser in again
+        $user = remember_try('remember_resume');   // the server restarted, or "Remember me": sign this browser in again
     }
     return $user;
 }
@@ -787,11 +805,7 @@ function refresh_session_auth(int $userId): void
     // "Remember me" tokens made with the old password stop working everywhere; this device gets a new one.
     remember_try(fn () => remember_forget_all($userId));
     remember_try(fn () => ai_forget_all($userId));   // AI apps connect again too
-    if ($remembered) {
-        remember_try(fn () => remember_issue($userId));
-    } else {
-        remember_drop_cookie();
-    }
+    remember_try(fn () => remember_issue($userId, $remembered));
 }
 
 function uid(): int
@@ -803,6 +817,9 @@ function require_login(): array
 {
     $u = current_user();
     if (!$u) {
+        if (form_request()) {
+            form_json(401, ['login' => url('auth/login.php')]);
+        }
         if (!empty($_SERVER['HTTP_REFERER'])) {   // (the app opened while signed out: the sign-in page says it by itself)
             flash('info', t('Sign in to continue.'));
         }
@@ -896,9 +913,7 @@ function login_user(array $user, bool $remember = false): void
     $_SESSION['auth_fp'] = session_fingerprint($id, (string) scalar('SELECT password FROM users WHERE id = ?', [$id]));
     $_SESSION['login_at'] = $_SESSION['seen_at'] = time();
     q('UPDATE users SET last_login_at = ? WHERE id = ?', [now_dt(), $id]);
-    if ($remember) {
-        remember_try(fn () => remember_issue($id));
-    }
+    remember_try(fn () => remember_issue($id, $remember));
 }
 
 function logout_user(): void
@@ -921,6 +936,11 @@ function logout_user(): void
 // the password like a session). Finote is now used by its owner on their own devices, so (their
 // choice, 2026-12-21) a token has no fixed end: using it, at most once a day, moves its end
 // REMEMBER_DAYS days ahead again. Only a device left unused for that long has to sign in again.
+//
+// Without "Remember me" the browser gets a token too, a short one: the website's server restarts
+// after every quiet and forgets who was signed in, and nobody should have to sign in again (with a
+// form half filled in) because of that. It ends exactly like the sign-in it belongs to: when the
+// browser is closed, SESSION_IDLE after the last use, and SESSION_MAX after the start.
 
 /**
  * Remember me is a convenience: if its database work fails, signing in and out still work (the
@@ -982,7 +1002,7 @@ function already_there(PDOException $e): bool
 
 /**
  * Tables added after the first release (remember_tokens, reset_codes, google_accounts, ai_grants, usernames,
- * those for other currencies and hyperliquid_links) make themselves the first time they are needed,
+ * those for other currencies, form_keys and hyperliquid_links) make themselves the first time they are needed,
  * so an existing database needs no manual step. q() on such a table: if it isn't there yet, it is
  * made and the query runs again.
  */
@@ -1244,6 +1264,29 @@ function auto_table_create(string $table): void
                 UNIQUE KEY uq_er_day (currency, day)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             SQL],
+        // Forms that were saved already, so that none is saved twice (app/forms.php), and per account one row
+        // 'notes': the key that locks what is typed but not saved yet on its devices.
+        'form_keys' => $pg ? [<<<'SQL'
+            CREATE TABLE IF NOT EXISTS form_keys (
+                id          INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                form_key    VARCHAR(32) NOT NULL,
+                detail      VARCHAR(64) NULL,
+                created_at  TIMESTAMP NOT NULL,
+                UNIQUE (user_id, form_key)
+            )
+            SQL,
+        ] : [<<<'SQL'
+            CREATE TABLE IF NOT EXISTS form_keys (
+                id          INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+                user_id     INT UNSIGNED NOT NULL,
+                form_key    VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                detail      VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+                created_at  DATETIME NOT NULL,
+                UNIQUE KEY uq_fk_form (user_id, form_key),
+                CONSTRAINT fk_fk_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            SQL],
         // The owner's Hyperliquid wallet (app/hyperliquid.php): its public address and the last balance read.
         'hyperliquid_links' => $pg ? [<<<'SQL'
             CREATE TABLE IF NOT EXISTS hyperliquid_links (
@@ -1295,9 +1338,9 @@ function auto_table_create(string $table): void
 }
 
 /**
- * The form key (CSRF token) of a remembered device. It is made from the secret half of its cookie,
+ * The form key (CSRF token) of a signed-in browser. It is made from the secret half of its cookie,
  * so it is the same again after the server restarted and forgot the session: what was being typed
- * on the phone meanwhile can still be saved. Pages show only this hash; the secret can't be worked
+ * meanwhile can still be saved. Pages show only this hash; the secret can't be worked
  * out from it, and nobody without the secret can make it.
  */
 function remember_form_key(string $validator): string
@@ -1305,29 +1348,43 @@ function remember_form_key(string $validator): string
     return hash_hmac('sha256', 'finote form key', $validator);
 }
 
-/** Give this browser a "Remember me" token for the signed-in user. */
-function remember_issue(int $userId): void
+/** Give this browser a token for the signed-in user. $long: "Remember me", until Sign out; otherwise see above. */
+function remember_issue(int $userId, bool $long): void
 {
     $selector = bin2hex(random_bytes(12));
     $validator = bin2hex(random_bytes(32));
-    $expires = time() + REMEMBER_DAYS * 86400;
+    $expires = time() + ($long ? REMEMBER_DAYS * 86400 : SESSION_MAX);
     $fp = session_fingerprint($userId, (string) scalar('SELECT password FROM users WHERE id = ?', [$userId]));
-    auto_q('remember_tokens', 'INSERT INTO remember_tokens (user_id, selector, validator_hash, fp, expires_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)',
-        [$userId, $selector, hash('sha256', $validator), $fp, date('Y-m-d H:i:s', $expires), now_dt()]);
-    remember_set_cookie($selector . '.' . $validator, $expires);
-    $_SESSION['remember'] = 1;
+    auto_q('remember_tokens', 'INSERT INTO remember_tokens (user_id, selector, validator_hash, fp, expires_at, last_used_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [$userId, $selector, hash('sha256', $validator), $fp, date('Y-m-d H:i:s', $expires), now_dt(), now_dt()]);
+    remember_set_cookie($selector . '.' . $validator, $long ? $expires : 0);
+    $_SESSION['remember'] = $long ? 1 : 0;
+    $_SESSION['token_at'] = time();
     $_SESSION['csrf'] = remember_form_key($validator);
-    // Tidy up: tokens past their date, and any beyond the 10 newest of this account.
+    // Tidy up: tokens past their date, and any beyond the 10 newest of this account (of each kind,
+    // so that signing in on other computers never signs out a phone that is remembered).
     q('DELETE FROM remember_tokens WHERE expires_at < ?', [now_dt()]);
-    $cut = scalar('SELECT id FROM remember_tokens WHERE user_id = ? ORDER BY id DESC LIMIT 1 OFFSET 9', [$userId]);
+    $kind = 'user_id = ? AND expires_at ' . ($long ? '>' : '<=') . ' ?';
+    $day = date('Y-m-d H:i:s', time() + 86400);
+    $cut = scalar("SELECT id FROM remember_tokens WHERE $kind ORDER BY id DESC LIMIT 1 OFFSET 9", [$userId, $day]);
     if ($cut) {
-        q('DELETE FROM remember_tokens WHERE user_id = ? AND id < ?', [$userId, $cut]);
+        q("DELETE FROM remember_tokens WHERE $kind AND id < ?", [$userId, $day, $cut]);
+    }
+}
+
+/** A short token is as old as the last use of its sign-in; that is written down every 10 minutes. */
+function remember_in_use(int $now): void
+{
+    $tok = remember_cookie();
+    if ($tok && ($_SESSION['remember'] ?? 1) === 0 && $now - (int) ($_SESSION['token_at'] ?? 0) >= 600) {
+        $_SESSION['token_at'] = $now;
+        remember_try(fn () => q('UPDATE remember_tokens SET last_used_at = ? WHERE selector = ?', [now_dt(), $tok[0]]));
     }
 }
 
 /**
- * No signed-in session, but maybe a "Remember me" cookie: when its token is good, this browser
- * is signed in again with a new session. Returns the user, or null.
+ * No signed-in session, but maybe a token (the cookie): when it is good, this browser is signed in
+ * again with a new session. Returns the user, or null.
  */
 function remember_resume(): ?array
 {
@@ -1340,15 +1397,17 @@ function remember_resume(): ?array
         return null;
     }
     [$selector, $validator] = $tok;
-    $t = auto_q('remember_tokens', 'SELECT t.id AS token_id, t.user_id, t.validator_hash, t.fp, t.expires_at, t.last_used_at, u.password,
+    $t = auto_q('remember_tokens', 'SELECT t.id AS token_id, t.user_id, t.validator_hash, t.fp, t.expires_at, t.last_used_at, t.created_at AS issued_at, u.password,
                             u.id, u.fullname, u.email, u.theme, u.created_at, u.last_login_at
                      FROM remember_tokens t JOIN users u ON u.id = t.user_id WHERE t.selector = ?', [$selector])->fetch();
     $now = time();
+    $short = $t && strtotime((string) $t['expires_at']) - strtotime((string) $t['issued_at']) <= SESSION_MAX;
     $good = $t
         && hash_equals((string) $t['validator_hash'], hash('sha256', $validator))
         && strtotime((string) $t['expires_at']) > $now
         // never further away than a renewal can put it
         && strtotime((string) $t['expires_at']) <= $now + REMEMBER_DAYS * 86400 + 3600
+        && (!$short || strtotime((string) $t['last_used_at']) >= $now - SESSION_IDLE - 600)
         && hash_equals((string) $t['fp'], session_fingerprint((int) $t['user_id'], (string) $t['password']));
     if (!$good) {
         remember_drop_cookie();
@@ -1357,8 +1416,10 @@ function remember_resume(): ?array
         }
         return null;
     }
-    // In use: once a day the end moves REMEMBER_DAYS days ahead again, in the database and the cookie.
-    if (strtotime((string) ($t['last_used_at'] ?? '')) < $now - 86400) {
+    if ($short) {
+        q('UPDATE remember_tokens SET last_used_at = ? WHERE id = ?', [now_dt(), $t['token_id']]);
+    } elseif (strtotime((string) ($t['last_used_at'] ?? '')) < $now - 86400) {
+        // In use: once a day the end moves REMEMBER_DAYS days ahead again, in the database and the cookie.
         $expires = $now + REMEMBER_DAYS * 86400;
         q('UPDATE remember_tokens SET last_used_at = ?, expires_at = ? WHERE id = ?', [now_dt(), date('Y-m-d H:i:s', $expires), $t['token_id']]);
         remember_set_cookie($selector . '.' . $validator, $expires);
@@ -1366,13 +1427,14 @@ function remember_resume(): ?array
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int) $t['user_id'];
     $_SESSION['auth_fp'] = (string) $t['fp'];
-    $_SESSION['login_at'] = $_SESSION['seen_at'] = $now;
-    $_SESSION['remember'] = 1;
+    $_SESSION['login_at'] = $short ? strtotime((string) $t['issued_at']) : $now;
+    $_SESSION['seen_at'] = $_SESSION['token_at'] = $now;
+    $_SESSION['remember'] = $short ? 0 : 1;
     $_SESSION['csrf'] = remember_form_key($validator);
     return array_intersect_key($t, array_flip(['id', 'fullname', 'email', 'theme', 'created_at', 'last_login_at']));
 }
 
-/** This browser's "Remember me" token stops working and its cookie goes (Sign out, a new sign-in). */
+/** This browser's token stops working and its cookie goes (Sign out, a new sign-in). */
 function remember_forget(): void
 {
     $tok = remember_cookie();
@@ -1389,7 +1451,7 @@ function remember_forget(): void
     }
 }
 
-/** Every "Remember me" token of this account stops working (password changed or reset). */
+/** Every token of this account stops working (password changed or reset). */
 function remember_forget_all(int $userId): void
 {
     try {
@@ -1495,6 +1557,7 @@ const GOAL_ICONS = [
     'device-mobile', 'gift', 'heart', 'diamond', 'beach', 'building-bank', 'target',
 ];
 
+require FINOTE_ROOT . '/app/forms.php';
 require_once FINOTE_ROOT . '/app/http.php';
 require FINOTE_ROOT . '/app/currency.php';
 require FINOTE_ROOT . '/app/hyperliquid.php';

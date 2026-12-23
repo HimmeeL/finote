@@ -25,13 +25,15 @@ if (is_post()) {
         } elseif ($id && !$goal) {
             flash('error', t('That goal no longer exists.'));
         } elseif ($goal) {
-            q('UPDATE savings_goals SET name = ?, target_amount = ?, target_date = ?, kept_in = ?, icon = ?, color = ?, note = ? WHERE id = ? AND user_id = ?',
-                array_merge($fields, [$id, $uid]));
-            refresh_goal_status($uid, $id);
+            save_once(function () use ($fields, $id, $uid): void {
+                q('UPDATE savings_goals SET name = ?, target_amount = ?, target_date = ?, kept_in = ?, icon = ?, color = ?, note = ? WHERE id = ? AND user_id = ?',
+                    array_merge($fields, [$id, $uid]));
+                refresh_goal_status($uid, $id);
+            });
             flash('success', t('Goal updated.'));
         } else {
-            q('INSERT INTO savings_goals (name, target_amount, target_date, kept_in, icon, color, note, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                array_merge($fields, [$uid]));
+            save_once(fn () => q('INSERT INTO savings_goals (name, target_amount, target_date, kept_in, icon, color, note, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                array_merge($fields, [$uid])));
             flash('success', t('Goal "{name}" created. Time to make the first deposit!', ['name' => $name]));
         }
     } elseif ($action === 'entry' && $goal) {
@@ -54,9 +56,11 @@ if (is_post()) {
         } elseif ($type === 'deposit' && $acc && $amount > account_balance($uid, $accId, $date)) {
             flash('error', t('{account} only has {amount} on that date.', ['account' => dn($acc['name']), 'amount' => money(account_balance($uid, $accId, $date))]));
         } else {
-            q('INSERT INTO savings_entries (goal_id, user_id, account_id, type, amount, note, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [$id, $uid, $acc ? $accId : null, $type, $amount, mb_substr((string) input('note'), 0, 255) ?: null, $date]);
-            refresh_goal_status($uid, $id);
+            save_once(function () use ($id, $uid, $acc, $accId, $type, $amount, $date): void {
+                q('INSERT INTO savings_entries (goal_id, user_id, account_id, type, amount, note, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [$id, $uid, $acc ? $accId : null, $type, $amount, mb_substr((string) input('note'), 0, 255) ?: null, $date]);
+                refresh_goal_status($uid, $id);
+            });
             $g = goals_with_progress($uid);
             $g = array_values(array_filter($g, fn($x) => (int) $x['id'] === $id))[0] ?? null;
             if ($g && $g['status'] === 'completed' && $type === 'deposit') {
@@ -76,24 +80,28 @@ if (is_post()) {
             flash('error', t('Part of this deposit was already withdrawn. Delete the withdrawal first.'));
             $back = ['goal' => $en['goal_id']];
         } elseif ($en) {
-            q('DELETE FROM savings_entries WHERE id = ? AND user_id = ?', [$eid, $uid]);
-            refresh_goal_status($uid, (int) $en['goal_id']);
+            save_once(function () use ($eid, $uid, $en): void {
+                q('DELETE FROM savings_entries WHERE id = ? AND user_id = ?', [$eid, $uid]);
+                refresh_goal_status($uid, (int) $en['goal_id']);
+            });
             flash('success', t('Entry deleted.'));
             $back = ['goal' => $en['goal_id']];
         }
     } elseif ($action === 'archive' && $goal) {
         $to = $goal['status'] === 'archived' ? 'active' : 'archived';
-        q('UPDATE savings_goals SET status = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]);
-        if ($to === 'active') {
-            refresh_goal_status($uid, $id);
-        }
+        save_once(function () use ($to, $id, $uid): void {
+            q('UPDATE savings_goals SET status = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]);
+            if ($to === 'active') {
+                refresh_goal_status($uid, $id);
+            }
+        });
         flash('success', t($to === 'archived' ? 'Goal archived.' : 'Goal restored.'));
     } elseif ($action === 'delete' && $goal) {
         $saved = goal_balances($uid)[$id] ?? 0;
         if ($saved > 0) {
             flash('error', t('Withdraw the {amount} in this goal before deleting it, or archive it instead.', ['amount' => money($saved)]));
         } else {
-            q('DELETE FROM savings_goals WHERE id = ? AND user_id = ?', [$id, $uid]);
+            save_once(fn () => q('DELETE FROM savings_goals WHERE id = ? AND user_id = ?', [$id, $uid]));
             flash('success', t('Goal deleted.'));
         }
     }

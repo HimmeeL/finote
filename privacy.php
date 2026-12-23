@@ -31,6 +31,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                 <li><strong>Catatan keamanan:</strong> saat ada yang mencoba masuk, membuat akun, atau mereset kata
                     sandi, Finote mencatat email atau username yang diketik, alamat jaringan (IP), dan waktunya, untuk mencegah orang
                     menebak-nebak kata sandi. Catatan ini dihapus setelah satu hari.</li>
+                <li><strong>Formulir yang disimpan:</strong> supaya tidak ada yang tersimpan dobel, Finote mencatat nomor acak
+                    dan hash dari tiap formulir yang kamu simpan. Catatan lama dibersihkan sendiri.</li>
                 <li><strong>Unduhan aplikasi Windows:</strong> Finote mencatat nomor akunmu dan waktunya, supaya jatah
                     unduhan server tidak habis. Catatan ini dihapus setelah bulan itu berakhir.</li>
                 <li><strong>Reset kata sandi:</strong> kode 6 digit hanya disimpan sebagai hash dan hanya bisa dipakai
@@ -42,12 +44,21 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             </ul>
 
             <h2>Cookie</h2>
-            <p>Satu cookie menjaga kamu tetap masuk. Cookie kedua hanya dipasang kalau kamu mencentang “Tetap masuk”;
-                cookie ini membuatmu tetap masuk sampai kamu keluar, dan Finote hanya menyimpan hash-nya. Cookie ketiga mengingat bahasa yang kamu
-                pilih, kalau kamu memilihnya. Tidak ada cookie iklan atau pelacakan.</p>
+            <p>Dua cookie menjaga kamu tetap masuk: satu untuk kunjungan ini, dan satu lagi supaya kamu tidak harus masuk
+                ulang saat server Finote dimulai ulang. Keduanya hilang saat browser ditutup, kecuali kalau kamu mencentang
+                “Tetap masuk”: cookie yang kedua lalu membuatmu tetap masuk sampai kamu keluar. Finote hanya menyimpan
+                hash-nya. Cookie ketiga mengingat bahasa yang kamu pilih, kalau kamu memilihnya. Tidak ada cookie iklan
+                atau pelacakan.</p>
+
+            <h2>Yang ada di perangkatmu</h2>
             <p>Finote sebagai aplikasi di HP atau komputer adalah website yang sama di jendelanya sendiri. Yang tersimpan
                 di perangkatmu hanya hal kecil: bahasa, tampilan terang atau gelap, ukuran jendela, dan apakah ajakan
-                memasang sudah ditutup. Catatan dan angkamu tidak disimpan di sana.</p>
+                memasang sudah ditutup.</p>
+            <p>Yang kamu ketik tetapi belum tersimpan di Finote juga ditaruh di perangkatmu, supaya tidak hilang saat sinyal
+                putus atau halaman tertutup. Isinya terkunci: hanya bisa dibaca selama kamu masuk di perangkat itu, dan
+                dihapus begitu tersimpan atau kamu buang. Kata sandi tidak pernah ikut disimpan. Kalau kamu memilih “Tetap
+                masuk”, nama akun dan kategorimu juga ada di sana, supaya kamu bisa mencatat tanpa koneksi. Catatan dan angka
+                yang sudah tersimpan hanya ada di server.</p>
 
             <h2>Tempat datamu disimpan</h2>
             <p>Aplikasi berjalan di Render dan databasenya di Supabase, keduanya di Singapura. Font berasal dari
@@ -86,6 +97,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                 <li><strong>Security records:</strong> when someone tries to sign in, create an account or reset a
                     password, Finote notes the email or username typed, the network (IP) address and the time, to stop password
                     guessing. These notes are removed after one day.</li>
+                <li><strong>Saved forms:</strong> so that nothing is saved twice, Finote notes a random number and a hash of
+                    each form you save. Old notes are cleaned up by themselves.</li>
                 <li><strong>Downloads of the Windows app:</strong> Finote notes your account number and the time, so that
                     the server's allowance for downloads lasts. These notes are removed once the month is over.</li>
                 <li><strong>Password reset:</strong> the 6-digit code is stored only as a hash and works once, for
@@ -97,12 +110,20 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             </ul>
 
             <h2>Cookies</h2>
-            <p>One cookie keeps you signed in. A second one is set only when you tick “Keep me signed in”; it keeps
-                you signed in until you sign out, and Finote stores only a hash of it. A third one remembers the language you picked, if you
-                pick one. There are no advertising or tracking cookies.</p>
+            <p>Two cookies keep you signed in: one for this visit, and one so that you don't have to sign in again when
+                Finote's server restarts. Both go when you close the browser, unless you tick “Keep me signed in”: the
+                second one then keeps you signed in until you sign out. Finote stores only a hash of it. A third one
+                remembers the language you picked, if you pick one. There are no advertising or tracking cookies.</p>
+
+            <h2>What is on your device</h2>
             <p>Finote as an app on your phone or computer is the same website in a window of its own. Your device keeps
                 only small things: the language, light or dark, the window's size, and whether the card about installing
-                was closed. Your records and figures are not stored there.</p>
+                was closed.</p>
+            <p>What you typed but is not saved in Finote yet is put on your device as well, so that it isn't lost when the
+                signal drops or the page closes. It is locked: it can only be read while you are signed in on that device,
+                and it is deleted as soon as it is saved or you throw it away. Passwords are never kept. If you chose “Keep me
+                signed in”, the names of your accounts and categories are there too, so that you can write something down
+                without a connection. Records and figures that are saved are only on the server.</p>
 
             <h2>Where your data lives</h2>
             <p>The app runs on Render and the database on Supabase, both in Singapore. Fonts come from Google

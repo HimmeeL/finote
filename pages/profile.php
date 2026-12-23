@@ -32,7 +32,7 @@ if (is_post()) {
             flash('error', t('Another account already uses that email.'));
         } else {
             try {
-                db_transaction(function () use ($name, $username, $had, $email, $uid): void {
+                save_once(function () use ($name, $username, $had, $email, $uid): void {
                     q('UPDATE users SET fullname = ?, email = ? WHERE id = ?', [$name, $email, $uid]);
                     if ($username !== $had) {
                         username_save($uid, $username);
@@ -79,10 +79,10 @@ if (is_post()) {
             flash('error', t('You already have a category called "{name}".', ['name' => dn($name)]));
         } elseif ($cat) {
             // the type of an existing category is kept so old transactions stay consistent
-            q('UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ? AND user_id = ?', [$name, $icon, $color, $id, $uid]);
+            save_once(fn () => q('UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ? AND user_id = ?', [$name, $icon, $color, $id, $uid]));
             flash('success', t('Category updated.'));
         } else {
-            q('INSERT INTO categories (user_id, name, type, icon, color) VALUES (?, ?, ?, ?, ?)', [$uid, $name, $type, $icon, $color]);
+            save_once(fn () => q('INSERT INTO categories (user_id, name, type, icon, color) VALUES (?, ?, ?, ?, ?)', [$uid, $name, $type, $icon, $color]));
             flash('success', t('Category "{name}" added.', ['name' => dn($name)]));
         }
     } elseif ($action === 'delete_category') {
@@ -91,7 +91,7 @@ if (is_post()) {
             flash('error', t('This category is used by transfer fees and cannot be deleted.'));
         } elseif ($cat) {
             $n = (int) scalar('SELECT COUNT(*) FROM transactions WHERE category_id = ?', [$cat['id']]);
-            q('DELETE FROM categories WHERE id = ? AND user_id = ?', [$cat['id'], $uid]);
+            save_once(fn () => q('DELETE FROM categories WHERE id = ? AND user_id = ?', [$cat['id'], $uid]));
             flash('success', $n ? tn($n, 'Category deleted. {n} transaction is now uncategorized.', 'Category deleted. {n} transactions are now uncategorized.') : t('Category deleted.'));
         }
     } elseif ($action === 'delete_account') {
@@ -175,7 +175,7 @@ $sharedSite = $mcpUrl !== ai_mcp_url();   // a copy on a laptop, showing the web
 page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories, security and apps'), 'google_font' => $gReady]);
 ?>
 <?php if ($gReady): /* the Google buttons below submit this form */ ?>
-<form method="post" id="google-form" hidden><?= csrf_field() ?><input type="hidden" name="action" value="google"><input type="hidden" name="tab" value="<?= e($tab) ?>"></form>
+<form method="post" id="google-form" data-native hidden><?= csrf_field() ?><input type="hidden" name="action" value="google"><input type="hidden" name="tab" value="<?= e($tab) ?>"></form>
 <?php endif; ?>
 <nav class="tabs" aria-label="<?= te('Settings sections') ?>">
     <a class="tab<?= $tab === 'profile' ? ' is-active' : '' ?>" href="?tab=profile"><?= icon('user') ?> <?= te('Profile') ?></a>
@@ -190,7 +190,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
     <div class="grid grid-main">
         <div class="card">
             <div class="card__head"><h2 class="card__title"><?= icon('user') ?> <?= te('Profile') ?></h2></div>
-            <form method="post" class="card__body form">
+            <form method="post" class="card__body form" data-note="profile" data-title="<?= te('Profile') ?>">
                 <?= csrf_field() ?><input type="hidden" name="action" value="profile">
                 <div class="row"><span class="avatar avatar--lg"><?= e(initials($user['fullname'])) ?></span>
                     <div><strong class="text-lg"><?= e($user['fullname']) ?></strong><div class="text-sm text-3"><?= te('Member since {date}', ['date' => fmt_date($user['created_at'])]) ?></div></div></div>
@@ -386,7 +386,8 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 <div class="card__head"><h2 class="card__title"><?= icon('info-circle') ?> <?= te('Good to know') ?></h2></div>
                 <ul class="card__body consent__list">
                     <li><?= icon('login-2') ?><span><?= te('Sign in once. The app stays signed in until you sign out.') ?></span></li>
-                    <li><?= icon('cloud-lock') ?><span><?= te('Your notes are on the server, not on the device. A lost phone or laptop loses nothing, but the app needs the internet.') ?></span></li>
+                    <li><?= icon('cloud-lock') ?><span><?= te('Your notes are on the server, not on the device, so a lost phone or laptop loses nothing.') ?></span></li>
+                    <li><?= icon('cloud-up') ?><span><?= te('No connection? Write it down anyway: it is kept on this device and saved by itself once you are connected again.') ?></span></li>
                     <li><?= icon('moon') ?><span><?= te('After a quiet while the server needs up to a minute to wake up. The app waits for it and then goes on by itself.') ?></span></li>
                 </ul>
             </div>

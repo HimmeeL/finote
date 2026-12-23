@@ -30,9 +30,11 @@ if (is_post()) {
         } elseif ($kind === 'payment' && $amount > $d['remaining']) {
             flash('error', t('Only {amount} is left. Enter that amount or less.', ['amount' => money($d['remaining'])]));
         } else {
-            q('INSERT INTO debt_entries (debt_id, user_id, kind, amount, account_id, note, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [$id, $uid, $kind, $amount, $acc ? $accId : null, mb_substr((string) input('note'), 0, 255) ?: null, $date]);
-            refresh_debt_status($uid, $id);
+            save_once(function () use ($id, $uid, $kind, $amount, $acc, $accId, $date): void {
+                q('INSERT INTO debt_entries (debt_id, user_id, kind, amount, account_id, note, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [$id, $uid, $kind, $amount, $acc ? $accId : null, mb_substr((string) input('note'), 0, 255) ?: null, $date]);
+                refresh_debt_status($uid, $id);
+            });
             $after = debt_with_balance($uid, $id);
             flash('success', $after['status'] === 'settled' ? t('All settled! 🎉') : t('{amount} recorded. {left} left.', ['amount' => money($amount), 'left' => money($after['remaining'])]));
         }
@@ -44,8 +46,10 @@ if (is_post()) {
             } elseif ($en['kind'] !== 'payment' && $d['total'] - (float) $en['amount'] < $d['paid']) {
                 flash('error', t('More than that has already been paid. Delete the payment first.'));
             } else {
-                q('DELETE FROM debt_entries WHERE id = ? AND user_id = ?', [$en['id'], $uid]);
-                refresh_debt_status($uid, $id);
+                save_once(function () use ($en, $uid, $id): void {
+                    q('DELETE FROM debt_entries WHERE id = ? AND user_id = ?', [$en['id'], $uid]);
+                    refresh_debt_status($uid, $id);
+                });
                 flash('success', t('Entry deleted.'));
             }
         }
@@ -54,19 +58,21 @@ if (is_post()) {
         if ($person === '') {
             flash('error', t('Enter a name.'));
         } else {
-            q('UPDATE debts SET person_name = ?, description = ?, due_date = ? WHERE id = ? AND user_id = ?',
-                [$person, mb_substr((string) input('description'), 0, 255) ?: null, valid_date(input('due_date')) ? input('due_date') : null, $id, $uid]);
+            save_once(fn () => q('UPDATE debts SET person_name = ?, description = ?, due_date = ? WHERE id = ? AND user_id = ?',
+                [$person, mb_substr((string) input('description'), 0, 255) ?: null, valid_date(input('due_date')) ? input('due_date') : null, $id, $uid]));
             flash('success', t('Details updated.'));
         }
     } elseif ($action === 'cancel') {
         $to = $d['status'] === 'cancelled' ? 'active' : 'cancelled';
-        q('UPDATE debts SET status = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]);
-        if ($to === 'active') {
-            refresh_debt_status($uid, $id);
-        }
+        save_once(function () use ($to, $id, $uid): void {
+            q('UPDATE debts SET status = ? WHERE id = ? AND user_id = ?', [$to, $id, $uid]);
+            if ($to === 'active') {
+                refresh_debt_status($uid, $id);
+            }
+        });
         flash('success', t($to === 'cancelled' ? 'Marked as cancelled (forgiven). It no longer counts as outstanding.' : 'Record is active again.'));
     } elseif ($action === 'delete') {
-        q('DELETE FROM debts WHERE id = ? AND user_id = ?', [$id, $uid]);
+        save_once(fn () => q('DELETE FROM debts WHERE id = ? AND user_id = ?', [$id, $uid]));
         flash('success', t('Record deleted. Account balances were recalculated.'));
         redirect('pages/debts.php', ['tab' => $d['type']]);
     }

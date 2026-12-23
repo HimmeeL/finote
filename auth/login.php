@@ -64,6 +64,7 @@ auth_start(t('Sign in'), ['google_font' => $google]);
             <p class="auth__sub"><?= te('Sign in to continue to Finote.') ?></p>
         </div>
 
+        <div class="callout callout--income" role="status" data-notes-wait hidden><i class="ti ti-shield-check"></i><span><?= te('What you typed is safe on this device. Sign in and Finote goes on with it.') ?></span></div>
         <?php if ($error): ?>
             <div class="callout callout--expense" role="alert"><i class="ti ti-alert-circle"></i><span><?= e($error) ?></span></div>
         <?php elseif ($pending): ?>

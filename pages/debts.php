@@ -21,7 +21,7 @@ if (is_post()) {
     } elseif ($accId && account_currency($uid, $accId) !== 'IDR') {
         flash('error', t('Savings and debts are in rupiah, so choose a rupiah account.'));
     } else {
-        $newId = db_transaction(function () use ($uid, $type, $person, $amount, $date, $due, $acc, $accId) {
+        $newId = save_once(function () use ($uid, $type, $person, $amount, $date, $due, $acc, $accId) {
             $id = insert_id('INSERT INTO debts (user_id, type, person_name, description, due_date) VALUES (?, ?, ?, ?, ?)',
                 [$uid, $type, $person, mb_substr((string) input('description'), 0, 255) ?: null, $due]);
             q("INSERT INTO debt_entries (debt_id, user_id, kind, amount, account_id, date) VALUES (?, ?, 'principal', ?, ?, ?)",

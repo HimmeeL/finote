@@ -6,6 +6,10 @@
        resets its form, then fills fields by name (input/select/textarea/radio/checkbox).
        data-title replaces the text of [data-modal-title] inside the modal.
    - [data-close]                       closes the nearest modal
+   - <form method="post">               on the app's pages forms.js sends it. What is typed in a modal's form is kept
+                                          on the device until it is saved (never a password).
+                                          data-note="name": the same for a form on the page itself.
+                                          data-native: sent by the browser itself (it leads to another website)
    - <form data-confirm="Delete this?" data-confirm-label="Delete" data-confirm-tone="danger|primary">
        or the same on one submit button of a form
    - <input data-money>                 live thousand separators (1.250.000); with data-cur="USDC" also
@@ -34,7 +38,7 @@
     // (asked again each time: a window that just opened may learn it only after its first page loaded).
     const OWN_WINDOW = window.matchMedia('(display-mode: standalone)');
     const asApp = () => OWN_WINDOW.matches || navigator.standalone === true || document.documentElement.matches('[data-app]');
-    // Small choices of this device (never figures or names); a browser may refuse to keep them
+    // Small choices of this device (what is typed but not saved yet: forms.js); a browser may refuse to keep them
     const kept = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
     const keep = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* then not */ } };
 
@@ -185,8 +189,11 @@
 
     // ---- Toasts ----------------------------------------------------------------
     const TOAST_ICONS = { success: 'circle-check', error: 'alert-circle', warning: 'alert-triangle', info: 'info-circle' };
-    /** A message at the top; it leaves by itself, or (stay) when the function returned is called. */
-    function toast(type, message, stay) {
+    /**
+     * A message at the top; it leaves by itself, or (stay) when the function returned is called.
+     * act: { label, run } puts a button in it.
+     */
+    function toast(type, message, stay, act) {
         const stack = $('#toast-stack');
         if (!stack) return () => {};
         const el = document.createElement('div');
@@ -197,8 +204,16 @@
         el.querySelector('span').textContent = message;
         const close = () => { el.classList.add('is-leaving'); setTimeout(() => el.remove(), 200); };
         el.querySelector('.toast__close').addEventListener('click', close);
+        if (act) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'link-btn toast__act';
+            b.textContent = act.label;
+            b.addEventListener('click', () => { close(); act.run(); });
+            el.querySelector('span').after(b);
+        }
         stack.appendChild(el);
-        if (!stay) setTimeout(close, type === 'error' ? 7000 : 4500);
+        if (!stay) setTimeout(close, act ? 9000 : Math.max(type === 'error' ? 7000 : 4500, message.length * 65));   // time to read it
         return close;
     }
 
@@ -228,7 +243,7 @@
         $$('[data-when-edit]', modal).forEach((el) => { el.hidden = making; });
         modal.hidden = false;
         document.body.classList.add('modal-open');
-        onBack(modal, () => closeModal(modal));
+        onBack(modal, () => closeModal(modal, 'away'));
         modal.dispatchEvent(new CustomEvent('modal:open', { detail: { trigger } }));
         // Phones: a first field that is already filled in (changing something) stays without the
         // focus, so the keyboard doesn't cover the form before the user has seen it.
@@ -237,12 +252,13 @@
         box.tabIndex = -1;
         setTimeout(() => (first && !(TOUCH && first.value) ? first : box).focus({ preventScroll: true }), 30);
     }
-    function closeModal(modal) {
+    /** how: 'cancel' (Cancel, X), 'away' (a tap next to it, Esc, back) or nothing (closed by a script). */
+    function closeModal(modal, how) {
         if (!modal || modal.hidden) return;
         modal.hidden = true;
         offBack(modal);
         if (!$$('.modal').some((m) => !m.hidden)) document.body.classList.remove('modal-open');
-        modal.dispatchEvent(new CustomEvent('modal:close'));
+        modal.dispatchEvent(new CustomEvent('modal:close', { detail: { how: how || '' } }));
         cameFrom.get(modal)?.focus?.({ preventScroll: true });
     }
 
@@ -299,15 +315,15 @@
         const closer = e.target.closest('[data-close]');
         if (closer) {
             e.preventDefault();
-            closeModal(closer.closest('.modal'));
+            closeModal(closer.closest('.modal'), 'cancel');
             return;
         }
-        if (e.target.classList?.contains('modal')) closeModal(e.target);
+        if (e.target.classList?.contains('modal')) closeModal(e.target, 'away');
     });
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && !watchers.size) {   // a CloseWatcher hears Esc too
             const open = $$('.modal').filter((m) => !m.hidden).pop();
-            if (open) closeModal(open);
+            if (open) closeModal(open, 'away');
             closeDropdowns();
             closeSidebar();
         }
@@ -343,32 +359,47 @@
     ['input', 'change'].forEach((type) => document.addEventListener(type, (e) => noError(e.target)));
 
     // ---- Confirm dialog for destructive forms -------------------------------
-    let pending = null;   // { form, button }: sent again after a yes
+    let onYes = null;
+    /** ask: { confirm (the question), confirmLabel, confirmTone, confirmTitle }, like a form's data- attributes. */
+    function confirmFirst(ask, yes) {
+        onYes = yes;
+        const m = $('#confirm-modal');
+        $('[data-confirm-text]', m).textContent = ask.confirm;
+        const title = ask.confirmTitle || t(ask.confirmTone === 'primary' ? 'Please confirm' : 'Are you sure?');
+        $('#confirm-title', m).textContent = title;
+        const ok = $('[data-confirm-ok]', m);
+        ok.textContent = ask.confirmLabel || t('Delete');
+        ok.className = 'btn ' + (ask.confirmTone === 'primary' ? 'btn-primary' : 'btn-danger');
+        $('.confirm__icon', m).className = 'confirm__icon' + (ask.confirmTone === 'primary' ? ' is-primary' : '');
+        openModal(m);
+    }
     document.addEventListener('submit', (e) => {
         const form = e.target;
-        const ask = (e.submitter?.dataset.confirm ? e.submitter : form).dataset;
+        const button = e.submitter;
+        const ask = (button?.dataset.confirm ? button : form).dataset;
         if (ask.confirm && !form.dataset.confirmed) {
             e.preventDefault();
-            pending = { form, button: e.submitter };
-            const m = $('#confirm-modal');
-            $('[data-confirm-text]', m).textContent = ask.confirm;
-            const title = ask.confirmTitle || t(ask.confirmTone === 'primary' ? 'Please confirm' : 'Are you sure?');
-            $('#confirm-title', m).textContent = title;
-            const ok = $('[data-confirm-ok]', m);
-            ok.textContent = ask.confirmLabel || t('Delete');
-            ok.className = 'btn ' + (ask.confirmTone === 'primary' ? 'btn-primary' : 'btn-danger');
-            $('.confirm__icon', m).className = 'confirm__icon' + (ask.confirmTone === 'primary' ? ' is-primary' : '');
-            openModal(m);
+            confirmFirst(ask, () => { form.dataset.confirmed = '1'; send(form, button); });   // sent again after a yes
             return;
         }
         if (form.method.toLowerCase() !== 'post' || e.defaultPrevented) return;
-        if (quiet()) {   // nothing heard from the server for a while: is it there?
+        if (window.Finote.save && !form.matches('[data-native]')) {   // forms.js, on the app's pages
             e.preventDefault();
-            sendWhenAwake(form, e.submitter);
+            delete form.dataset.confirmed;
+            window.Finote.save(form, button);
+            return;
+        }
+        // Signing in or up, or nothing heard from the server for a while: is it there at all? What was
+        // typed would be gone with the browser's own error page.
+        const sure = form.dataset.sure;
+        delete form.dataset.sure;
+        if (!sure && (quiet() || document.body.matches('.auth-body'))) {
+            e.preventDefault();
+            sendWhenAwake(form, button);
             return;
         }
         // Prevent double submits (money must never be posted twice).
-        const btn = e.submitter || $('[type="submit"]', form);
+        const btn = button || $('[type="submit"]', form);
         if (btn) setTimeout(() => busy(btn, true), 0);
     }, true);
     function busy(btn, on) {
@@ -380,19 +411,19 @@
         if (form.requestSubmit) form.requestSubmit(button?.form === form ? button : undefined); else form.submit();
     }
     $('#confirm-modal [data-confirm-ok]')?.addEventListener('click', () => {
-        if (!pending) return;
-        const { form, button } = pending;
-        pending = null;
-        form.dataset.confirmed = '1';
+        const yes = onYes;
+        onYes = null;
+        if (!yes) return;
         closeModal($('#confirm-modal'));
-        send(form, button);
+        yes();
     });
 
     // ---- The server may be asleep ----------------------------------------------
     // Render's free plan stops the website after 15 minutes without visitors and needs up to a
     // minute to start it again. For pages the service worker (sw.js) shows a waiting screen. A form
     // sent to a sleeping server would be lost, though. So after a quiet while Finote first wakes the
-    // server and then sends the form; until then what was typed stays on the screen.
+    // server and then sends the form; until then what was typed stays on the screen (here for signing
+    // in and up; for the app's own forms see forms.js).
     const QUIET = 10 * 60000;
     let heard = Date.now();   // when the server last answered this page
     let waking = null;        // the wake-up under way
@@ -444,7 +475,7 @@
         const held = form.dataset.held;   // gone when the dialog was closed meanwhile
         delete form.dataset.held;
         if (!held) return;
-        if (awake) { send(form, button); return; }
+        if (awake) { form.dataset.sure = '1'; send(form, button); return; }
         delete form.dataset.confirmed;
         toast('error', t(navigator.onLine === false ? 'You are offline. Nothing was sent; what you typed is still here.'
             : 'Finote does not answer. Nothing was sent; what you typed is still here. Try again in a moment.'));
@@ -716,6 +747,7 @@
         const got = chip && chip.closest('.field').querySelector('input[data-money]');
         if (!got) return;
         got.value = plain(Number(chip.dataset.useRate), curOf(got));
+        got.dispatchEvent(new Event('input', { bubbles: true }));
         got.focus();
     });
     document.addEventListener('modal:open', (e) => {
@@ -728,6 +760,7 @@
         if (!chip) return;
         const input = chip.closest('.field').querySelector('input[data-money]');
         input.value = nf.format(parseRp(input.value) + parseInt(chip.dataset.quickAmount, 10));
+        input.dispatchEvent(new Event('input', { bubbles: true }));
         input.focus();
     });
 
@@ -863,8 +896,9 @@
     // While the mouse rests on a link to another page (on a phone: as soon as a finger touches it), the
     // browser already asks the server for that page, so after the click it only has to show it. Opening
     // a page never changes anything (the language links do, so not those). What was asked for ahead is
-    // dropped together with this page, so also after every saved form; and after half a minute, because
-    // an AI app or another device may have added something meanwhile.
+    // dropped together with this page, after every saved form (forgetAhead), and after half a minute,
+    // because an AI app or another device may have added something meanwhile.
+    let forgetAhead = () => {};
     if (document.body.matches('.app-body') && !navigator.connection?.saveData && window.HTMLScriptElement.supports?.('speculationrules')) {
         let rules = null;
         let since = 0;
@@ -884,6 +918,7 @@
             }] });
             setTimeout(() => document.head.append(rules), 0);   // ... but not when the new ones are there at once
         };
+        forgetAhead = () => { rules?.remove(); rules = null; };
         renew(0);
         const onLink = (kind, age) => document.addEventListener(kind, (e) => { if (e.target.closest?.('a[href]')) renew(age); }, { capture: true, passive: true });
         onLink('pointerover', 20000);
@@ -933,7 +968,7 @@
         openModal(form, $('.fab'));
     }
     window.addEventListener('hashchange', openAdd);
-    openAdd();
+    document.addEventListener('DOMContentLoaded', openAdd);   // or earlier: forms.js calls it as soon as it is ready
 
     // For the service worker's screens (sw.js), which have no page to look these up in.
     keep('finote-lang', document.documentElement.lang);
@@ -945,5 +980,6 @@
     // ---- Flash messages from PHP ---------------------------------------------
     (window.FINOTE_FLASH || []).forEach((f) => toast(f.type, f.message));
 
-    window.Finote = { toast, rp, rpShort, money, figure, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$ };
+    window.Finote = { toast, rp, rpShort, money, figure, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$,
+        openAdd, busy, confirmFirst, wake, quiet, asApp, loadingLine, heard: (yes) => { heard = yes ? Date.now() : 0; }, forgetAhead: () => forgetAhead() };
 })();

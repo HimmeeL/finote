@@ -63,7 +63,12 @@ function html_head(string $title, array $opts = []): void
     <meta name="theme-color" content="<?= $theme === 'dark' ? '#0D1411' : '#DCEBE3' ?>">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="base-url" content="<?= e(base_url()) ?>">
-    <?php if (!empty($opts['currencies'])): ?><meta name="currencies" content="<?= attr_json(array_map(fn ($c) => [$c['min'], $c['max'], $c['input']], CURRENCIES)) ?>"><?php endif; ?>
+    <?php if (!empty($opts['app'])): /* the last three are for assets/js/forms.js, see app/forms.php */ ?>
+    <meta name="currencies" content="<?= attr_json(array_map(fn ($c) => [$c['min'], $c['max'], $c['input']], CURRENCIES)) ?>">
+    <meta name="who" content="<?= who() ?>">
+    <meta name="note-key" content="<?= e(note_key()) ?>">
+    <?php if (!empty($_SESSION['remember'])): ?><meta name="remembered" content="1"><?php endif; ?>
+    <?php endif; ?>
     <title><?= e($title) ?> · Finote</title>
     <link rel="icon" href="<?= asset('images/favicon.svg') ?>" type="image/svg+xml">
     <link rel="apple-touch-icon" href="<?= asset('images/app/apple-touch-icon.png') ?>">
@@ -100,7 +105,7 @@ function page_start(string $title, string $active = '', array $opts = []): void
     $overdue = $user ? (int) scalar("SELECT COUNT(*) FROM debts WHERE user_id = ? AND status = 'active' AND due_date < ?", [$user['id'], today()]) : 0;
     $tips = money_tips();
     $tip = $tips[(int) date('z') % count($tips)];
-    html_head($title, $opts + ['theme' => $user['theme'] ?? 'light', 'currencies' => true]);
+    html_head($title, $opts + ['theme' => $user['theme'] ?? 'light', 'app' => true]);
     ?>
 <body class="app-body">
 <div class="app">
@@ -174,6 +179,7 @@ function page_end(array $opts = []): void
     <?php render_shared_overlays(); ?>
     <?php if (!empty($opts['charts'])): ?><script src="<?= CDN_CHARTS ?>" integrity="<?= CDN_CHARTS_SRI ?>" crossorigin="anonymous"></script><?php endif; ?>
 <script src="<?= asset('js/app.js') ?>"></script>
+<script src="<?= asset('js/forms.js') ?>"></script>
 <?php if (!empty($opts['charts'])): ?><script src="<?= asset('js/charts.js') ?>"></script><?php endif; ?>
 <?php foreach ($opts['scripts'] ?? [] as $js): ?>
 <script src="<?= asset($js) ?>"></script>
@@ -360,6 +366,7 @@ function auth_end(bool $privacyLink = true): void
 </main>
     <?php render_shared_overlays(); ?>
 <script src="<?= asset('js/app.js') ?>"></script>
+<script src="<?= asset('js/forms.js') ?>"></script>
 </body>
 </html>
     <?php

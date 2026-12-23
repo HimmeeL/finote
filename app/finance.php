@@ -875,7 +875,9 @@ function check_money_entry(int $uid, array $in): array
     // The record being edited must be ours
     if (!$err && $id) {
         $old = owned('transactions', $id, $uid);
-        if (!$old || $old['transfer_id'] || $old['type'] === 'adjustment') {
+        if (!$old) {
+            $err = t('That entry no longer exists.');
+        } elseif ($old['transfer_id'] || $old['type'] === 'adjustment') {
             $err = t('That transaction cannot be edited here.');
         }
     }
