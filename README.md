@@ -2,6 +2,11 @@
 
 Team Deadliners · native PHP 8, no framework · PostgreSQL on Supabase (or MySQL 8 on Laragon).
 
+Final project for *Penerapan Kecerdasan Buatan* (Applied AI), Universitas Internasional Batam, odd semester
+2026/2027, by the group **Huawei**. The first version was made by Team Deadliners in semester 3, and the website
+still carries that name. The plan is in `plan.md`, the rules for the AI in `CLAUDE.md`, interviews and tests on
+real devices in `docs/`.
+
 Finote tracks where your money lives (accounts), what comes in and goes out (transactions and
 transfers), what you plan to spend (monthly budgets), what you put aside (savings goals) and who
 owes whom (debts and receivables).
