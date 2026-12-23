@@ -17,6 +17,7 @@ return [
     'you@email.com' => 'kamu@email.com',
     'Password' => 'Kata sandi',
     'Your password' => 'Kata sandimu',
+    'Type it again' => 'Ketik sekali lagi',
     'Keep me signed in' => 'Tetap masuk',
     'Forgot password?' => 'Lupa kata sandi?',
     'or' => 'atau',

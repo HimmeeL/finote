@@ -38,6 +38,8 @@ return [
     'Security' => 'Keamanan',
     'Member since {date}' => 'Anggota sejak {date}',
     'Current password' => 'Kata sandi saat ini',
+    'Your Finote password' => 'Kata sandi Finote-mu',
+    'The one you sign in with' => 'Kata sandi untuk masuk Finote',
     'Sign in with this instead of your email.' => 'Pakai ini untuk masuk, sebagai ganti email.',
     'To sign in with it you also need a password (Security).' => 'Untuk masuk dengan ini kamu juga perlu kata sandi (Keamanan).',
     'Needed because your email is how you sign in.' => 'Diperlukan karena kamu masuk memakai email.',

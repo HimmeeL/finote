@@ -135,14 +135,14 @@ auth_start(t('Forgot password'));
             <div class="field">
                 <label class="label" for="password"><?= te('New password') ?></label>
                 <div class="password-field">
-                    <input class="input" type="password" id="password" name="password" autocomplete="new-password" data-strength="meter" required>
+                    <input class="input" type="password" id="password" name="password" placeholder="<?= te('8+ characters') ?>" autocomplete="new-password" data-strength="meter" required>
                     <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="<?= te('Show password') ?>"><i class="ti ti-eye"></i></button>
                 </div>
                 <div class="strength" id="meter"><i></i><i></i><i></i><i></i></div><span class="hint" data-strength-label></span>
             </div>
             <div class="field">
                 <label class="label" for="confirm"><?= te('Repeat new password') ?></label>
-                <input class="input" type="password" id="confirm" name="confirm" autocomplete="new-password" required>
+                <input class="input" type="password" id="confirm" name="confirm" placeholder="<?= te('Type it again') ?>" autocomplete="new-password" required>
             </div>
             <button type="submit" class="btn btn-primary btn-lg btn-block"><?= te('Change password') ?></button>
         </form>

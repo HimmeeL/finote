@@ -27,7 +27,7 @@ Features:
 - **Other countries' money and crypto** next to rupiah (see *Other currencies*), and for the owner the
   balance on Hyperliquid (see *Hyperliquid balance*).
 - **Every screen size**, from a small phone to a 4K monitor (see *Screen sizes*).
-- **An app on the phone and on Windows**, with its own icon and window (see *Phone app*, *Desktop app*).
+- **An app on the phone and on Windows**, with its own icon and window (see *Phone app*, *Windows app*).
 - **English and Indonesian**: English by default; *Settings -> Language* inside the app, an *EN | ID*
   switch on the landing and sign-in pages. The choice is kept in a cookie for a year. Every sign-in opens the Dashboard.
 - **Reports**: monthly/yearly view, spending-pace chart vs last month, spending calendar heatmap with
@@ -39,6 +39,23 @@ Features:
   starting categories and an empty Cash account come back. The sign-in, profile, Google link, AI apps
   and settings stay. Needs the password (or a fresh Google confirmation) and one more confirm;
   `clear_user_data()` in `app/finance.php` deletes only that user's rows, in one transaction.
+
+## Keeping it light
+
+A page that just stands there must cost nothing. Before 1.6.1 the drifting backdrop of the sign-in and front
+pages, the endlessly moving dots in the Dashboard's money diagram and the glass blur over them kept a laptop's
+graphics chip busy (up to 70 %) without anyone touching anything. So:
+
+- no endless animation, except where something really is under way (the loading line, the waking-up screen);
+  the dots run twice, and again while the mouse is on their ribbon;
+- no `backdrop-filter` on anything that is always visible; only an open dialog blurs the page behind it.
+  While a page is scrolled, its top bar paints the page's own backdrop instead (`theme.css`);
+- `app.js` lets the browser fetch the next page while the mouse rests on its link (speculation rules, links
+  under `pages/` only). The server sees `Sec-Purpose: prefetch` (`only_ahead()`), and such a request must not
+  change anything: messages wait for a page that is really opened. Such pages are dropped after half a minute;
+- `.page` keeps room at its end for the Add button; `app.js` takes that room away when everything is in view
+  anyway, so a page scrolls only when it has to. `overscroll-behavior: none` on `html` stops Edge's rubber
+  effect, which let every page be pulled sideways.
 
 ## Screen sizes
 
@@ -167,8 +184,8 @@ settings below exist; until then the buttons stay hidden. Setting it up is free.
    (exactly like this):
    - `https://finote-uvwf.onrender.com/auth/google.php` (the website; the short link only redirects
      here, so it needs no entry of its own)
-   - `http://127.0.0.1:8090/auth/google.php` (a copy on a laptop, `Finote.exe --local`; the desktop
-     app itself opens the website)
+   - `http://127.0.0.1:8090/auth/google.php` (only for a copy on a laptop; the Windows app uses the
+     website's address)
 
    → *Create*, and copy the **Client ID** and **Client secret**.
 3. **Render** → finote → *Environment*: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` → *Save*
@@ -241,8 +258,7 @@ website's database (`DB_DRIVER=pgsql`): Claude can't reach a laptop, and the dat
    - **Use local MySQL**: set `DB_DRIVER` = `mysql`, start MySQL in Laragon and import
      `database/schema.sql` (optional demo data: `php database/seed-demo.php`,
      sign in with `demo` / `demo12345`).
-2. Run `Finote.exe --local` (see *Desktop app*), or
-   `php -d extension=pdo_pgsql -S 127.0.0.1:8090 router.php` and open http://127.0.0.1:8090.
+2. `php -d extension=pdo_pgsql -S 127.0.0.1:8090 router.php`, and open http://127.0.0.1:8090.
 
 ## Money model (why the numbers always agree)
 
@@ -301,7 +317,8 @@ render.yaml               Render Blueprint
 firebase-link/            short link finote-web.web.app (a Firebase Hosting redirect, not part of the app)
 mail/finote-mailer.gs     Google Apps Script that sends the reset-code email (see "Password reset email")
 router.php                rules for PHP's built-in server (keeps private folders private)
-launcher/                 the Windows desktop app (Finote.exe): the website in its own window
+desktop/                  the Windows app: its window (main.js), installer and build.ps1
+download.php              gives people the Windows app, and the app its updates
 ```
 
 ## Security basics
@@ -382,28 +399,42 @@ finote-web.web.app. In short: **Android** Chrome -> ⋮ -> *Install and create s
 - To take the worker away, replace `sw.js` by one whose `activate` calls
   `self.registration.unregister()`; only deleting the file leaves the old one on people's phones.
 
-## Desktop app (Windows)
+## Windows app
 
-Search **Finote** in the Start menu, or run `Finote.exe`. It opens the website in a window of its own, so
-it always is the same version as the website, with the same ways to sign in (Google too), and needs no
-Laragon and no database password. It has a browser profile of its own (`%LOCALAPPDATA%\Finote`): sign in
-there once. The window comes back where and as large as it was left, and opening Finote again brings the
-open window to the front. If you move this folder, run `launcher/build.ps1` again to refresh the Start
-menu shortcut.
+People download it from the website after signing in: the landing page (`#app`) or *Settings -> App*. It is
+a program of its own ([Electron](https://www.electronjs.org): the engine is inside, so neither Edge nor
+Chrome is opened). It installs for one Windows user, without an administrator, and shows the website.
 
-For working on the code, `Finote.exe --local` starts PHP (and Laragon's MySQL when `DB_DRIVER` is
-`mysql`), opens the copy in this folder and stops what it started when the window closes.
-`Finote.exe --check` only tests that.
+- **It updates by itself.** Pages, numbers and new versions come from the website, so every push is in the
+  app at once. The program around them changes rarely and renews itself: open and signed in, it asks
+  `download.php?news`, fetches a newer `Finote-Setup.exe`, checks the signature with `desktop/key.pub`, and
+  installs it silently once its window is closed.
+- **Sign in with Google** goes through the normal browser, because Google doesn't show its page inside
+  programs. `auth/google.php` hands Google's answer to the app on the same computer, and only the window that
+  asked can use it (`desktop/main.js`, "The way to Google and back").
+- **Building it:** `powershell -ExecutionPolicy Bypass -File desktop\build.ps1` makes
+  `desktop/Finote-Setup.exe` and `latest.json`; commit both. Needed after a change in `desktop/`, and every
+  few months for a newer Electron, whose engine gets security fixes like any browser; the script says how.
+  Not more often: every build stays in the repository's history for good, about 93 MB each.
+  The signing key stays in the Windows account that built it first and can't be copied out.
+- **Downloads are counted** (`download.php`): 3 a day per person and 40 a month for everybody, because
+  Render's free plan includes 5 GB of traffic a month and the file is almost 100 MB.
+- **Browser and Windows warn** when it is installed the first time, because it has no paid certificate; the
+  website says which buttons to press. A PC with Windows' *Smart App Control* switched on refuses such
+  programs altogether: use the website there.
+- `Finote.exe --site=http://127.0.0.1:8090` shows a copy on the laptop instead, with a sign-in of its own.
+  To remove the app: Windows *Settings -> Apps*; its sign-in goes with it, the notes stay on the server.
 
 ## Versions
 
 The bottom of *Settings* shows the version, its release date, where it runs (*Website*, *App* for the
-phone and desktop app, or *On this computer* for a local copy) and the commit (on Render from
+phone and Windows app, or *On this computer* for a local copy) and the commit (on Render from
 `RENDER_GIT_COMMIT`, on a laptop from `.git`). With every release, raise `FINOTE_VERSION` and `FINOTE_RELEASED`
 in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
+| 1.7.0   | 23 Dec 2026 | A real Windows app, downloaded from the website, instead of the Edge window: it renews itself and signs in with Google through the browser; lighter: nothing keeps moving while a page just stands there, and the next page is asked for while the mouse rests on its link; pages no longer slide sideways, and scroll only when something is out of view; the Hyperliquid form says which password it means |
 | 1.6.0   | 23 Dec 2026 | Sign in with a username or email; accounts in 20 other countries' money and 16 kinds of crypto; the owner's Hyperliquid balance; net worth by month, money by account type and end-of-month estimate on the Dashboard; adapts to every screen size up to 4K; installs as an app on Android and iPhone, with a tidier phone layout; the desktop app opens the website, so it always is the same version and signs in with Google; no more 50/30/20 check (it doesn't fit larger amounts) |
 | 1.5.0   | 22 Dec 2026 | *Clear all data* in Settings -> Security: start over like a new account |
 | 1.4.1   | 21 Dec 2026 | Version in Settings; the desktop app shows the website's AI address |

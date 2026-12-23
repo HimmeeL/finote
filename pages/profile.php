@@ -206,7 +206,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 <div class="field" data-reveal-for="p-email" hidden>
                     <?php if ($hasPw): ?>
                         <label class="label" for="p-cur"><?= te('Current password') ?></label>
-                        <input class="input" type="password" id="p-cur" name="current_password" autocomplete="current-password">
+                        <input class="input" type="password" id="p-cur" name="current_password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password">
                         <span class="hint"><?= te('Needed because your email is how you sign in.') ?></span>
                     <?php elseif ($gFresh): ?>
                         <span class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google. You can change your email now.') ?></span>
@@ -337,9 +337,29 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
         </div>
     </div>
 
-<?php elseif ($tab === 'app'): $onPhone = visitor_device() !== 'computer'; ?>
-    <?php /* Finote as an app: manifest.webmanifest, sw.js, "Finote as an app" in assets/js/app.js */ ?>
+<?php elseif ($tab === 'app'): $onPhone = on_phone(); $windows = visitor_device() === 'windows' && windows_app(); ?>
+    <?php /* Finote as an app: desktop/ and download.php (Windows); manifest.webmanifest, sw.js and "Finote as an app" in assets/js/app.js (phones) */ ?>
     <div class="grid grid-main">
+        <div class="grid app-side">
+        <?php if (!$onPhone): ?>
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2 class="card__title"><?= icon($windows ? 'brand-windows' : 'device-laptop') ?> <?= $windows ? te('Finote for Windows') : te('Finote on this computer') ?></h2>
+                    <?php if ($windows): ?><p class="card__sub"><?= te('A program of its own: it opens from the Start menu, stays signed in, and always shows the newest Finote.') ?></p><?php endif; ?>
+                </div>
+            </div>
+            <div class="card__body stack-lg">
+                <?php if ($windows && !in_windows_app()): /* also in a window that Edge or Chrome made of the website */ ?>
+                <?= windows_app_html('btn btn-primary btn-lg') ?>
+                <?php else: ?>
+                <div class="callout callout--income only-app" role="status"><?= icon('circle-check') ?><span><?= te('This is the app. It updates by itself.') ?></span></div>
+                <p class="only-browser text-2"><?= te('Chrome and Edge can give Finote its own window and icon too: use the install icon at the right end of the address bar.') ?></p>
+                <div class="only-browser" data-install hidden><button type="button" class="btn btn-secondary"><?= icon('download') ?> <?= te('Install on this computer') ?></button></div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
         <div class="card">
             <div class="card__head">
                 <div>
@@ -360,22 +380,13 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 <div<?= $onPhone ? ' class="only-browser"' : '' ?>><?= install_steps_html() ?></div>
             </div>
         </div>
+        </div>
         <div class="grid app-side">
-            <?php if (!$onPhone): ?>
-            <div class="card">
-                <div class="card__head"><h2 class="card__title"><?= icon('device-laptop') ?> <?= te('Finote on this computer') ?></h2></div>
-                <div class="card__body stack">
-                    <p class="only-app"><?= te('This is the app. It updates by itself.') ?></p>
-                    <p class="only-browser text-2"><?= te('Chrome and Edge can give Finote its own window and icon too: use the install icon at the right end of the address bar.') ?></p>
-                    <div class="only-browser" data-install hidden><button type="button" class="btn btn-secondary"><?= icon('download') ?> <?= te('Install on this computer') ?></button></div>
-                </div>
-            </div>
-            <?php endif; ?>
             <div class="card">
                 <div class="card__head"><h2 class="card__title"><?= icon('info-circle') ?> <?= te('Good to know') ?></h2></div>
                 <ul class="card__body consent__list">
                     <li><?= icon('login-2') ?><span><?= te('Sign in once. The app stays signed in until you sign out.') ?></span></li>
-                    <li><?= icon('cloud-lock') ?><span><?= te('Your notes are on the server, not on the phone. A lost phone loses nothing, and the app needs the internet.') ?></span></li>
+                    <li><?= icon('cloud-lock') ?><span><?= te('Your notes are on the server, not on the device. A lost phone or laptop loses nothing, but the app needs the internet.') ?></span></li>
                     <li><?= icon('moon') ?><span><?= te('After a quiet while the server needs up to a minute to wake up. The app waits for it and then goes on by itself.') ?></span></li>
                 </ul>
             </div>
@@ -499,7 +510,11 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                     <span class="hint"><?= te('The address of your main account: 0x and 40 characters. Sub-accounts are added by themselves.') ?></span>
                 </div>
                 <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="hl-pw"><?= te('Your password') ?></label><input class="input" type="password" id="hl-pw" name="password" autocomplete="current-password" required></div>
+                <div class="field">
+                    <label class="label" for="hl-pw"><?= te('Your Finote password') ?></label>
+                    <input class="input" type="password" id="hl-pw" name="password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required>
+                    <span class="hint"><?= te('Only to make sure it\'s you. It is not a Hyperliquid password, and never a private key.') ?></span>
+                </div>
                 <?php elseif ($gFresh): ?>
                 <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
                 <?php else: ?>
@@ -559,15 +574,15 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
             <form method="post" class="card__body form">
                 <?= csrf_field() ?><input type="hidden" name="action" value="password"><input type="hidden" name="tab" value="security">
                 <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="pw-cur"><?= te('Current password') ?></label><input class="input" type="password" id="pw-cur" name="current_password" autocomplete="current-password" required></div>
+                <div class="field"><label class="label" for="pw-cur"><?= te('Current password') ?></label><input class="input" type="password" id="pw-cur" name="current_password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required></div>
                 <?php else: ?>
                 <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google. Choose your password.') ?></p>
                 <?php endif; ?>
                 <div class="field"><label class="label" for="pw-new"><?= te('New password') ?></label>
-                    <div class="password-field"><input class="input" type="password" id="pw-new" name="new_password" minlength="8" autocomplete="new-password" data-strength="pw-meter" required>
+                    <div class="password-field"><input class="input" type="password" id="pw-new" name="new_password" placeholder="<?= te('8+ characters') ?>" minlength="8" autocomplete="new-password" data-strength="pw-meter" required>
                     <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="<?= te('Show password') ?>"><?= icon('eye') ?></button></div>
                     <div class="strength" id="pw-meter"><i></i><i></i><i></i><i></i></div><span class="hint" data-strength-label></span></div>
-                <div class="field"><label class="label" for="pw-conf"><?= te('Repeat new password') ?></label><input class="input" type="password" id="pw-conf" name="confirm_password" autocomplete="new-password" required></div>
+                <div class="field"><label class="label" for="pw-conf"><?= te('Repeat new password') ?></label><input class="input" type="password" id="pw-conf" name="confirm_password" placeholder="<?= te('Type it again') ?>" autocomplete="new-password" required></div>
                 <div><button class="btn btn-primary" type="submit"><?= te($hasPw ? 'Change password' : 'Set password') ?></button></div>
             </form>
             <?php endif; ?>
@@ -580,7 +595,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 <p class="text-2"><?= te('Start fresh, like a new account: everything you recorded is removed, and you get the starting categories and an empty Cash account again.') ?></p>
                 <p class="hint"><?= te('Your sign-in, profile, Google link, AI apps and settings stay.') ?></p>
                 <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="clear-pw"><?= te('Your password') ?></label><input class="input" type="password" id="clear-pw" name="password" autocomplete="current-password" required></div>
+                <div class="field"><label class="label" for="clear-pw"><?= te('Your Finote password') ?></label><input class="input" type="password" id="clear-pw" name="password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required></div>
                 <?php elseif ($gFresh): ?>
                 <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
                 <?php else: ?>
@@ -596,7 +611,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 <?= csrf_field() ?><input type="hidden" name="action" value="delete_account"><input type="hidden" name="tab" value="security">
                 <p class="text-2"><?= te('Everything you recorded in Finote will be removed.') ?></p>
                 <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="del-pw"><?= te('Your password') ?></label><input class="input" type="password" id="del-pw" name="password" required></div>
+                <div class="field"><label class="label" for="del-pw"><?= te('Your Finote password') ?></label><input class="input" type="password" id="del-pw" name="password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required></div>
                 <?php elseif ($gFresh): ?>
                 <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
                 <?php else: ?>

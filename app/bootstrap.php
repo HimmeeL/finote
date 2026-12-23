@@ -11,9 +11,8 @@ declare(strict_types=1);
 
 define('FINOTE_ROOT', dirname(__DIR__));
 
-// Finote's version, shown at the bottom of Settings (the website and the desktop app show the same
-// one when they run the same code). Raise both with every release: README -> Versions.
-const FINOTE_VERSION = '1.6.0';
+// Finote's version, shown at the bottom of Settings. Raise both with every release: README -> Versions.
+const FINOTE_VERSION = '1.7.0';
 const FINOTE_RELEASED = '2026-12-23';
 // The short address people type on their phone (firebase-link/: it only sends them on to the website).
 const FINOTE_LINK = 'finote-web.web.app';
@@ -71,7 +70,7 @@ function finote_fatal(Throwable $e): void
                         : 'Nothing was saved. Go back and try again.');
     $detail = config('debug') ? '<pre style="white-space:pre-wrap;font-size:.75rem;color:#667">' . htmlspecialchars($e->getMessage()) . '</pre>' : '';
     echo '<!doctype html><html lang="' . (function_exists('lang') ? lang() : 'en') . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Finote</title>'
-        . '<style>html{font-size:100%;font-size:max(100%,min(40% + .5vw,1.6vh))}</style>'   // the same scale as assets/css/app.css
+        . '<style>html{overscroll-behavior:none;font-size:100%;font-size:max(100%,min(40% + .5vw,1.6vh))}</style>'   // the same scale as assets/css/app.css
         . '<body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#F6F8F5;color:#17211C">'
         . '<div style="box-sizing:border-box;max-width:27.5rem;margin:1rem;padding:2rem;background:#fff;border-radius:1.5rem;box-shadow:0 1.25rem 3.125rem -1.875rem #0f462f80;text-align:center">'
         . '<h1 style="font-size:1.375rem;margin:0 0 .5rem">' . $title . '</h1><p style="color:#546159;margin:0 0 1.25rem">' . $text . '</p>' . $detail
@@ -400,7 +399,7 @@ function asset(string $path): string
 
 /**
  * The commit this copy runs, 7 characters ('' when unknown): Render's deploy (RENDER_GIT_COMMIT),
- * or the Git checkout of this folder (the desktop app runs straight from it).
+ * or the Git checkout of this folder.
  */
 function finote_build(): string
 {
@@ -423,7 +422,7 @@ function finote_build(): string
     return preg_match('/^[0-9a-f]{7,40}$/', $sha) ? substr($sha, 0, 7) : '';
 }
 
-/** True on this computer (the desktop app, Finote.exe, or a test server); false on the website. */
+/** True for a copy on this computer (php -S 127.0.0.1:8090 router.php); false on the website. */
 function finote_on_this_computer(): bool
 {
     $host = strtolower((string) parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
@@ -691,8 +690,17 @@ function flash(string $type, string $message): void
     $_SESSION['flash'][] = ['type' => $type, 'message' => $message];
 }
 
+/** The browser only asks for this page ahead of a click (app.js, "The next page ahead of time"); maybe nobody will see it. */
+function only_ahead(): bool
+{
+    return str_contains((string) ($_SERVER['HTTP_SEC_PURPOSE'] ?? ''), 'prefetch');
+}
+
 function take_flashes(): array
 {
+    if (only_ahead()) {
+        return [];   // they wait for a page that is really opened
+    }
     $f = $_SESSION['flash'] ?? [];
     unset($_SESSION['flash']);
     return $f;
@@ -795,7 +803,9 @@ function require_login(): array
 {
     $u = current_user();
     if (!$u) {
-        flash('info', t('Sign in to continue.'));
+        if (!empty($_SERVER['HTTP_REFERER'])) {   // (the app opened while signed out: the sign-in page says it by itself)
+            flash('info', t('Sign in to continue.'));
+        }
         redirect('auth/login.php');
     }
     return $u;
@@ -809,15 +819,15 @@ function guest_only(): void
 }
 
 /**
- * Where a sign-in goes: the Dashboard, or back to an AI app's "Allow access" page when that page
- * sent the visitor to sign in first (oauth/authorize.php keeps its address for 30 minutes).
+ * Where a sign-in goes: the Dashboard, or back to the page that sent the visitor to sign in first
+ * (for 30 minutes): an AI app's "Allow access" (oauth/authorize.php), or the Windows app (download.php).
  */
 function redirect_after_login(): never
 {
     $next = $_SESSION['after_login'] ?? null;
     unset($_SESSION['after_login']);
     if (is_array($next) && time() - (int) ($next['at'] ?? 0) < 1800
-        && is_string($next['path'] ?? null) && str_starts_with($next['path'], 'oauth/authorize.php?')) {
+        && is_string($next['path'] ?? null) && preg_match('#^(oauth/authorize\.php\?|pages/profile\.php\?tab=app$)#D', $next['path'])) {
         redirect($next['path']);
     }
     redirect('pages/dashboard.php');

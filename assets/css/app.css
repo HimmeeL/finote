@@ -73,9 +73,9 @@
 
 /* Base ------------------------------------------------------------------------ */
 *, *::before, *::after { box-sizing: border-box; }
-/* overscroll-behavior: the page stops at its top and bottom instead of bouncing
-   (a touchpad pull used to drag everything down and show an empty band above it). */
-html { -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+/* overscroll-behavior: the page stops at its edges instead of bouncing (a touchpad pull
+   used to drag everything down or sideways and show an empty band there). */
+html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 /* One size drives everything: every length in these stylesheets is in rem, and 1rem is the browser's own text size
    (16px) on phones, tablets and laptops up to 1920px wide. Above that it grows with the screen: 19.2px at 2560,
    25.6px at 3840. The height limit keeps ultrawide screens from getting letters that are too big for their height,
@@ -117,7 +117,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sidebar {
     width: 16.25rem; flex-shrink: 0;
     background: rgba(255, 255, 255, .78);
-    backdrop-filter: blur(.75rem);
     border-right: 1px solid var(--border);
     display: flex; flex-direction: column;
     padding: 1.375rem .875rem .875rem;
@@ -189,7 +188,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
     display: flex; align-items: center; gap: .875rem;
     padding: 1.25rem 2rem 1rem;
     background: color-mix(in srgb, var(--bg) 82%, transparent);
-    backdrop-filter: blur(.75rem);
     border-bottom: 1px solid transparent;
 }
 .topbar.is-scrolled { border-bottom-color: var(--border); }
@@ -204,6 +202,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
    topbar keeps its title and buttons on the same edges. */
 .main { --page-max: 134rem; }
 .page { padding: .5rem 2rem 6rem; display: flex; flex-direction: column; gap: 1.5rem; max-width: var(--page-max); width: 100%; margin: 0 auto; }
+.page.is-fitting { padding-bottom: 1rem; }   /* everything is in view, clear of the Add button (app.js) */
 
 /* Layout helpers -------------------------------------------------------------- */
 .grid { display: grid; gap: 1.25rem; }
@@ -675,7 +674,7 @@ body.modal-open { overflow: hidden; }
 
 /* Auth: one simple centred card ------------------------------------------------ */
 .auth-body { background: var(--bg); }
-.auth { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 2rem 1rem; }
+.auth { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(1.5rem, 3vh); padding: 1rem; }
 .auth .brand { padding: 0; }
 .auth__panel { width: 100%; max-width: 25.5rem; display: flex; flex-direction: column; gap: 1.5rem; padding: 2.25rem 2rem; background: var(--surface); border: 1px solid var(--border); border-radius: 1.25rem; box-shadow: 0 .75rem 2.5rem -1.5rem rgba(15, 40, 28, .25); animation: rise .3s ease both; }
 .auth__title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; text-align: center; }
@@ -715,9 +714,13 @@ body.modal-open { overflow: hidden; }
 .ai-steps strong { color: var(--text); }
 .ai-steps q { color: var(--text); font-style: italic; }
 /* Finote as an app: parts for its own window only, and parts for a browser tab only */
-@media not all and (display-mode: standalone) { .only-app { display: none !important; } }
+@media not all and (display-mode: standalone) { :root:not([data-app]) .only-app { display: none !important; } }
 @media (display-mode: standalone) { .only-browser { display: none !important; } }
-/* Settings -> App and the landing page: how to put Finote on a phone */
+[data-app] .only-browser { display: none !important; }   /* the Windows app */
+/* Settings -> App and the landing page: the Windows app, and how to put Finote on a phone */
+.get-app { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+.get-app small { color: var(--text-2); font-size: .8125rem; }
+.how-to .hint { margin-top: .75rem; }
 .how-tos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1.5rem 2rem; }
 .how-to h3 { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; font-size: .9375rem; font-weight: 800; }
 .how-to h3 .ti { font-size: 1.25rem; color: var(--primary); }
@@ -735,7 +738,7 @@ body.modal-open { overflow: hidden; }
 /* Settings -> Security: Clear all data and Delete account */
 .card--danger { border-color: #F6C9C9; }
 /* Settings: the version line at the bottom of every tab */
-.app-version { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .125rem .375rem; margin: .25rem 0 0; color: var(--text-3); font-size: .78125rem; }
+.app-version { align-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .125rem .375rem; margin: .25rem 0 0; color: var(--text-3); font-size: .78125rem; }
 .app-version > span { display: inline-flex; align-items: center; gap: .375rem; white-space: nowrap; }
 .app-version > span + span::before { content: "·"; }   /* one line on wide screens */
 .app-version .ti { font-size: .9375rem; }

@@ -1,0 +1,9 @@
+{
+  "name": "Finote",
+  "productName": "Finote",
+  "version": "1.7.0",
+  "description": "Finote",
+  "author": "Team Deadliners",
+  "main": "main.js",
+  "private": true
+}

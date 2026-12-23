@@ -56,12 +56,12 @@ auth_start(t('Reset password'));
                 <div class="field">
                     <label class="label" for="password"><?= te('New password') ?></label>
                     <div class="password-field">
-                        <input class="input" type="password" id="password" name="password" autocomplete="new-password" data-strength="meter" required autofocus>
+                        <input class="input" type="password" id="password" name="password" placeholder="<?= te('8+ characters') ?>" autocomplete="new-password" data-strength="meter" required autofocus>
                         <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="<?= te('Show password') ?>"><i class="ti ti-eye"></i></button>
                     </div>
                     <div class="strength" id="meter"><i></i><i></i><i></i><i></i></div><span class="hint" data-strength-label></span>
                 </div>
-                <div class="field"><label class="label" for="confirm"><?= te('Repeat password') ?></label><input class="input" type="password" id="confirm" name="confirm" autocomplete="new-password" required></div>
+                <div class="field"><label class="label" for="confirm"><?= te('Repeat password') ?></label><input class="input" type="password" id="confirm" name="confirm" placeholder="<?= te('Type it again') ?>" autocomplete="new-password" required></div>
                 <button type="submit" class="btn btn-primary btn-lg btn-block"><?= te('Save new password') ?></button>
             </form>
         <?php endif; ?>

@@ -1,6 +1,6 @@
 <?php
 /**
- * Router for PHP's built-in server (php -S 127.0.0.1:8090 router.php), used by Finote.exe.
+ * Router for PHP's built-in server (php -S 127.0.0.1:8090 router.php), for working on Finote.
  * Serves only the public parts of the app; code, config, database scripts and logs stay private
  * (the same job the .htaccess files do under Apache).
  */
@@ -29,7 +29,7 @@ foreach ($aiRoutes as $re => [$file, $get]) {
         return true;
     }
 }
-$private = '#^/(app|config|database|launcher|mail|storage|docker|router\.php|Dockerfile|.*\.(sql|md|log|ps1|cs|ini|json|lock|exe|sh|ya?ml)$)|/\.#i';
+$private = '#^/(app|config|database|desktop|mail|storage|docker|router\.php|Dockerfile|.*\.(sql|md|log|ps1|cs|ini|json|lock|exe|sh|ya?ml)$)|/\.#i';
 if (preg_match($private, $path) || str_contains($path, '..')) {
     http_response_code(404);
     header('Content-Type: text/plain');

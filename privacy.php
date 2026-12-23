@@ -31,6 +31,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                 <li><strong>Catatan keamanan:</strong> saat ada yang mencoba masuk, membuat akun, atau mereset kata
                     sandi, Finote mencatat email atau username yang diketik, alamat jaringan (IP), dan waktunya, untuk mencegah orang
                     menebak-nebak kata sandi. Catatan ini dihapus setelah satu hari.</li>
+                <li><strong>Unduhan aplikasi Windows:</strong> Finote mencatat nomor akunmu dan waktunya, supaya jatah
+                    unduhan server tidak habis. Catatan ini dihapus setelah bulan itu berakhir.</li>
                 <li><strong>Reset kata sandi:</strong> kode 6 digit hanya disimpan sebagai hash dan hanya bisa dipakai
                     sekali, selama 10 menit. Email reset dikirim lewat Gmail.</li>
                 <li><strong>Aplikasi AI:</strong> kalau kamu menyambungkan aplikasi AI seperti Claude (Pengaturan → AI),
@@ -44,8 +46,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                 cookie ini membuatmu tetap masuk sampai kamu keluar, dan Finote hanya menyimpan hash-nya. Cookie ketiga mengingat bahasa yang kamu
                 pilih, kalau kamu memilihnya. Tidak ada cookie iklan atau pelacakan.</p>
             <p>Finote sebagai aplikasi di HP atau komputer adalah website yang sama di jendelanya sendiri. Yang tersimpan
-                di perangkatmu hanya pilihan kecil: bahasa, tampilan terang atau gelap, dan apakah ajakan memasang sudah
-                ditutup. Catatan dan angkamu tidak disimpan di sana.</p>
+                di perangkatmu hanya hal kecil: bahasa, tampilan terang atau gelap, ukuran jendela, dan apakah ajakan
+                memasang sudah ditutup. Catatan dan angkamu tidak disimpan di sana.</p>
 
             <h2>Tempat datamu disimpan</h2>
             <p>Aplikasi berjalan di Render dan databasenya di Supabase, keduanya di Singapura. Font berasal dari
@@ -84,6 +86,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                 <li><strong>Security records:</strong> when someone tries to sign in, create an account or reset a
                     password, Finote notes the email or username typed, the network (IP) address and the time, to stop password
                     guessing. These notes are removed after one day.</li>
+                <li><strong>Downloads of the Windows app:</strong> Finote notes your account number and the time, so that
+                    the server's allowance for downloads lasts. These notes are removed once the month is over.</li>
                 <li><strong>Password reset:</strong> the 6-digit code is stored only as a hash and works once, for
                     10 minutes. Reset emails are sent through Gmail.</li>
                 <li><strong>AI apps:</strong> if you connect an AI app such as Claude (Settings → AI), it can read and
@@ -97,8 +101,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
                 you signed in until you sign out, and Finote stores only a hash of it. A third one remembers the language you picked, if you
                 pick one. There are no advertising or tracking cookies.</p>
             <p>Finote as an app on your phone or computer is the same website in a window of its own. Your device keeps
-                only small choices: the language, light or dark, and whether the card about installing was closed. Your
-                records and figures are not stored there.</p>
+                only small things: the language, light or dark, the window's size, and whether the card about installing
+                was closed. Your records and figures are not stored there.</p>
 
             <h2>Where your data lives</h2>
             <p>The app runs on Render and the database on Supabase, both in Singapore. Fonts come from Google

@@ -16,7 +16,7 @@
 'use strict';
 
 const BASE = new URL('./', self.location.href).pathname;   // "/" on the website
-const NOT_MINE = /^(auth\/google\.php|oauth\/|mcp(\.php|\/|$)|health\.php|\.well-known\/)/;
+const NOT_MINE = /^(auth\/google\.php|download\.php|oauth\/|mcp(\.php|\/|$)|health\.php|\.well-known\/)/;
 const PATIENCE = 4000;          // no answer after this long: the server is probably starting ...
 const AWAKE_FOR = 10 * 60000;   // ... unless it answered less than 10 minutes ago
 
@@ -99,8 +99,8 @@ const PAGE = `<!doctype html>
 :root { --bg: #FBFDFB; --text: #17211C; --text-2: #546159; --track: rgba(30, 127, 92, .16); --glow: rgba(150, 224, 188, .75), rgba(246, 203, 224, .8), rgba(214, 238, 160, .7); color-scheme: light; }
 :root[data-theme="dark"] { --bg: #0D1411; --text: #E6EFE9; --text-2: #A8B8AE; --track: rgba(61, 190, 139, .2); color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
-body { display: grid; place-items: center; padding: 1.5rem; background: var(--bg); color: var(--text); font: 500 1rem/1.55 "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+body { display: grid; place-items: center; padding: 1.5rem; background: var(--bg); color: var(--text); font: 500 1rem/1.55 "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; -webkit-tap-highlight-color: transparent; }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(80vw 60vh at 0 0, rgba(150, 224, 188, .7), transparent 72%), radial-gradient(80vw 60vh at 100% 0, rgba(246, 203, 224, .75), transparent 72%), radial-gradient(90vw 60vh at 90% 100%, rgba(214, 238, 160, .65), transparent 72%); }
 [data-theme="dark"] body::before { background: radial-gradient(80vw 60vh at 0 0, rgba(30, 127, 92, .32), transparent 72%), radial-gradient(80vw 60vh at 100% 0, rgba(226, 86, 155, .16), transparent 72%), radial-gradient(90vw 60vh at 90% 100%, rgba(143, 191, 47, .14), transparent 72%); }
 main { width: 100%; max-width: 22rem; }

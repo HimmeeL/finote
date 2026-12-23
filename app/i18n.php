@@ -176,6 +176,10 @@ function lang_switch_request(): void
     if (!is_string($want) || !isset(LANGS[$want]) || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || headers_sent()) {
         return;
     }
+    if (only_ahead()) {   // nobody has clicked yet, so the language stays
+        http_response_code(503);
+        exit;
+    }
     setcookie(LANG_COOKIE, $want, ['expires' => time() + 365 * 86400, 'path' => '/', 'secure' => is_https(),
         'httponly' => true, 'samesite' => 'Lax']);
     $GLOBALS['__finote_lang'] = $want;
@@ -236,7 +240,8 @@ function js_strings(): array
               'Finote is waking up. What you typed is safe and is sent as soon as it is ready.',
               'You are offline. Nothing was sent; what you typed is still here.',
               'Finote does not answer. Nothing was sent; what you typed is still here. Try again in a moment.',
-              'Finote is installed. Open it from its own icon.'] as $k) {
+              'Finote is installed. Open it from its own icon.',
+              'Go on in your browser. Finote comes back here by itself.'] as $k) {
         $out[$k] = t($k);
     }
     return $out;

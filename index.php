@@ -189,13 +189,26 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
         </div>
     </section>
 
-    <section class="lp-section" id="app" aria-labelledby="app-title">
+    <section class="lp-section" id="app" aria-label="<?= te('Finote as an app') ?>">
         <div class="lp-container">
+            <?php $windows = visitor_device() === 'windows' && windows_app(); if ($windows): ?>
+            <div class="lp-app lp-app--windows only-browser" data-reveal>
+                <div class="lp-app__copy">
+                    <h2><?= te('Finote for Windows') ?></h2>
+                    <p><?= te('A program of its own: it opens from the Start menu, stays signed in, and always shows the newest Finote.') ?></p>
+                    <?= windows_app_html('lp-btn') ?>
+                </div>
+                <div class="lp-app__window" aria-hidden="true">
+                    <div><img src="<?= asset('images/app/icon-192.png') ?>" width="16" height="16" alt="" loading="lazy">Finote</div>
+                    <img src="<?= asset('images/app/window-' . lang() . '.webp') ?>" width="1600" height="1000" alt="" loading="lazy">
+                </div>
+            </div>
+            <?php endif; ?>
             <div class="lp-app" data-reveal>
                 <div class="lp-app__copy">
-                    <h2 id="app-title"><?= te('Finote on your phone') ?></h2>
+                    <h2><?= te('Finote on your phone') ?></h2>
                     <p><?= te('The same Finote with its own icon, full screen, and always the newest version. No app store needed.') ?></p>
-                    <?php if (visitor_device() !== 'computer'): ?>
+                    <?php if (on_phone()): ?>
                     <div class="only-browser" data-install hidden><button type="button" class="lp-btn"><?= icon('download') ?> <?= te('Install Finote') ?></button></div>
                     <?= install_steps_html() ?>
                     <?php else: ?>
@@ -204,7 +217,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
                         <p><strong><?= te('Point your phone\'s camera at this code') ?></strong><br><?= t('or type {site} in your phone\'s browser.', ['site' => '<strong>' . FINOTE_LINK . '</strong>']) ?></p>
                     </div>
                     <?= install_steps_html() ?>
-                    <div class="only-browser" data-install hidden><button type="button" class="lp-btn lp-btn--sm lp-btn--glass"><?= icon('download') ?> <?= te('Install on this computer') ?></button></div>
+                    <?php if (!$windows): ?><div class="only-browser" data-install hidden><button type="button" class="lp-btn lp-btn--sm lp-btn--glass"><?= icon('download') ?> <?= te('Install on this computer') ?></button></div><?php endif; ?>
                     <?php endif; ?>
                 </div>
                 <div class="lp-app__phone" aria-hidden="true"><img src="<?= asset('images/app/phone-1-' . lang() . '.webp') ?>" width="780" height="1560" alt="" loading="lazy"></div>

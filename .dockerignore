@@ -4,8 +4,9 @@
 .dockerignore
 .remember
 .claude
-launcher
-*.exe
+desktop/*
+!desktop/Finote-Setup.exe
+!desktop/latest.json
 config/local.php
 storage/*
 !storage/.htaccess

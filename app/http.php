@@ -79,7 +79,7 @@ function http_all(array $requests, int $connect = 2): array
 }
 
 /**
- * Windows (the desktop app): Laragon's php.ini points curl at a certificate file that doesn't exist
+ * Windows (a copy on a laptop): Laragon's php.ini points curl at a certificate file that doesn't exist
  * on this laptop, so every HTTPS call failed. Windows' own certificate store is used instead;
  * certificates are still fully checked.
  */

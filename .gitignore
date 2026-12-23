@@ -5,9 +5,8 @@ config/local.php
 storage/*
 !storage/.htaccess
 
-# Windows launcher build output (rebuild with launcher/build.ps1)
-*.exe
-launcher/Finote.ico
+# What desktop/build.ps1 downloads and makes on the way (Finote-Setup.exe itself is committed)
+desktop/build/
 
 # Local tool folders
 .remember/

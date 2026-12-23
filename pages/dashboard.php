@@ -62,7 +62,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     </div>
 <?php endif; ?>
 
-<?php if (visitor_device() !== 'computer'): /* app.js shows it until it is closed; never in the app itself */ ?>
+<?php if (on_phone()): /* app.js shows it until it is closed; never in the app itself */ ?>
     <div class="card card--warm install-hint only-browser" id="install-hint" hidden>
         <img src="<?= asset('images/app/icon-192.png') ?>" width="44" height="44" alt="">
         <div><strong><?= te('Finote as an app') ?></strong><span><?= te('Its own icon, full screen.') ?></span></div>

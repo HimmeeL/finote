@@ -30,10 +30,10 @@
     const csrf = () => $('meta[name="csrf-token"]')?.content || '';
     const base = () => $('meta[name="base-url"]')?.content || '/';
     const TOUCH = window.matchMedia('(pointer: coarse)').matches;
-    // In its own window: installed on a phone or computer, or opened by Finote.exe
+    // In its own window: the Windows app (html[data-app]), or put on a phone or computer by the browser
     // (asked again each time: a window that just opened may learn it only after its first page loaded).
     const OWN_WINDOW = window.matchMedia('(display-mode: standalone)');
-    const asApp = () => OWN_WINDOW.matches || navigator.standalone === true;
+    const asApp = () => OWN_WINDOW.matches || navigator.standalone === true || document.documentElement.matches('[data-app]');
     // Small choices of this device (never figures or names); a browser may refuse to keep them
     const kept = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
     const keep = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* then not */ } };
@@ -521,6 +521,40 @@
         onScroll();
     }
 
+    // ---- No scrolling for nothing ---------------------------------------------
+    // .page keeps room free at its end, so that the Add button (on phones: the tab bar) never covers
+    // the last line. When everything already is in view above it, that room alone would make the page
+    // scroll, so then it goes (.is-fitting).
+    (function fitPage() {
+        const page = $('.page');
+        if (!page || !('ResizeObserver' in window)) return;
+        const root = document.documentElement;
+        // The cards and lines themselves, not the rows and columns that only hold them
+        const blocks = (el) => Array.from(el.children).flatMap((k) => (k.matches('.grid, .stack, .row-between') ? blocks(k) : [k]));
+        // From the layout, not from what is on the screen now: cards may still be sliding in.
+        const place = (el) => {
+            let x = 0;
+            let y = 0;
+            for (let n = el; n; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+            return { right: x + el.offsetWidth, bottom: y + el.offsetHeight };
+        };
+        const check = () => {
+            const air = parseFloat(getComputedStyle(root).fontSize) || 16;
+            const cover = $$('.fab, .tabbar').find((e) => e.offsetWidth);
+            page.classList.toggle('is-fitting', blocks(page).every((el) => {
+                if (!el.offsetHeight) return true;
+                const at = place(el);
+                return at.bottom + air <= root.clientHeight
+                    && (!cover || at.bottom + air / 2 <= cover.offsetTop || at.right <= cover.offsetLeft);
+            }));
+        };
+        let frame = 0;
+        const queue = () => { frame = frame || requestAnimationFrame(() => { frame = 0; check(); }); };
+        check();   // before the page is first drawn
+        new ResizeObserver(queue).observe(page);
+        window.addEventListener('resize', queue);
+    })();
+
     // ---- Page scrollbar (computers) -------------------------------------------
     // theme.css hides the browser's page scrollbar on computers, because it sits in
     // a plain strip ("box") down the right edge. This draws the same green pill
@@ -813,12 +847,48 @@
     document.addEventListener('click', (e) => {
         const a = e.target.closest('a[href]');
         if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-        if (a.target === '_blank' || a.hasAttribute('download') || a.origin !== location.origin) return;
+        if (a.target === '_blank' || a.matches('[download], [data-file]') || a.origin !== location.origin) return;
         if (a.hash && a.pathname === location.pathname && a.search === location.search) return;   // a place on this page
         loadingLine(true);
     });
     document.addEventListener('submit', (e) => { if (!e.defaultPrevented) loadingLine(true); });
     window.addEventListener('pageshow', () => loadingLine(false));   // back to a page the browser kept
+    window.addEventListener('finote-in-browser', () => {   // the Windows app opened Google's page there (desktop/main.js)
+        loadingLine(false);
+        $$('.is-loading').forEach((b) => busy(b, false));
+        toast('info', t('Go on in your browser. Finote comes back here by itself.'));
+    });
+
+    // ---- The next page ahead of time -----------------------------------------------------
+    // While the mouse rests on a link to another page (on a phone: as soon as a finger touches it), the
+    // browser already asks the server for that page, so after the click it only has to show it. Opening
+    // a page never changes anything (the language links do, so not those). What was asked for ahead is
+    // dropped together with this page, so also after every saved form; and after half a minute, because
+    // an AI app or another device may have added something meanwhile.
+    if (document.body.matches('.app-body') && !navigator.connection?.saveData && window.HTMLScriptElement.supports?.('speculationrules')) {
+        let rules = null;
+        let since = 0;
+        const renew = (age) => {
+            if (rules && Date.now() - since < age) return;
+            rules?.remove();   // and with it what was asked for ...
+            since = Date.now();
+            rules = document.createElement('script');
+            rules.type = 'speculationrules';
+            rules.nonce = $('script[nonce]')?.nonce || '';
+            rules.textContent = JSON.stringify({ prefetch: [{
+                where: { and: [
+                    { href_matches: base() + 'pages/*' },
+                    { not: { selector_matches: '[aria-current], [hreflang], [href*="lang="], [target], [download]' } },
+                ] },
+                eagerness: TOUCH ? 'conservative' : 'moderate',
+            }] });
+            setTimeout(() => document.head.append(rules), 0);   // ... but not when the new ones are there at once
+        };
+        renew(0);
+        const onLink = (kind, age) => document.addEventListener(kind, (e) => { if (e.target.closest?.('a[href]')) renew(age); }, { capture: true, passive: true });
+        onLink('pointerover', 20000);
+        onLink('pointerdown', 40000);
+    }
 
     // ---- Finote as an app ------------------------------------------------------------------
     // (manifest.webmanifest; Settings -> App has the button and the steps.)

@@ -23,6 +23,7 @@ return [
     'See it here in USDC and in rupiah, counted in your total balance and net worth.' => 'Terlihat di sini dalam USDC dan rupiah, dan ikut dihitung di total saldo dan kekayaan bersih.',
     'Wallet address' => 'Alamat wallet',
     'The address of your main account: 0x and 40 characters. Sub-accounts are added by themselves.' => 'Alamat akun utamamu: 0x dan 40 karakter. Sub-akun dihitung otomatis.',
+    "Only to make sure it's you. It is not a Hyperliquid password, and never a private key." => 'Hanya untuk memastikan ini kamu. Bukan kata sandi Hyperliquid, dan jangan pernah isi private key.',
     'Connect' => 'Hubungkan',
     'What Finote can do with it' => 'Yang bisa Finote lakukan',
     "It only reads the balance. A wallet address can't be used for anything else." => 'Hanya membaca saldo. Alamat wallet tidak bisa dipakai untuk hal lain.',

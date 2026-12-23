@@ -1,8 +1,8 @@
 <?php
 /**
- * Indonesian: Finote as an app (Settings -> App, the landing page, app.js). The names of buttons are
- * the ones Indonesian phones show: Chrome's help "Menggunakan aplikasi web", Apple's "Mengubah situs
- * web menjadi app".
+ * Indonesian: Finote as an app (Settings -> App, the landing page, download.php, app.js). The names of
+ * buttons are the ones Indonesian phones show: Chrome's help "Menggunakan aplikasi web", Apple's
+ * "Mengubah situs web menjadi app". Windows' and Edge's stay in English, with what they mean.
  */
 return [
     'App' => 'Aplikasi',
@@ -22,7 +22,23 @@ return [
     'Tap ⋯ and then Share, or the Share button itself.' => 'Ketuk ⋯ lalu Bagikan, atau langsung tombol Bagikan.',
     'Choose "Add to Home Screen", leave "Open as Web App" on, and tap Add.' => 'Pilih "Tambah ke Layar Utama", biarkan "Buka sebagai App Web" menyala, lalu ketuk Tambah.',
 
-    // On a computer
+    // Windows
+    'Finote for Windows' => 'Finote untuk Windows',
+    'A program of its own: it opens from the Start menu, stays signed in, and always shows the newest Finote.' => 'Program tersendiri: dibuka dari menu Start, tetap masuk, dan selalu menampilkan Finote terbaru.',
+    'Download for Windows' => 'Unduh untuk Windows',
+    'Windows 10 or 11, {size}' => 'Windows 10 atau 11, {size}',
+    'Windows 10 or 11, {size}. You sign in first.' => 'Windows 10 atau 11, {size}. Masuk dulu ke akunmu.',
+    'If your browser calls the file suspicious, choose "Download suspicious file" (Chrome) or "Keep" (Edge). Then open Finote-Setup.exe.' => 'Kalau browser menyebut filenya mencurigakan, pilih "Download file yang mencurigakan" (Chrome) atau "Keep" (Edge). Lalu buka Finote-Setup.exe.',
+    'If Windows says it protected your PC, choose "More info" and then "Run anyway".' => 'Kalau Windows menampilkan "Windows protected your PC", pilih "More info" (info selengkapnya), lalu "Run anyway" (tetap jalankan).',
+    'Finote opens by itself. Sign in once and you stay signed in.' => 'Finote terbuka sendiri. Masuk sekali, lalu kamu tetap masuk.',
+    'They ask because Finote is a student project without a paid certificate.' => 'Itu ditanyakan karena Finote proyek mahasiswa, tanpa sertifikat berbayar.',
+    'Sign in first, then download the app.' => 'Masuk dulu, lalu unduh aplikasinya.',
+    'The app is not here right now.' => 'Aplikasinya sedang tidak tersedia.',
+    'You downloaded the app {n} times today. Look among your downloads, or try again tomorrow.' => 'Kamu sudah mengunduh aplikasinya {n} kali hari ini. Cari di folder unduhanmu, atau coba lagi besok.',
+    "This month's downloads are used up. The app is back on the 1st; until then Finote works the same in your browser." => 'Jatah unduhan bulan ini sudah habis. Aplikasinya tersedia lagi tanggal 1; sampai saat itu Finote sama saja di browsermu.',
+    'Go on in your browser. Finote comes back here by itself.' => 'Lanjutkan di browsermu. Setelah itu Finote kembali ke sini sendiri.',
+
+    // Another computer
     'Finote on this computer' => 'Finote di komputer ini',
     'Chrome and Edge can give Finote its own window and icon too: use the install icon at the right end of the address bar.' => 'Chrome dan Edge juga bisa memberi Finote jendela dan ikon sendiri: pakai ikon pasang di ujung kanan bilah alamat.',
     'Install on this computer' => 'Pasang di komputer ini',
@@ -30,7 +46,7 @@ return [
 
     'Good to know' => 'Perlu diketahui',
     'Sign in once. The app stays signed in until you sign out.' => 'Masuk sekali saja. Aplikasinya tetap masuk sampai kamu keluar.',
-    'Your notes are on the server, not on the phone. A lost phone loses nothing, and the app needs the internet.' => 'Catatanmu ada di server, bukan di HP. HP hilang pun catatan tetap aman, tapi aplikasinya butuh internet.',
+    'Your notes are on the server, not on the device. A lost phone or laptop loses nothing, but the app needs the internet.' => 'Catatanmu ada di server, bukan di perangkat. HP atau laptop hilang pun catatan tetap aman, tapi aplikasinya butuh internet.',
     'After a quiet while the server needs up to a minute to wake up. The app waits for it and then goes on by itself.' => 'Kalau lama tidak dipakai, server butuh sampai satu menit untuk bangun. Aplikasinya menunggu, lalu lanjut sendiri.',
 
     // The Dashboard's card on phones

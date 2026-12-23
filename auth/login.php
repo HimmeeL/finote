@@ -47,7 +47,8 @@ if (is_post()) {
         // Same message for an unknown account and a wrong password (don't reveal who has an account).
         $error = t('Email, username, or password is incorrect.') . (google_ready() ? ' ' . t('Signed up with Google? Use the Google button.') : '');
         q('INSERT INTO login_attempts (email, ip, attempted_at) VALUES (?, ?, ?)', [$login, $ip, now_dt()]);
-        q("DELETE FROM login_attempts WHERE attempted_at < ? AND email <> '#signup'", [date('Y-m-d H:i:s', time() - 86400)]);
+        q("DELETE FROM login_attempts WHERE attempted_at < ? AND email <> '#signup' AND (email NOT LIKE '#app %' OR attempted_at < ?)",
+            [date('Y-m-d H:i:s', time() - 86400), date('Y-m-01 00:00:00')]);   // '#app': the month's downloads (download.php)
     }
 }
 

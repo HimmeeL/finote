@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- The screens the program has itself: while the website is on its way (start) or its server starts
+     (asleep), without internet (offline), and in the browser after Google's page (done). Everything else is
+     the website; main.js opens it as soon as it answers ("knock"). -->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https: http://127.0.0.1:* http://localhost:*">
+<title>Finote</title>
+<style>
+:root { --bg: #FBFDFB; --text: #17211C; --text-2: #546159; --track: rgba(30, 127, 92, .16); color-scheme: light; }
+:root[data-theme="dark"] { --bg: #0D1411; --text: #E6EFE9; --text-2: #A8B8AE; --track: rgba(61, 190, 139, .2); color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+body { display: grid; place-items: center; padding: 1.5rem; background: var(--bg); color: var(--text); font: 500 1rem/1.55 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; text-align: center; user-select: none; cursor: default; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(80vw 60vh at 0 0, rgba(150, 224, 188, .7), transparent 72%), radial-gradient(80vw 60vh at 100% 0, rgba(246, 203, 224, .75), transparent 72%), radial-gradient(90vw 60vh at 90% 100%, rgba(214, 238, 160, .65), transparent 72%); }
+[data-theme="dark"] body::before { background: radial-gradient(80vw 60vh at 0 0, rgba(30, 127, 92, .32), transparent 72%), radial-gradient(80vw 60vh at 100% 0, rgba(226, 86, 155, .16), transparent 72%), radial-gradient(90vw 60vh at 90% 100%, rgba(143, 191, 47, .14), transparent 72%); }
+main { width: 100%; max-width: 22rem; }
+svg { display: block; width: 5rem; height: 5rem; margin: 0 auto; border-radius: 1.25rem; box-shadow: 0 1.5rem 2.5rem -1.25rem rgba(15, 92, 67, .7); }
+h1 { margin: 1.5rem 0 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+p { margin: .625rem 0 0; color: var(--text-2); text-wrap: pretty; }
+.bar { height: .25rem; width: 8rem; margin: 1.75rem auto 0; border-radius: 99px; background: var(--track); overflow: hidden; }
+.bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1E9A6B, #8FBF2F); animation: run 1.1s ease-in-out infinite alternate; }
+button { margin-top: 1.625rem; min-height: 2.875rem; padding: 0 1.5rem; border: 0; border-radius: 999px; background: linear-gradient(120deg, #17684B, #2B9470); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+button:focus-visible { outline: .1875rem solid rgba(30, 127, 92, .45); outline-offset: .1875rem; }
+[hidden] { display: none; }
+@keyframes run { to { transform: translateX(150%); } }
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17684B"/><stop offset="1" stop-color="#2B9470"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(1.5 -1.5)"><path d="M20 18h17l7 7v21a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V21a3 3 0 0 1 3-3z"/><path d="M24 31h13M24 39h8"/></g></svg>
+<div role="status"><h1 id="title" hidden></h1><p id="text" hidden></p></div>
+<div class="bar" id="bar" hidden aria-hidden="true"><i></i></div>
+<button type="button" id="again" hidden></button>
+</main>
+<script>
+(function () {
+    'use strict';
+    var asked = new URLSearchParams(location.search), kind = asked.get('kind'), site = asked.get('site'), id = asked.get('lang') === 'id', el = function (x) { return document.getElementById(x); };
+    var TEXT = id ? {
+        asleep: ['Finote sedang bangun', 'Servernya beristirahat kalau lama tidak dipakai. Halaman ini terbuka sendiri, biasanya kurang dari satu menit.'],
+        offline: ['Tidak ada koneksi', 'Finote butuh internet untuk mengambil catatanmu. Halaman ini terbuka sendiri begitu kamu tersambung lagi.'],
+        done: ['Kembali ke Finote', 'Lanjutkan di aplikasi Finote. Tab ini boleh ditutup.'],
+        again: 'Coba lagi'
+    } : {
+        asleep: ['Finote is waking up', 'The server rests when nobody has used it for a while. This page opens by itself, usually within a minute.'],
+        offline: ['No connection', 'Finote needs the internet to reach your notes. This page opens by itself once you are connected again.'],
+        done: ['Back to Finote', 'Go on in the Finote app. You can close this tab.'],
+        again: 'Try again'
+    };
+    document.documentElement.lang = id ? 'id' : 'en';
+    if (asked.get('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    var show = function (what) {
+        el('title').textContent = TEXT[what][0];
+        el('text').textContent = TEXT[what][1];
+        el('title').hidden = el('text').hidden = false;
+        document.title = TEXT[what][0] + ' \u00B7 Finote';
+    };
+    if (kind === 'done') return show('done');
+    if (kind === 'offline') {
+        var again = el('again'), open = function () { location.href = site + '/pages/dashboard.php'; };
+        show('offline');
+        again.textContent = TEXT.again;
+        again.hidden = false;
+        again.addEventListener('click', open);
+        addEventListener('online', open);
+        return;
+    }
+    el('bar').hidden = false;   // start: the website is on its way; no answer for a while: its server is starting
+    if (kind !== 'asleep') return setTimeout(show, 4000, 'asleep');
+    show('asleep');
+    // Asks as a page does, in a hidden frame: the host doesn't start the server for every request of a program.
+    var ring = function () {
+        var f = document.createElement('iframe');
+        f.hidden = true;
+        f.setAttribute('sandbox', '');
+        f.src = site + '/health.php';
+        document.body.appendChild(f);
+        setTimeout(function () { f.remove(); }, 15000);
+    };
+    ring();
+    setInterval(ring, 20000);
+})();
+</script>
+</body>
+</html>

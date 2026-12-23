@@ -56,7 +56,7 @@ function html_head(string $title, array $opts = []): void
     $theme = ($opts['theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
     ?>
 <!doctype html>
-<html lang="<?= lang() ?>" data-theme="<?= $theme ?>">
+<html lang="<?= lang() ?>" data-theme="<?= $theme ?>"<?= in_windows_app() ? ' data-app' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -366,17 +366,52 @@ function auth_end(bool $privacyLink = true): void
 }
 
 // ---------------------------------------------------------------------------
-// Finote as an app (manifest.webmanifest, sw.js, Settings -> App)
+// Finote as an app (phones: manifest.webmanifest, sw.js; Windows: desktop/, download.php; Settings -> App)
 // ---------------------------------------------------------------------------
 
-/** android | iphone | computer, from what the browser says it is (an iPad says it is a Mac). */
+/** This page is for the Windows app's own window (desktop/main.js puts its name in the User-Agent). */
+function in_windows_app(): bool
+{
+    return str_contains((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), ' FinoteApp/');
+}
+
+/** Made by desktop/build.ps1, together with latest.json; people get it from download.php. */
+const WINDOWS_SETUP = FINOTE_ROOT . '/desktop/Finote-Setup.exe';
+
+/** The Windows app that can be downloaded: version, sha256, signature. Null when this copy of Finote has none. */
+function windows_app(): ?array
+{
+    $news = dirname(WINDOWS_SETUP) . '/latest.json';
+    return is_file(WINDOWS_SETUP) && is_file($news) ? json_decode((string) file_get_contents($news), true) : null;
+}
+
+/** android | iphone | windows | computer, from what the browser says it is (an iPad says it is a Mac). */
 function visitor_device(): string
 {
     $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
-    if (stripos($ua, 'Android') !== false) {
-        return 'android';
-    }
-    return preg_match('/iPhone|iPad|iPod/', $ua) ? 'iphone' : 'computer';
+    return match (true) {
+        stripos($ua, 'Android') !== false => 'android',
+        (bool) preg_match('/iPhone|iPad|iPod/', $ua) => 'iphone',
+        str_contains($ua, 'Windows NT') => 'windows',
+        default => 'computer',
+    };
+}
+
+function on_phone(): bool
+{
+    return in_array(visitor_device(), ['android', 'iphone'], true);
+}
+
+/** The button that downloads the Windows app and what comes after it, with the names Chrome, Edge and Windows give their buttons. */
+function windows_app_html(string $button): string
+{
+    $size = ['size' => round(filesize(WINDOWS_SETUP) / 1048576) . ' MB'];
+    return '<div class="get-app"><a class="' . e($button) . '" href="' . url('download.php') . '" data-file>' . icon('download') . ' ' . te('Download for Windows') . '</a>'
+        . '<small>' . (current_user() ? te('Windows 10 or 11, {size}', $size) : te('Windows 10 or 11, {size}. You sign in first.', $size)) . '</small></div>'
+        . '<div class="how-to"><ol class="ai-steps"><li>' . te('If your browser calls the file suspicious, choose "Download suspicious file" (Chrome) or "Keep" (Edge). Then open Finote-Setup.exe.') . '</li>'
+        . '<li>' . te('If Windows says it protected your PC, choose "More info" and then "Run anyway".') . '</li>'
+        . '<li>' . te('Finote opens by itself. Sign in once and you stay signed in.') . '</li></ol>'
+        . '<p class="hint">' . te('They ask because Finote is a student project without a paid certificate.') . '</p></div>';
 }
 
 /**
@@ -398,9 +433,8 @@ function install_steps_html(): string
             te('Choose "Add to Home Screen", leave "Open as Web App" on, and tap Add.'),
         ]],
     ];
-    $mine = visitor_device();
     $h = '';
-    foreach (isset($phones[$mine]) ? [$phones[$mine]] : $phones as [$name, $ico, $steps]) {
+    foreach (on_phone() ? [$phones[visitor_device()]] : $phones as [$name, $ico, $steps]) {
         $h .= '<div class="how-to"><h3>' . icon($ico) . ' ' . $name . '</h3><ol class="ai-steps"><li>' . implode('</li><li>', $steps) . '</li></ol></div>';
     }
     return '<div class="how-tos">' . $h . '</div>';

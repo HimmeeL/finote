@@ -46,9 +46,9 @@ function ai_mcp_url(): string
 }
 
 /**
- * The address Settings -> AI tells the user to paste. The desktop app (Finote.exe) runs on this
- * computer, where Claude can't reach it; with DB_DRIVER=pgsql it shares the website's database,
- * so it shows the website's address (APP_URL) instead. Otherwise: this copy's own address.
+ * The address Settings -> AI tells the user to paste. Claude can't reach a copy on this computer;
+ * with DB_DRIVER=pgsql it shares the website's database, so it shows the website's address (APP_URL)
+ * instead. Otherwise: this copy's own address.
  */
 function ai_connect_url(): string
 {
