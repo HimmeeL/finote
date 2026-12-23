@@ -105,11 +105,11 @@ $total = array_sum(array_column($byType, 'total'));   // in rupiah, whatever cur
 $hl = hyperliquid_balance($uid);                      // null for everybody but the owner
 $inUse = array_values(array_unique(array_merge(array_diff(array_column($active, 'currency'), ['IDR']), $hl ? ['USDC'] : [])));
 $noRate = unvalued_currencies($uid);
-[$from, $to] = month_bounds((int) date('Y'), (int) date('n'));
+$lately = accounts_lately($uid, $active);
 
 page_start(t('Accounts'), 'accounts', [
     'subtitle' => t('Where your money lives'),
-    'actions'  => '<button type="button" class="btn btn-primary" data-open="account-modal" data-title="' . te('New account') . '" data-fill=\'' . attr_json(['color' => 'green', 'type' => 'bank']) . '\'>' . icon('plus') . ' ' . te('New account') . '</button>',
+    'actions'  => '<button type="button" class="btn btn-primary" data-open="account-modal" data-title="' . te('New account') . '" data-fill=\'' . attr_json(['color' => 'blue', 'type' => 'bank']) . '\'>' . icon('plus') . ' ' . te('New account') . '</button>',
 ]);
 ?>
 <section class="card card-hero">
@@ -138,18 +138,18 @@ page_start(t('Accounts'), 'accounts', [
         '<button type="button" class="btn btn-primary" data-open="account-modal" data-title="' . te('New account') . '">' . icon('plus') . ' ' . te('Add account') . '</button>') ?></div>
 <?php endif; ?>
 
-<div class="grid grid-auto">
+<div class="cards-box"><div class="cards">
     <?php foreach ($active as $a):
-        $flow = account_flow($uid, (int) $a['id'], $from, $to);
+        $flow = $lately[(int) $a['id']];
         $cur = $a['currency'];
         $share = $total > 0 ? max(0, $a['balance_rp'] ?? 0) / $total * 100 : 0;
         $fill = ['id' => $a['id'], 'name' => dn($a['name']), 'type' => $a['type'], 'currency' => $cur, 'color' => palette_key($a['color']), 'note' => $a['note'] ?? '',
                  'initial_balance' => abs($a['opening']), 'initial_negative' => $a['opening'] < 0 ? '1' : '']; ?>
-        <article class="card acc-card c-<?= e(palette_key($a['color'])) ?>">
+        <article class="card acc-card acc-card--link c-<?= e(palette_key($a['color'])) ?>">
             <div class="row">
                 <?= icon_tile($a['type_icon'], $a['color'], 'lg') ?>
                 <div class="grow">
-                    <a class="fw-800 text-lg truncate" style="color:var(--text);display:block" href="<?= url('pages/account-detail.php', ['id' => $a['id']]) ?>"><?= e(dn($a['name'])) ?></a>
+                    <a class="acc-card__open fw-800 text-lg two-lines" href="<?= url('pages/account-detail.php', ['id' => $a['id']]) ?>"><?= e(dn($a['name'])) ?></a>
                     <span class="text-xs text-3"><?= e($a['type_label']) ?><?= $a['note'] ? ' · ' . e($a['note']) : '' ?></span>
                 </div>
                 <div class="dropdown">
@@ -173,8 +173,8 @@ page_start(t('Accounts'), 'accounts', [
                 </div>
             </div>
             <div class="acc-card__main">
-                <span class="text-xs text-3 fw-600"><?= te('Balance') ?></span>
-                <div class="acc-card__balance num <?= $a['balance'] < 0 ? 'text-expense' : '' ?>"<?= figure_ems(cur_money($a['balance'], $cur)) ?>><?= e(cur_money($a['balance'], $cur)) ?></div>
+                <div class="row-between text-xs text-3 fw-600"><span><?= te('Balance') ?></span><span><?= te('{pct} of your money', ['pct' => pct($share)]) ?></span></div>
+                <div class="acc-card__balance num <?= $a['balance'] < 0 ? 'text-expense' : '' ?>"<?= figure_ems(cur_money($a['balance'], $cur)) ?>><?= small_rp(e(cur_money($a['balance'], $cur))) ?></div>
                 <?php if ($cur !== 'IDR'): ?>
                     <span class="text-sm text-2 fw-600 num"><?= $a['balance_rp'] === null ? te('No {currency} rate yet, so it is not in your total.', ['currency' => $cur]) : '≈ ' . e(money($a['balance_rp'])) ?></span>
                 <?php endif; ?>
@@ -184,10 +184,10 @@ page_start(t('Accounts'), 'accounts', [
                 <span class="text-expense fw-700"><?= icon('arrow-up-right') ?> <?= e($cur === 'IDR' ? money_short($flow['out']) : cur_money($flow['out'], $cur)) ?></span>
                 <span class="text-3 text-xs"><?= te('this month') ?></span>
             </div>
-            <div class="progress progress--sm progress--color"><div class="progress__bar" style="width:<?= number_format($share, 1, '.', '') ?>%"></div></div>
-            <span class="text-xs text-3"><?= te('{pct} of your money', ['pct' => pct($share)]) ?></span>
+            <div class="acc-card__days"><?= spark_line(array_values($flow['days']), '', true) ?></div>
         </article>
     <?php endforeach; ?>
+    <?= $active ? add_card(t('New account'), t('Bank, e-wallet, cash or investment'), 'account-modal', ['color' => 'blue', 'type' => 'bank']) : '' ?>
     <?php if ($hl): $share = $total > 0 ? max(0, $hl['idr'] ?? 0) / $total * 100 : 0; ?>
         <article class="card acc-card acc-card--wide c-teal" id="hyperliquid">
             <div class="row">
@@ -203,7 +203,7 @@ page_start(t('Accounts'), 'accounts', [
             <span class="text-xs text-3"><?= te('{pct} of your money', ['pct' => pct($share)]) ?></span>
         </article>
     <?php endif; ?>
-</div>
+</div></div>
 
 <?php if ($archived): ?>
     <div class="section-head"><h2><?= te('Archived') ?></h2><p><?= te('Kept for history, hidden from forms.') ?></p></div>

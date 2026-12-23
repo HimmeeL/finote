@@ -41,7 +41,10 @@ $top = rows("SELECT t.amount, t.date, COALESCE(NULLIF(t.description,''), c.name,
               WHERE t.user_id = ? AND t.type = 'expense' AND t.date BETWEEN ? AND ?
               ORDER BY t.amount DESC LIMIT 8", [$uid, $from, $until]);
 
+$short = max(3, min(8, count($expCats) - 4));   // as many as stand beside the categories without leaving a hole under them
+
 $chartJs = '';
+$months = $view === 'year' ? [] : monthly_series($uid, 6, $year, $month);   // the small bars in the tiles
 if ($view === 'year') {
     $series = monthly_series($uid, 12, $year, 12);
     $chartJs = 'Finote.charts.bar("chart-main", { labels: ' . js_json(array_map(fn($s) => month_name($s['month'], true), $series))
@@ -69,7 +72,7 @@ if ($view === 'year') {
         $b[] = $d <= $pn ? $sb : null;
     }
     $chartJs = 'Finote.charts.line("chart-main", { labels: ' . js_json($labels) . ', datasets: ['
-        . '{ label: ' . js_json(month_name($month)) . ', data: ' . js_json($a) . ', color: "primary", fill: true },'
+        . '{ label: ' . js_json(month_name($month)) . ', data: ' . js_json($a) . ', color: "expense", fill: true },'
         . '{ label: ' . js_json($prevLabel) . ', data: ' . js_json($b) . ', color: ' . js_json(palette_hex('slate')) . ', dashed: true }] });';
     $hm = month_heatmap($uid, $year, $month);
 }
@@ -107,11 +110,13 @@ page_start(t('Reports'), 'reports', [
 <div class="grid grid-4">
     <div class="card stat">
         <span class="stat__label"><?= te('Income') ?></span>
+        <?= $months ? spark_bars(array_column($months, 'income'), array_map(fn($s) => month_name($s['month'], true), $months), 'income') : '' ?>
         <?= figure(e(money($totals['income'])), 'text-income') ?>
         <span class="stat__meta"><?= $trend($change($totals['income'], $prev['income']), true) ?> <?= te('vs {period}', ['period' => $prevLabel]) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><?= te('Spending') ?></span>
+        <?= $months ? spark_bars(array_column($months, 'expense'), array_map(fn($s) => month_name($s['month'], true), $months), 'expense') : '' ?>
         <?= figure(e(money($totals['expense'])), 'text-expense') ?>
         <span class="stat__meta"><?= $trend($change($totals['expense'], $prev['expense']), false) ?> <?= te('vs {period}', ['period' => $prevLabel]) ?></span>
     </div>
@@ -128,18 +133,20 @@ page_start(t('Reports'), 'reports', [
 </div>
 
 <div class="grid grid-main">
-    <div class="card">
+    <?php $nothing = $view === 'year' ? $totals['income'] + $totals['expense'] <= 0 : $totals['expense'] + $prev['expense'] <= 0; ?>
+    <div class="card card--chart">
         <div class="card__head">
             <div>
                 <h2 class="card__title"><?= icon($view === 'year' ? 'chart-bar' : 'chart-line') ?> <?= te($view === 'year' ? 'Income vs spending by month' : 'Spending pace') ?></h2>
                 <p class="card__sub"><?= $view === 'year' ? te('All of {year}', ['year' => $year]) : te('Running total this month compared with {period}', ['period' => $prevLabel]) ?></p>
             </div>
-            <span class="legend">
+            <span class="legend"<?= $nothing ? ' hidden' : '' ?>>
                 <?php if ($view === 'year'): ?><span><i class="key key--income"></i><?= te('Income') ?></span><span><i class="key key--expense"></i><?= te('Spending') ?></span>
-                <?php else: ?><span><i class="key key--primary"></i><?= e(month_name($month)) ?></span><span><i class="key c-slate"></i><?= e($prevLabel) ?></span><?php endif; ?>
+                <?php else: ?><span><i class="key key--expense"></i><?= e(month_name($month)) ?></span><span><i class="key c-slate"></i><?= e($prevLabel) ?></span><?php endif; ?>
             </span>
         </div>
-        <div class="card__body"><div class="chart-box"><canvas id="chart-main" role="img" aria-label="<?= te('Chart') ?>"></canvas></div></div>
+        <div class="card__body"><?php if ($nothing): ?><?= empty_state($view === 'year' ? 'chart-bar' : 'chart-line', t($view === 'year' ? 'Nothing recorded in {period}' : 'No spending in {period}', ['period' => $periodLabel])) ?>
+        <?php else: ?><div class="chart-box"><canvas id="chart-main" role="img" aria-label="<?= te('Chart') ?>"></canvas></div><?php endif; ?></div>
     </div>
     <?php if ($view === 'month'): ?>
         <div class="card">
@@ -214,8 +221,8 @@ page_start(t('Reports'), 'reports', [
             <div class="card__body--flush">
                 <?php if (!$top): ?><?= empty_state('receipt', t('Nothing yet')) ?><?php endif; ?>
                 <div class="list">
-                    <?php foreach ($top as $t): ?>
-                        <div class="list-row">
+                    <?php foreach ($top as $i => $t): ?>
+                        <div class="list-row<?= $i >= $short ? ' only-alone' : '' ?>">
                             <?= icon_tile($t['icon'], $t['color'], 'sm') ?>
                             <div class="list-row__main"><span class="list-row__title"><?= e(dn($t['title'])) ?></span><span class="list-row__meta"><?= e(fmt_date($t['date'])) ?><span class="sep"></span><?= e(dn($t['account'])) ?></span></div>
                             <?= amount_html($t['amount'], 'expense') ?>

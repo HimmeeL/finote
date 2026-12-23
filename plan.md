@@ -3,7 +3,7 @@
 Proyek UAS Penerapan Kecerdasan Buatan, kelompok Huawei, Universitas Internasional Batam.
 
 Selama pengembangan, rencana tiap versi disusun bersama Claude Code dalam bentuk daftar tugas, lalu hasilnya
-dicatat di `README.md` dan pesan commit. Berkas ini merangkum semuanya pada 23 Desember 2026.
+dicatat di `README.md` dan pesan commit. Berkas ini merangkum semuanya sejak 23 Desember 2026.
 
 ## Tujuan
 
@@ -34,6 +34,7 @@ jalan di laptop. Mulai 29 November 2026 aplikasinya dirancang ulang memakai AI c
 | 1.6 | 23 Des | Username, 20 mata uang dan 16 kripto, Dasbor baru, aplikasi HP | Pas di semua ukuran layar sampai 4K | Selesai |
 | 1.7 | 23 Des | Aplikasi Windows sungguhan, halaman lebih ringan | Tidak membuka Edge atau Chrome | Selesai |
 | 1.8 | 23 Des | Isian tidak pernah hilang | Tetap tersimpan, tepat sekali, saat sinyal putus atau server mati | Selesai |
+| 1.9 | 24 Des | Tampilan lebih segar di semua halaman | Semua angka sama persis dengan versi 1.8, dan tidak ada halaman yang bergeser ke samping | Selesai |
 
 ## Berikutnya
 

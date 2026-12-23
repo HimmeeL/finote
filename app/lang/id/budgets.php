@@ -11,6 +11,8 @@ return [
     'Nothing new to copy from {month}.' => 'Tidak ada yang baru untuk disalin dari {month}.',
     'Copy last month' => 'Salin bulan lalu',
     'New budget' => 'Anggaran baru',
+    'A limit for one more category' => 'Batas untuk satu kategori lagi',
+    'The thin line is today. Past it, you spend faster than the month goes by.' => 'Garis tipis itu hari ini. Kalau sudah lewat garis, belanjamu lebih cepat daripada jalannya bulan.',
     'Spending limits per category, every month' => 'Batas pengeluaran per kategori, setiap bulan',
     'left to spend' => 'sisa untuk belanja',
     'over budget by {amount}' => 'lewat anggaran {amount}',

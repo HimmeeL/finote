@@ -20,18 +20,8 @@ $flow = account_flow($uid, $id, $from, $to);
 
 // Balance over the last 90 days for the line chart
 $points = [];
-$start = date('Y-m-d', strtotime('-89 days'));
-$run = account_balance($uid, $id, date('Y-m-d', strtotime($start . ' -1 day')));
-$deltas = [];
-foreach ($activity as $r) {
-    if ($r['date'] >= $start && !$r['scheduled']) {
-        $deltas[$r['date']] = ($deltas[$r['date']] ?? 0) + $r['delta'];
-    }
-}
-for ($i = 0; $i < 90; $i++) {
-    $d = date('Y-m-d', strtotime($start . " +$i days"));
-    $run += $deltas[$d] ?? 0;
-    $points[] = ['label' => fmt_day_month($d), 'value' => $cur === 'IDR' ? round($run) : round($run, 8)];
+foreach (account_days($uid, $id, $balance, 90) as $d => $v) {
+    $points[] = ['label' => fmt_day_month($d), 'value' => $cur === 'IDR' ? round($v) : round($v, 8)];
 }
 
 page_start(dn($acc['name']), 'accounts', [
@@ -76,7 +66,7 @@ page_start(dn($acc['name']), 'accounts', [
                     <thead><tr><th class="hide-sm"><?= te('Date') ?></th><th><?= te('Description') ?></th><th class="hide-sm"><?= te('Type') ?></th><th class="num"><?= te('Amount') ?></th><th class="num"><?= te('Balance') ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($activity as $r): ?>
-                        <tr<?= $r['scheduled'] ? ' style="opacity:.65"' : '' ?>>
+                        <tr<?= $r['scheduled'] ? ' class="is-scheduled"' : '' ?>>
                             <td class="text-2 hide-sm" style="white-space:nowrap"><?= e(fmt_date($r['date'])) ?></td>
                             <td><strong><?= e(dn($r['title'])) ?></strong><div class="text-xs text-3 show-sm"><?= e(fmt_date($r['date'])) ?></div><?= $r['category'] ? '<div class="text-xs text-3">' . e(dn($r['category'])) . '</div>' : '' ?></td>
                             <td class="hide-sm"><?= $r['scheduled'] ? badge(t('Scheduled'), 'neutral', 'clock') : badge($r['kind_label'], $r['delta'] >= 0 ? 'income' : 'expense') ?></td>
@@ -90,4 +80,4 @@ page_start(dn($acc['name']), 'accounts', [
         <?php endif; ?>
     </div>
 </div>
-<?php page_end(['charts' => true, 'inline' => 'Finote.charts.line("chart-balance", { labels: ' . js_json(array_column($points, 'label')) . ', datasets: [{ label: ' . js_json(t('Balance')) . ', data: ' . js_json(array_column($points, 'value')) . ', color: "primary", fill: true }], cur: ' . js_json($cur) . ' });']); ?>
+<?php page_end(['charts' => true, 'inline' => 'Finote.charts.line("chart-balance", { labels: ' . js_json(array_column($points, 'label')) . ', datasets: [{ label: ' . js_json(t('Balance')) . ', data: ' . js_json(array_column($points, 'value')) . ', color: "balance", fill: true }], cur: ' . js_json($cur) . ' });']); ?>

@@ -20,6 +20,7 @@ return [
     // Accounts page
     'Where your money lives' => 'Tempat uangmu berada',
     'New account' => 'Akun baru',
+    'Bank, e-wallet, cash or investment' => 'Bank, dompet digital, tunai, atau investasi',
     'Across {n} active account' => 'Dari {n} akun aktif',
     'Across {n} active accounts' => 'Dari {n} akun aktif',
     'Every balance is worked out from its own history, so it always matches your transactions.' => 'Setiap saldo dihitung dari riwayatnya sendiri, jadi selalu cocok dengan transaksimu.',

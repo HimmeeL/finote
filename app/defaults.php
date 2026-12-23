@@ -9,7 +9,7 @@ if (!defined('FINOTE_DEFAULT_CATEGORIES')) {
         ['Investment return', 'income', 'trending-up', 'violet'],
         ['Other income', 'income', 'coin', 'slate'],
         ['Food & drinks', 'expense', 'tools-kitchen-2', 'orange'],
-        ['Transport', 'expense', 'bus', 'lime'],
+        ['Transport', 'expense', 'bus', 'blue'],
         ['Shopping', 'expense', 'shopping-bag', 'pink'],
         ['Bills & utilities', 'expense', 'bolt', 'amber'],
         ['Housing', 'expense', 'home', 'brown'],

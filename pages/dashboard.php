@@ -20,7 +20,8 @@ $budgets = budget_status($uid, $y, $m);
 $bt = budget_totals($budgets);
 $daysLeft = budget_days_left($y, $m);
 $goals = array_slice(goals_with_progress($uid, 'active'), 0, 4);         // the 4th, the 6th coming up and insights 5-6 only show on wide
-$upcoming = array_slice(upcoming_items($uid, 30), 0, 6);                 // screens (.only-wide), where four lists stand side by side
+$planned = upcoming_items($uid, 30);
+$upcoming = array_slice($planned, 0, 6);                                 // screens (.only-wide), where four lists stand side by side
 $recent = recent_activity($uid, 7);
 $health = financial_health($uid);
 $insights = array_slice(spending_insights($uid), 0, 6);
@@ -51,6 +52,12 @@ if ($hl = hyperliquid_balance($uid)) {   // the owner's only
 }
 usort($topAccounts, fn($a, $b) => $b['balance_rp'] <=> $a['balance_rp']);
 $topAccounts = array_reverse(array_slice($topAccounts, 0, 3));
+$front = end($topAccounts) ?: null;   // the card on top of the others also shows its last 30 days
+$frontDays = $front && $front['id'] ? spark_line(account_days($uid, (int) $front['id'], (float) $front['balance'], 30)) : '';
+
+// The balance rolls on from what it was when this page last showed it (app.js).
+$rollFrom = (float) ($_SESSION['shown_balance'][$uid] ?? 0);
+$_SESSION['shown_balance'] = [$uid => round($nw['money'])];
 
 page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. Here is your money today.', ['greeting' => greeting(), 'name' => $firstName])]);
 ?>
@@ -73,9 +80,10 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
 
 <section class="dash-top">
     <div class="card card-hero dash-hero">
+        <?= spark_line(array_column($worth, 'net'), 'hero-line') ?>
         <div class="stack">
             <span class="text-2 fw-600"><?= te('Total balance') ?></span>
-            <div class="dash-hero__balance"<?= figure_ems(money($nw['money'])) ?>><?= e(money($nw['money'])) ?></div>
+            <div class="dash-hero__balance" data-roll="<?= (int) $rollFrom ?>"<?= figure_ems(money($nw['money'])) ?>><?= small_rp(e(money($nw['money']))) ?></div>
             <p class="text-2"><?= t('Net worth {amount}, with savings and debts', ['amount' => '<strong class="num">' . e(money($nw['net'])) . '</strong>']) ?></p>
             <div class="row wrap">
                 <span class="hero-chip"><?= icon('arrow-down-left') ?> <?= te('{amount} in', ['amount' => money_short($month['income'])]) ?></span>
@@ -85,7 +93,15 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         <?php if ($topAccounts): ?>
             <div class="dash-cards">
                 <?php foreach ($topAccounts as $a): ?>
-                    <a href="<?= $a['id'] ? url('pages/account-detail.php', ['id' => $a['id']]) : url('pages/accounts.php') . '#hyperliquid' ?>"><span class="truncate"><?= e(dn($a['name'])) ?></span><b><?= e(cur_money($a['balance'], $a['currency'])) ?><?php if ($a['currency'] !== 'IDR' && $a['balance_rp'] !== null): ?><small>≈ <?= e(money($a['balance_rp'])) ?></small><?php endif; ?></b><?= icon($a['type_icon']) ?></a>
+                    <a href="<?= $a['id'] ? url('pages/account-detail.php', ['id' => $a['id']]) : url('pages/accounts.php') . '#hyperliquid' ?>">
+                        <span class="dash-cards__icon"><?= icon($a['type_icon']) ?></span>
+                        <span class="truncate"><?= e(dn($a['name'])) ?></span>
+                        <b><?= e($a['currency'] === 'IDR' && abs($a['balance']) >= 1e9 ? money_short($a['balance']) : cur_money($a['balance'], $a['currency'])) ?><?php if ($a['currency'] !== 'IDR' && $a['balance_rp'] !== null): ?><small>≈ <?= e(money($a['balance_rp'])) ?></small><?php endif; ?></b>
+                        <?php if ($a === $front): ?>
+                            <?php if ($whole > 0): ?><small class="dash-cards__share"><?= te('{pct} of your money', ['pct' => pct(max(0, $a['balance_rp'] ?? 0) / $whole * 100)]) ?></small><?php endif; ?>
+                            <?= $frontDays ?>
+                        <?php endif; ?>
+                    </a>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
@@ -102,11 +118,13 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
 <div class="grid grid-3">
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Income this month') ?></span>
+        <?= spark_bars(array_column($series, 'income'), array_map(fn($s) => month_name($s['month'], true), $series), 'income') ?>
         <?= figure(e(money($month['income'])), 'text-income') ?>
         <span class="stat__meta"><?= e(tn($month['count'], '{n} transaction so far', '{n} transactions so far')) ?></span>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('Spending this month') ?></span>
+        <?= spark_bars(array_column($series, 'expense'), array_map(fn($s) => month_name($s['month'], true), $series), 'expense') ?>
         <?= figure(e(money($month['expense'])), 'text-expense') ?>
         <span class="stat__meta">
             <?php if ($spendChange !== null): ?>
@@ -116,6 +134,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-warning"><?= icon('coin') ?></span><?= te('Safe to spend per day') ?></span>
+        <?= spark_days((int) date('j'), (int) date('t')) ?>
         <?= figure($safePerDay === null ? '-' : e(money($safePerDay))) ?>
         <span class="stat__meta"><?= $safePerDay === null ? t('{link} to see this', ['link' => '<a href="' . url('pages/budgets.php') . '">' . te('Set budgets') . '</a>']) : e(tn($daysLeft, 'from budgets · {n} day left', 'from budgets · {n} days left')) ?></span>
     </div>
@@ -148,17 +167,18 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
             <h2 class="card__title"><?= icon('wallet') ?> <?= te('Where your money is') ?></h2>
             <a class="btn btn-ghost btn-sm" href="<?= url('pages/accounts.php') ?>"><?= te('All') ?> <?= icon('chevron-right') ?></a>
         </div>
-        <div class="card__body stack">
+        <div class="card__body">
             <?php if (!$places): ?>
                 <?= empty_state('wallet', t('No money recorded yet'), t('Give your accounts a balance and see here how it is spread.')) ?>
             <?php endif; ?>
+            <?= split_bar(array_map(fn($p) => [$p['color'], $p['total']], array_values($places))) ?>
             <?php foreach ($places as $p):
                 $share = $whole > 0 ? $p['total'] / $whole * 100 : 0; ?>
-                <div class="row">
+                <div class="row dash-places__row">
                     <?= icon_tile($p['icon'], $p['color'], 'sm') ?>
-                    <div class="grow stack-sm" style="gap:.25rem">
-                        <div class="row-between wrap text-sm" style="row-gap:0"><span class="truncate"><strong><?= e($p['label']) ?></strong><?php if ($share > 0): ?> <span class="text-xs text-3"><?= $share < 1 ? '&lt;1%' : e(pct($share)) ?></span><?php endif; ?></span><strong class="num <?= $p['total'] < 0 ? 'text-expense' : '' ?>" style="margin-left:auto"><?= e(money($p['total'])) ?></strong></div>
-                        <?= progress_bar($share, 'ok', $p['label']) ?>
+                    <div class="grow row-between wrap" style="row-gap:0">
+                        <span class="truncate"><strong><?= e($p['label']) ?></strong><?php if ($share > 0): ?> <span class="text-xs text-3"><?= $share < 1 ? '&lt;1%' : e(pct($share)) ?></span><?php endif; ?></span>
+                        <strong class="num <?= $p['total'] < 0 ? 'text-expense' : '' ?>" style="margin-left:auto"><?= e(money($p['total'])) ?></strong>
                     </div>
                 </div>
             <?php endforeach; ?>
@@ -195,9 +215,11 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         ]);
         ?>
         <div class="card__body dash-end__body">
+            <?= month_line(array_map(fn($it) => [$it['date'], in_array($it['kind'], ['scheduled_income', 'receivable_due'], true)],
+                array_filter($planned, fn($it) => $it['date'] > $today && $it['date'] <= $end['to']))) ?>
             <div class="stack-sm">
-                <span class="stat__value <?= $end['end'] < 0 ? 'text-expense' : '' ?>">≈ <?= e(money_short($end['end'])) ?></span>
-                <span class="text-sm text-2"><?php if (abs($diff) >= 1000): ?><?= icon($diff > 0 ? 'trending-up' : 'trending-down') ?> <?= te($diff > 0 ? '{amount} more than now' : '{amount} less than now', ['amount' => money_short(abs($diff))]) ?><?php else: ?><?= te('About the same as now') ?><?php endif; ?></span>
+                <span class="stat__value <?= $end['end'] < 0 ? 'text-expense' : '' ?>">≈ <?= small_rp(e(money_short($end['end']))) ?></span>
+                <span class="text-sm text-2"><?php if (abs($diff) >= 1000): ?><span class="trend <?= $diff > 0 ? 'trend--good' : 'trend--bad' ?>"><?= icon($diff > 0 ? 'trending-up' : 'trending-down') ?></span> <?= te($diff > 0 ? '{amount} more than now' : '{amount} less than now', ['amount' => money_short(abs($diff))]) ?><?php else: ?><?= te('About the same as now') ?><?php endif; ?></span>
                 <?php if ($end['spent'] > 0): ?>
                     <p class="text-sm text-2"><?= t($lastMonth > 0 ? 'Spending this month: about {amount} (last month {last}).' : 'Spending this month: about {amount}.', ['amount' => '<strong class="nowrap">' . e(money_short($end['spent'])) . '</strong>', 'last' => '<span class="nowrap">' . e(money_short($lastMonth)) . '</span>']) ?></p>
                 <?php endif; ?>
@@ -208,7 +230,12 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                     <div><dt><?= e($label) ?></dt><dd><?= e(money($amount, true)) ?></dd></div>
                 <?php endforeach; ?>
             </dl>
-            <?php if ($notes): ?><p class="dash-end__notes text-xs text-3"><?= e(implode(' ', $notes)) ?></p><?php endif; ?>
+            <?php if ($notes): ?>
+                <details class="fold dash-end__notes">
+                    <summary><?= icon('info-circle') ?> <?= te('How this is worked out') ?><?= icon('chevron-down') ?></summary>
+                    <p class="text-xs text-2"><?= e(implode(' ', $notes)) ?></p>
+                </details>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -300,10 +327,10 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                         $isDebt = str_contains($it['kind'], 'due');
                         $days = days_until($it['date']); ?>
                         <a class="list-row<?= $i > 4 ? ' only-wide' : ($i > 3 ? ' hide-sm' : '') ?>" href="<?= url($it['link']) ?>">
-                            <span class="icon-tile icon-tile--sm <?= $isDebt ? ($days < 0 ? 'is-expense' : 'is-warning') : 'is-primary' ?>"><?= icon($isDebt ? 'calendar-due' : 'clock') ?></span>
+                            <?= date_tile($it['date'], $isDebt ? ($days < 0 ? 'expense' : 'warning') : 'primary') ?>
                             <div class="list-row__main">
                                 <span class="list-row__title"><?= e($it['kind'] === 'receivable_due' ? t('{name} owes you', ['name' => $it['title']]) : ($it['kind'] === 'debt_due' ? t('Pay {name}', ['name' => $it['title']]) : dn($it['title']))) ?></span>
-                                <span class="list-row__meta"><?= $days < 0 ? '<span class="text-expense fw-700">' . e(tn(abs($days), '{n} day overdue', '{n} days overdue')) . '</span>' : ($days === 0 ? te('Today') : e(tn($days, 'In {n} day', 'In {n} days'))) ?><?= $days < 0 ? '' : '<span class="sep"></span>' . e(dn($it['meta'])) ?></span>
+                                <span class="list-row__meta"><?= $days < 0 ? '<span class="text-expense fw-700">' . e(tn(abs($days), '{n} day overdue', '{n} days overdue')) . '</span>' : ($days === 0 ? te('Today') : e(tn($days, 'In {n} day', 'In {n} days'))) ?><?= $isDebt ? '' : '<span class="sep"></span>' . e(dn($it['meta'])) ?></span>
                             </div>
                             <?= amount_html($it['amount'], $it['kind'] === 'scheduled_income' || $it['kind'] === 'receivable_due' ? 'income' : 'expense') ?>
                         </a>
@@ -325,15 +352,17 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
             <?php foreach ($goals as $i => $g): ?>
                 <div class="stack-sm c-<?= e(palette_key($g['color'])) ?><?= $i > 2 ? ' only-wide' : '' ?>">
                     <div class="row">
-                        <?= icon_tile($g['icon'], $g['color'], 'sm') ?>
+                        <?php if ($g['pct'] !== null): ?>
+                            <span class="ring ring--icon" style="--p:<?= number_format($g['pct'], 1, '.', '') ?>"><?= icon($g['icon']) ?></span>
+                        <?php else: ?>
+                            <?= icon_tile($g['icon'], $g['color'], 'md') ?>
+                        <?php endif; ?>
                         <div class="grow">
-                            <strong class="truncate"><?= e($g['name']) ?></strong>
+                            <div class="row-between"><strong class="truncate"><?= e($g['name']) ?></strong><?php if ($g['pct'] !== null): ?><span class="text-sm fw-800"><?= e(pct($g['pct'])) ?></span><?php endif; ?></div>
                             <div class="text-xs text-3 num"><?= $g['target'] ? te('{saved} of {target}', ['saved' => money($g['saved']), 'target' => money($g['target'])]) : e(money($g['saved'])) ?></div>
+                            <?php if ($g['monthly_needed']): ?><div class="text-xs text-2"><?= te('Put aside {amount} a month to reach it on time', ['amount' => money($g['monthly_needed'])]) ?></div><?php endif; ?>
                         </div>
-                        <?php if ($g['pct'] !== null): ?><span class="text-sm fw-800"><?= e(pct($g['pct'])) ?></span><?php endif; ?>
                     </div>
-                    <?php if ($g['pct'] !== null): ?><?= progress_bar($g['pct'], 'color') ?><?php endif; ?>
-                    <?php if ($g['monthly_needed']): ?><span class="text-xs text-2"><?= te('Put aside {amount} a month to reach it on time', ['amount' => money($g['monthly_needed'])]) ?></span><?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -383,7 +412,7 @@ foreach ($worth as $i => $p) {
 page_end(['charts' => true, 'inline' => '
 Finote.charts.line("chart-worth", { fit: true, labels: ' . js_json(array_column($worth, 'label')) . ',
     titles: ' . js_json(array_map(fmt_date(...), array_column($worth, 'date'))) . ', notes: ' . js_json($worthNotes) . ',
-    datasets: [{ label: ' . js_json(t('Net worth')) . ', data: ' . js_json(array_map(round(...), array_column($worth, 'net'))) . ', color: "primary", fill: true }] });
+    datasets: [{ label: ' . js_json(t('Net worth')) . ', data: ' . js_json(array_map(round(...), array_column($worth, 'net'))) . ', color: "balance", fill: true }] });
 Finote.charts.bar("chart-flow", { labels: ' . js_json(array_column($series, 'label')) . ', datasets: [
     { label: ' . js_json(t('Income')) . ', data: ' . js_json(array_column($series, 'income')) . ', color: "income" },
     { label: ' . js_json(t('Spending')) . ', data: ' . js_json(array_column($series, 'expense')) . ', color: "expense" } ] });']);

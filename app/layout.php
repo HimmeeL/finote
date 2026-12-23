@@ -74,6 +74,7 @@ function html_head(string $title, array $opts = []): void
     <link rel="apple-touch-icon" href="<?= asset('images/app/apple-touch-icon.png') ?>">
     <link rel="manifest" href="<?= url(lang() === 'id' ? 'manifest.id.webmanifest' : 'manifest.webmanifest') ?>">
     <meta name="apple-mobile-web-app-title" content="Finote">
+    <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="<?= CDN_FONTS ?>">
@@ -349,6 +350,7 @@ function auth_start(string $title, array $opts = []): void
     html_head($title, $opts);
     ?>
 <body class="auth-body">
+<?= empty($opts['wide']) ? auth_streams() : '' ?>
 <main class="auth">
     <div class="auth__lang"><?= lang_switch_html() ?></div>
     <?= brand_html(url('index.php'), 'brand brand--lg') ?>
@@ -491,7 +493,13 @@ function amount_html($amount, string $kind = 'auto', bool $signed = true, string
  */
 function figure(string $html, string $class = '', string $tag = 'span'): string
 {
-    return '<' . $tag . ' class="' . trim('stat__value ' . $class) . '"' . figure_ems($html) . '>' . $html . '</' . $tag . '>';
+    return '<' . $tag . ' class="' . trim('stat__value ' . $class) . '"' . figure_ems($html) . '>' . small_rp($html) . '</' . $tag . '>';
+}
+
+/** A printed amount (escaped) with its "Rp" smaller than the digits. Also in app.js: Finote.figure(). */
+function small_rp(string $html): string
+{
+    return (string) preg_replace('/(?<![\w])Rp(?=[\x{a0} ])/u', '<small class="rp">Rp</small>', $html, 1);
 }
 
 /** style="--ems:9.35": about how wide a figure is, in em, worked out from its characters (theme.css, "Figures"; Finote.figure() in app.js). */
@@ -501,7 +509,8 @@ function figure_ems(string $html): string
     $digits = (int) preg_match_all('/\d/', $text);
     $marks = (int) preg_match_all('/[.,]/', $text);
     $spaces = (int) preg_match_all('/[\s\x{a0}]/u', $text);
-    return ' style="--ems:' . round($digits * .56 + $marks * .37 + $spaces * .14 + (mb_strlen($text) - $digits - $marks - $spaces) * .71, 2) . '"';
+    $rp = (int) preg_match('/Rp[\s\x{a0}]/u', $text);   // the small one
+    return ' style="--ems:' . round($digits * .575 + $marks * .39 + $spaces * .21 + $rp * .85 + (mb_strlen($text) - $digits - $marks - $spaces - 2 * $rp) * .74, 2) . '"';
 }
 
 /**
@@ -526,12 +535,20 @@ function badge(string $text, string $tone = 'neutral', ?string $iconName = null)
 }
 
 /** state: ok | warning | over | done | primary */
-function progress_bar(float $pct, string $state = 'primary', string $label = ''): string
+/** $mark: a thin line at that share of the bar (0-100), for example how much of the month is over. */
+function progress_bar(float $pct, string $state = 'primary', string $label = '', ?float $mark = null): string
 {
     $w = max(0, min(100, $pct));
     return '<div class="progress progress--' . e($state) . '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'
         . (int) round($w) . '"' . ($label ? ' aria-label="' . e($label) . '"' : '') . '><div class="progress__bar" style="width:'
-        . number_format($w, 2, '.', '') . '%"></div></div>';
+        . number_format($w, 2, '.', '') . '%"></div>' . ($mark === null ? '' : '<i class="progress__mark" style="left:' . number_format($mark, 2, '.', '') . '%"></i>') . '</div>';
+}
+
+/** The last one in a row of cards (.cards): opens the form for one more. $fill: what the form starts with. */
+function add_card(string $title, string $hint, string $modal, array $fill = []): string
+{
+    return '<button type="button" class="add-card" data-open="' . e($modal) . '" data-title="' . e($title) . '"' . ($fill ? ' data-fill=\'' . attr_json($fill) . '\'' : '') . '>'
+        . '<span class="add-card__in"><span class="add-card__plus">' . icon('plus') . '</span><span><strong>' . e($title) . '</strong><small>' . e($hint) . '</small></span></span></button>';
 }
 
 function empty_state(string $iconName, string $title, string $body = '', string $actionHtml = ''): string

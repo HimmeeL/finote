@@ -9,7 +9,7 @@ return [
     'How it works' => 'Cara kerja',
     'Open dashboard' => 'Buka dasbor',
     'Get started' => 'Mulai',
-    'Know where every {rupiah} goes.' => 'Tahu ke mana setiap {rupiah} pergi.',
+    'Know where every {rupiah} goes.' => "Tahu ke\u{A0}mana setiap\u{A0}{rupiah} pergi.",   // "ke mana" never breaks
     'Accounts, budgets, savings goals and debts in one calm place. You write it down, Finote does the math.' => 'Akun, anggaran, target tabungan, dan utang di satu tempat yang tenang. Kamu tinggal mencatat, Finote yang menghitung.',
     'Signed in as {name}' => 'Masuk sebagai {name}',
     'See features' => 'Lihat fitur',
@@ -35,6 +35,7 @@ return [
     'Debts and receivables' => 'Utang dan piutang',
     'Partial payments, due dates and what is still left, for both sides.' => 'Cicilan, tanggal jatuh tempo, dan sisanya, untuk kedua pihak.',
     'Rani owes you' => 'Rani berutang padamu',
+    'New laptop' => 'Laptop baru',
     'Due in 3 days' => 'Jatuh tempo 3 hari lagi',
     'You owe Dimas' => 'Kamu berutang ke Dimas',
     '2 of 3 paid' => '2 dari 3 lunas',

@@ -67,14 +67,14 @@ page_start(t('Money health'), 'health', ['subtitle' => t('A quick check-up of yo
         </div></div>
     </div>
 
-    <div class="card">
+    <div class="card card--fill">
         <div class="card__head"><h2 class="card__title"><?= icon('shield-check') ?> <?= te('Emergency fund') ?></h2></div>
         <div class="card__body stack">
             <div>
                 <span class="text-xs text-3 fw-600"><?= te('Recommended (6 months of spending)') ?></span>
                 <?= figure(e(money($emergencyTarget)), '', 'div') ?>
             </div>
-            <?= progress_bar($emergencyTarget > 0 ? $liquid / $emergencyTarget * 100 : 0, $liquid >= $emergencyTarget ? 'ok' : 'primary') ?>
+            <?= month_blocks((float) $h['cushion_months']) ?>
             <div class="row-between text-sm"><span class="text-2"><?= te('You have {amount}', ['amount' => money($liquid)]) ?></span><span class="fw-700"><?= te('{n} months', ['n' => number_format($h['cushion_months'], 1, ',', '.')]) ?></span></div>
             <p class="text-sm text-2"><?= t('Average spending is about {expense} a month and income about {income}.', ['expense' => '<strong>' . e(money($avg['expense'])) . '</strong>', 'income' => '<strong>' . e(money($avg['income'])) . '</strong>']) ?></p>
         </div>

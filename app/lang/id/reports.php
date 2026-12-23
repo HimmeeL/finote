@@ -26,6 +26,7 @@ return [
     'No income recorded' => 'Belum ada pemasukan',
     'Spending by category' => 'Pengeluaran per kategori',
     'Compared with {period}' => 'Dibanding {period}',
+    'Nothing recorded in {period}' => 'Belum ada catatan di {period}',
     'No spending in {period}' => 'Tidak ada pengeluaran di {period}',
     'Share' => 'Porsi',
     'Total' => 'Total',

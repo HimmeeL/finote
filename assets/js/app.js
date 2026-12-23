@@ -78,8 +78,16 @@
     /** Prints the main figure of a card. --ems (about how wide it is) lets a long one shrink: see figure_ems() in app/layout.php. */
     function figure(el, text) {
         const n = (re) => (text.match(re) || []).length, digits = n(/\d/g), marks = n(/[.,]/g), spaces = n(/\s/g);
-        el.textContent = text;
-        el.style.setProperty('--ems', (digits * .56 + marks * .37 + spaces * .14 + (text.length - digits - marks - spaces) * .71).toFixed(2));
+        const at = text.search(/Rp\s/), rp = at < 0 ? 0 : 1;
+        if (at < 0) {
+            el.textContent = text;
+        } else {   // "Rp" smaller than the digits, like small_rp() in PHP
+            const small = document.createElement('small');
+            small.className = 'rp';
+            small.textContent = 'Rp';
+            el.replaceChildren(text.slice(0, at), small, text.slice(at + 2));
+        }
+        el.style.setProperty('--ems', (digits * .575 + marks * .39 + spaces * .21 + rp * .85 + (text.length - digits - marks - spaces - 2 * rp) * .74).toFixed(2));
     }
     function parseRp(str) {
         const d = String(str ?? '').replace(/\D+/g, '');
@@ -825,8 +833,29 @@
     document.fonts?.ready.then(showTabs);   // the names get their real width with the font
 
     // ---- Print buttons (no inline onclick: the CSP blocks inline handlers) --------
-    document.addEventListener('click', (e) => {
-        if (e.target.closest('[data-print]')) window.print();
+    // On paper always the light look: dark boxes cost ink, and the light text on them can't be read. The charts change
+    // before the print window opens: drawn again inside "beforeprint", they wipe everything behind them off the paper.
+    const root = document.documentElement;
+    let fromDark = false;
+    const print = () => {
+        if (root.dataset.theme !== 'dark') { window.print(); return; }
+        fromDark = true;
+        root.dataset.theme = 'light';
+        window.Finote.charts?.redraw();
+        requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+    };
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) print(); });
+    document.addEventListener('keydown', (e) => {
+        if (root.dataset.theme !== 'dark' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'p') return;
+        e.preventDefault();
+        print();
+    });
+    window.addEventListener('beforeprint', () => { if (root.dataset.theme === 'dark') { fromDark = true; root.dataset.theme = 'light'; } });   // from the browser's own menu
+    window.addEventListener('afterprint', () => {
+        if (!fromDark) return;
+        fromDark = false;
+        root.dataset.theme = 'dark';
+        window.Finote.charts?.redraw();
     });
 
     // ---- Fields that appear only when another field changes ------------------------
@@ -923,6 +952,44 @@
         const onLink = (kind, age) => document.addEventListener(kind, (e) => { if (e.target.closest?.('a[href]')) renew(age); }, { capture: true, passive: true });
         onLink('pointerover', 20000);
         onLink('pointerdown', 40000);
+    }
+
+    // ---- The Dashboard's balance rolls on from what it was when it was last shown (data-roll) --------
+    const CALM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const roll = $('[data-roll]');
+    if (roll && !CALM && !roll.textContent.includes('-')) {
+        const from = Number(roll.dataset.roll), to = parseRp(roll.textContent), kept = [...roll.childNodes];
+        if (from >= 0 && from !== to) {
+            const face = document.createElement('span'), read = document.createElement('span');
+            face.setAttribute('aria-hidden', 'true');
+            face.append(...kept.map((n) => n.cloneNode(true)));
+            read.className = 'sr-only';   // a screen reader only ever meets the real amount
+            read.textContent = roll.textContent;
+            roll.replaceChildren(face, read);
+            let start = 0;
+            const step = (now) => {
+                start = start || now;
+                const x = Math.min(1, (now - start) / 900);
+                face.lastChild.textContent = NBSP + nf.format(Math.round(from + (to - from) * (1 - (1 - x) ** 4)));
+                if (x < 1) requestAnimationFrame(step); else roll.replaceChildren(...kept);
+            };
+            requestAnimationFrame(step);
+        }
+    }
+
+    // ---- A light follows the mouse over the green cards --------------------------------------------------
+    // (one ready-made picture that is only moved, so it costs next to nothing)
+    if (!CALM && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        $$('.card-hero').forEach((card) => {
+            const light = document.createElement('i');
+            light.className = 'hero-light';
+            light.setAttribute('aria-hidden', 'true');
+            card.append(light);
+            card.addEventListener('pointermove', (e) => {
+                const at = card.getBoundingClientRect();
+                light.style.transform = 'translate(' + Math.round(e.clientX - at.left) + 'px,' + Math.round(e.clientY - at.top) + 'px)';
+            }, { passive: true });
+        });
     }
 
     // ---- Finote as an app ------------------------------------------------------------------

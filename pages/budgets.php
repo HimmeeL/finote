@@ -75,6 +75,8 @@ $expenseCats = categories_for($uid, 'expense');
 $suggest = array_values(array_filter($expenseCats, fn($c) => !in_array((int) $c['id'], $budgeted, true) && ($avg[(int) $c['id']] ?? 0) > 0));
 $unbudgetedSpend = $monthTotals['expense'] - $bt['spent'];
 
+$mark = $isCurrent && $budgets ? date('j') / date('t') * 100 : null;   // how much of the month is over
+
 $here = e(url('pages/budgets.php', ['month' => ym($year, $month)]));   // the month goes along with every form
 $actions = '<form method="post" action="' . $here . '" class="inline-form">' . csrf_field() . '<input type="hidden" name="action" value="copy">'
     . '<button class="btn btn-secondary" type="submit">' . icon('copy') . ' ' . te('Copy last month') . '</button></form>'
@@ -89,7 +91,8 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
             <span class="badge badge-glass"><?= icon('chart-donut') ?> <?= e(month_name($month) . ' ' . $year) ?></span>
             <?= figure(e(money(max(0, $bt['remaining']))), 'stat__value--lg num', 'div') ?>
             <p class="text-2"><?= $bt['remaining'] >= 0 ? te('left to spend') : te('over budget by {amount}', ['amount' => money(-$bt['remaining'])]) ?> · <?= te('{spent} of {total} used', ['spent' => money($bt['spent']), 'total' => money($bt['amount'])]) ?></p>
-            <?= progress_bar($bt['pct'], 'primary') ?>
+            <?= progress_bar($bt['pct'], 'primary', '', $mark) ?>
+            <?php if ($mark !== null): ?><p class="text-xs text-2"><?= te('The thin line is today. Past it, you spend faster than the month goes by.') ?></p><?php endif; ?>
         </div>
         <div class="hero-split">
             <div><span><?= te('Per day left') ?></span><strong class="num"><?= $isCurrent && $daysLeft > 0 ? e(money_short(max(0, $bt['remaining']) / $daysLeft)) : '-' ?></strong></div>
@@ -109,21 +112,21 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
         '<button type="button" class="btn btn-primary" data-open="budget-modal" data-title="' . te('New budget') . '">' . icon('plus') . ' ' . te('New budget') . '</button>') ?></div>
 <?php endif; ?>
 
-<div class="grid grid-auto">
+<div class="cards-box"><div class="cards">
     <?php foreach ($budgets as $b):
         $state = $b['state']; ?>
         <article class="card card__body stack budget-card c-<?= e(palette_key($b['color'])) ?>">
             <div class="row">
                 <?= icon_tile($b['icon'], $b['color'], 'md') ?>
                 <div class="grow">
-                    <strong class="truncate" style="display:block"><?= e(dn($b['name'])) ?></strong>
+                    <strong class="two-lines"><?= e(dn($b['name'])) ?></strong>
                     <span class="text-xs text-3"><?= e(tn((int) $b['tx_count'], '{n} transaction', '{n} transactions')) ?></span>
                 </div>
                 <?= $state === 'over' ? badge(t('Over'), 'expense', 'alert-circle') : ($state === 'warning' ? badge(t('Careful'), 'warning', 'alert-triangle') : badge(t('On track'), 'income', 'check')) ?>
             </div>
             <div>
                 <div class="row-between"><span class="fw-800 num"><?= e(money($b['spent'])) ?></span><span class="text-sm text-3"><?= te('of {amount}', ['amount' => money($b['amount'])]) ?></span></div>
-                <?= progress_bar($b['pct'], $state, dn($b['name'])) ?>
+                <?= progress_bar($b['pct'], $state, dn($b['name']), $mark) ?>
             </div>
             <div class="row-between text-sm">
                 <span class="<?= $b['remaining'] < 0 ? 'text-expense fw-700' : 'text-2' ?>"><?= $b['remaining'] < 0 ? te('{amount} over', ['amount' => money(-$b['remaining'])]) : te('{amount} left', ['amount' => money($b['remaining'])]) ?></span>
@@ -139,7 +142,8 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
             </div>
         </article>
     <?php endforeach; ?>
-</div>
+    <?= $budgets ? add_card(t('New budget'), t('A limit for one more category'), 'budget-modal') : '' ?>
+</div></div>
 
 <?php if ($suggest): ?>
     <div class="card card--warm">
@@ -154,7 +158,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
                 <?php foreach (array_slice($suggest, 0, 6) as $c): ?>
                     <div class="row card card__body suggest">
                         <?= icon_tile($c['icon'], $c['color'], 'sm') ?>
-                        <div class="grow"><strong class="truncate" style="display:block"><?= e(dn($c['name'])) ?></strong><span class="text-xs text-3"><?= te('avg {amount}/month', ['amount' => money($avg[(int) $c['id']])]) ?></span></div>
+                        <div class="grow"><strong class="two-lines"><?= e(dn($c['name'])) ?></strong><span class="text-xs text-3"><?= te('avg {amount}/month', ['amount' => money($avg[(int) $c['id']])]) ?></span></div>
                         <button type="button" class="btn btn-soft btn-sm" data-open="budget-modal" data-title="<?= te('New budget') ?>" data-fill='<?= attr_json(['category_id' => $c['id'], 'amount' => $avg[(int) $c['id']]]) ?>'><?= icon('plus') ?> <?= te('Use') ?></button>
                     </div>
                 <?php endforeach; ?>

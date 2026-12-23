@@ -30,7 +30,9 @@ PostgreSQL di Supabase, online di Render. Susunan foldernya ada di `README.md`, 
 
 ## Tampilan ("Aurora")
 
-- Terang, dengan hijau sebagai warna utama. Tidak ada biru dan tidak ada oranye. Mode gelap hanya kalau dipilih.
+- Terang, dengan hijau sebagai warna utama. Tidak ada oranye. Mode gelap hanya kalau dipilih.
+- Warna punya arti tetap: hijau pemasukan, merah muda pengeluaran, biru saldo dan perkiraannya, kuning anggaran dan
+  peringatan.
 - Tidak ada tampilan bawaan browser: scrollbar, kotak centang, dan pesan bantuan memakai gaya Finote.
 - Halaman yang sudah muat tidak boleh punya scrollbar, dan tidak boleh bisa digeser ke samping.
 - Ukuran memakai `rem`, dari HP kecil sampai monitor 4K.

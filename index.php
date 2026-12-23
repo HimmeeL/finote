@@ -29,6 +29,9 @@ $steps = [
     ['chart-arcs', t('See where it goes'), t('Budgets, goals and reports fill themselves in from what you recorded.')],
 ];
 
+/** A heading: a word with a hyphen in it ("lama-lama") never breaks there. */
+$heading = static fn (string $text): string => preg_replace('/[^\s<>]+-[^\s<>]+/u', '<span class="nowrap">$0</span>', te($text));
+
 html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
 ?>
 <body class="lp-body">
@@ -71,6 +74,24 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
 <main id="main" tabindex="-1">
     <section class="lp-hero">
         <div class="lp-aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="lp-float" aria-hidden="true">
+            <div class="lp-float__c lp-float__c--worth">
+                <span><?= te('Net worth') ?></span><b class="num"><?= e(money(28945500)) ?></b>
+                <?= spark_line([18.2, 19.1, 18.7, 20.4, 21.9, 21.5, 23.8, 24.6, 26.9, 28.9]) ?>
+            </div>
+            <div class="lp-float__c lp-float__c--budget">
+                <span><?= te('Food & drinks') ?><b>64%</b></span>
+                <i><em></em></i>
+            </div>
+            <div class="lp-float__c lp-float__c--goal">
+                <div class="ring ring--icon c-teal" style="--p:60"><?= icon('device-laptop') ?></div>
+                <div><span><?= te('New laptop') ?></span><b class="num"><?= e(money(6000000)) ?></b></div>
+            </div>
+            <div class="lp-float__c lp-float__c--debt">
+                <em>R</em>
+                <div><span><?= te('Rani owes you') ?></span><b class="num">+<?= e(money(150000)) ?></b></div>
+            </div>
+        </div>
         <div class="lp-container lp-hero__copy">
             <h1><?= t('Know where every {rupiah} goes.', ['rupiah' => '<span class="lp-grad">rupiah</span>']) ?></h1>
             <p><?= te('Accounts, budgets, savings goals and debts in one calm place. You write it down, Finote does the math.') ?></p>
@@ -98,16 +119,16 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
     <section class="lp-section" id="features" aria-labelledby="features-title">
         <div class="lp-container">
             <div class="lp-head" data-reveal>
-                <h2 id="features-title"><?= te('Everything your money touches') ?></h2>
+                <h2 id="features-title"><?= $heading('Everything your money touches') ?></h2>
                 <p><?= te('What came in, what went out, where it sits now and what is coming next.') ?></p>
             </div>
             <div class="lp-bento">
                 <article class="lp-tile lp-tile--accounts" data-reveal>
                     <div class="lp-tile__text"><h3><?= te('All your accounts, one balance') ?></h3><p><?= te('Bank, e-wallet, cash and investments. Every balance is worked out from its own history.') ?></p></div>
                     <div class="lp-cards" aria-hidden="true">
-                        <div class="lp-cards__c"><span><?= te('Cash') ?></span><b class="num"><?= e(money(650000)) ?></b></div>
-                        <div class="lp-cards__c"><span>GoPay</span><b class="num"><?= e(money(865000)) ?></b></div>
-                        <div class="lp-cards__c"><span>BCA</span><b class="num"><?= e(money(16950000)) ?></b><i class="ti ti-building-bank"></i></div>
+                        <div class="lp-cards__c"><span><?= icon('cash') ?> <?= te('Cash') ?></span><b class="num"><?= e(money(650000)) ?></b></div>
+                        <div class="lp-cards__c"><span><?= icon('device-mobile') ?> GoPay</span><b class="num"><?= e(money(865000)) ?></b></div>
+                        <div class="lp-cards__c"><span><?= icon('building-bank') ?> BCA</span><b class="num"><?= e(money(16950000)) ?></b><?= spark_line([9.2, 9.0, 8.1, 7.6, 14.9, 14.2, 13.1, 12.7, 12.2, 17.6, 17.1, 16.9]) ?></div>
                     </div>
                 </article>
 
@@ -136,7 +157,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
                 </article>
 
                 <article class="lp-tile lp-tile--cal" data-reveal>
-                    <div class="lp-heat" aria-hidden="true"><?php foreach ($heat as $l): ?><i data-l="<?= $l ?>"></i><?php endforeach; ?></div>
+                    <div class="lp-heat" aria-hidden="true"><?php foreach ($heat as $i => $l): ?><i data-l="<?= $l ?>" style="--i:<?= $i ?>"></i><?php endforeach; ?></div>
                     <div class="lp-tile__text"><h3><?= te('Spending calendar') ?></h3><p><?= te('Spot expensive days and celebrate the no-spend ones.') ?></p></div>
                 </article>
 
@@ -160,7 +181,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
         <div class="lp-container">
             <div class="lp-sim" data-reveal>
                 <div class="lp-sim__copy">
-                    <h2 id="sim-title"><?= te('A little each month adds up') ?></h2>
+                    <h2 id="sim-title"><?= $heading('A little each month adds up') ?></h2>
                     <p><?= te('Drag to see what a year of saving looks like.') ?></p>
                     <label for="lp-range"><?= te('Every month') ?> <output for="lp-range" data-sim-month><?= e(money(1000000)) ?></output></label>
                     <input class="lp-range" id="lp-range" type="range" min="100000" max="2000000" step="100000" value="1000000">
@@ -169,7 +190,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
                 <div class="lp-sim__chart">
                     <span><?= te('After 12 months') ?></span>
                     <strong class="num" data-sim-year><?= e(money(12000000)) ?></strong>
-                    <div class="lp-sim__bars" aria-hidden="true"><?php for ($i = 1; $i <= 12; $i++): ?><i data-m="<?= $i ?>" style="--h:<?= round($i / 12 * 50, 1) ?>%"></i><?php endfor; ?></div>
+                    <div class="lp-sim__bars" aria-hidden="true"><b><span><?= icon('device-laptop') ?> <?= e(money(10000000)) ?></span></b><?php for ($i = 1; $i <= 12; $i++): ?><i data-m="<?= $i ?>" style="--h:<?= round($i / 12 * 50, 1) ?>%"></i><?php endfor; ?></div>
                 </div>
             </div>
         </div>
@@ -178,7 +199,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
     <section class="lp-section" id="how" aria-labelledby="how-title">
         <div class="lp-container">
             <div class="lp-head" data-reveal>
-                <h2 id="how-title"><?= te('Ready in three steps') ?></h2>
+                <h2 id="how-title"><?= $heading('Ready in three steps') ?></h2>
                 <p><?= te('No bank connection and no spreadsheet.') ?></p>
             </div>
             <ol class="lp-steps">
@@ -194,7 +215,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
             <?php $windows = visitor_device() === 'windows' && windows_app(); if ($windows): ?>
             <div class="lp-app lp-app--windows only-browser" data-reveal>
                 <div class="lp-app__copy">
-                    <h2><?= te('Finote for Windows') ?></h2>
+                    <h2><?= $heading('Finote for Windows') ?></h2>
                     <p><?= te('A program of its own: it opens from the Start menu, stays signed in, and always shows the newest Finote.') ?></p>
                     <?= windows_app_html('lp-btn') ?>
                 </div>
@@ -206,7 +227,7 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
             <?php endif; ?>
             <div class="lp-app" data-reveal>
                 <div class="lp-app__copy">
-                    <h2><?= te('Finote on your phone') ?></h2>
+                    <h2><?= $heading('Finote on your phone') ?></h2>
                     <p><?= te('The same Finote with its own icon, full screen, and always the newest version. No app store needed.') ?></p>
                     <?php if (on_phone()): ?>
                     <div class="only-browser" data-install hidden><button type="button" class="lp-btn"><?= icon('download') ?> <?= te('Install Finote') ?></button></div>

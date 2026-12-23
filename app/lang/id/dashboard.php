@@ -5,6 +5,7 @@ return [
     "Let's set up your first account" => 'Yuk, siapkan akun pertamamu',
     'Add the bank, e-wallet or cash you use with its current balance. Everything else builds on that.' => 'Tambahkan bank, dompet digital, atau uang tunai yang kamu pakai beserta saldonya saat ini. Semua fitur lain dibangun dari situ.',
     'Total balance' => 'Total saldo',
+    'How this is worked out' => 'Cara menghitungnya',
     'Net worth {amount}, with savings and debts' => 'Kekayaan bersih {amount}, termasuk tabungan dan utang',
     '{amount} in' => '{amount} masuk',
     '{amount} out' => '{amount} keluar',

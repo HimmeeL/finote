@@ -216,11 +216,11 @@ page_start(t('Savings goals'), 'savings', [
         $tab === 'active' ? '<button type="button" class="btn btn-primary" data-open="goal-modal" data-title="' . te('New goal') . '">' . icon('plus') . ' ' . te('New goal') . '</button>' : '') ?></div>
 <?php endif; ?>
 
-<div class="grid grid-auto">
+<div class="cards-box"><div class="cards">
     <?php foreach ($shown as $g):
         $fill = ['id' => $g['id'], 'name' => $g['name'], 'target_amount' => $g['target'] ?? '', 'target_date' => $g['target_date'] ?? '',
                  'kept_in' => $g['kept_in'] ?? '', 'icon' => $g['icon'], 'color' => palette_key($g['color']), 'note' => $g['note'] ?? '']; ?>
-        <article class="card acc-card c-<?= e(palette_key($g['color'])) ?>">
+        <article class="card acc-card acc-card--link c-<?= e(palette_key($g['color'])) ?>">
             <div class="row">
                 <?php if ($g['pct'] !== null): ?>
                     <div class="ring ring--sm" style="--p:<?= number_format($g['pct'], 1, '.', '') ?>"><div><strong><?= (int) round($g['pct']) ?>%</strong></div></div>
@@ -228,7 +228,7 @@ page_start(t('Savings goals'), 'savings', [
                     <?= icon_tile($g['icon'], $g['color'], 'lg') ?>
                 <?php endif; ?>
                 <div class="grow">
-                    <a class="fw-800 text-lg truncate" style="color:var(--text);display:block" href="?goal=<?= (int) $g['id'] ?>"><?= icon($g['icon']) ?> <?= e($g['name']) ?></a>
+                    <a class="acc-card__open fw-800 text-lg two-lines" href="?goal=<?= (int) $g['id'] ?>"><?= icon($g['icon']) ?> <?= e($g['name']) ?></a>
                     <span class="text-xs text-3"><?= $g['target_date'] ? te('Target {date}', ['date' => fmt_date($g['target_date'])]) : te('No deadline') ?><?= $g['kept_in'] ? ' · ' . e($g['kept_in']) : '' ?></span>
                 </div>
                 <div class="dropdown">
@@ -244,7 +244,7 @@ page_start(t('Savings goals'), 'savings', [
                 </div>
             </div>
             <div>
-                <div class="acc-card__balance num"<?= figure_ems(money($g['saved'])) ?>><?= e(money($g['saved'])) ?></div>
+                <div class="acc-card__balance num"<?= figure_ems(money($g['saved'])) ?>><?= small_rp(e(money($g['saved']))) ?></div>
                 <span class="text-sm text-3"><?= $g['target'] ? te('of {target} · {remaining} to go', ['target' => money($g['target']), 'remaining' => money($g['remaining'])]) : te('Open-ended savings') ?></span>
             </div>
             <?php if ($g['pct'] !== null): ?><?= progress_bar($g['pct'], $g['status'] === 'completed' ? 'done' : 'color') ?><?php endif; ?>
@@ -263,7 +263,8 @@ page_start(t('Savings goals'), 'savings', [
             <?php endif; ?>
         </article>
     <?php endforeach; ?>
-</div>
+    <?= $shown && $tab === 'active' ? add_card(t('New goal'), t('What will you save for next?'), 'goal-modal') : '' ?>
+</div></div>
 
 <div class="modal" id="goal-modal" role="dialog" aria-modal="true" aria-labelledby="goal-title" hidden>
     <div class="modal__dialog">

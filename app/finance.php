@@ -274,6 +274,57 @@ function recent_activity(int $uid, int $limit = 8, bool $includeScheduled = fals
     return $list;
 }
 
+/** The balance at the end of each of the last $days days, from what it is now and what moved on each day: [date => balance]. */
+function days_back(array $moved, float $now, int $days): array
+{
+    $dates = array_map(fn($i) => date('Y-m-d', strtotime("-$i days")), range($days - 1, 0));
+    $run = $now - array_sum(array_intersect_key($moved, array_flip($dates)));
+    $out = [];
+    foreach ($dates as $d) {
+        $out[$d] = $run += $moved[$d] ?? 0.0;
+    }
+    return $out;
+}
+
+/** One account's balance at the end of each of the last $days days: [date => balance], from its balance now. */
+function account_days(int $uid, int $accountId, float $now, int $days): array
+{
+    [$ledger, $params] = ledger_sql($uid);
+    $moved = [];
+    foreach (rows("SELECT l.date, SUM(l.delta) AS v FROM ($ledger) l WHERE l.account_id = ? AND l.date BETWEEN ? AND ? GROUP BY l.date",
+        array_merge($params, [$accountId, date('Y-m-d', strtotime('-' . ($days - 1) . ' days')), today()])) as $r) {
+        $moved[substr((string) $r['date'], 0, 10)] = (float) $r['v'];
+    }
+    return days_back($moved, $now, $days);
+}
+
+/**
+ * What happened lately in all of these accounts (rows of accounts_with_balance()), in one query:
+ * [account id => ['days' => the last $days days, see days_back(), 'in' => money in this month, 'out' => money out this month]].
+ */
+function accounts_lately(int $uid, array $accounts, int $days = 30): array
+{
+    [$monthFrom, $monthTo] = month_bounds((int) date('Y'), (int) date('n'));
+    [$ledger, $params] = ledger_sql($uid);
+    $moved = $in = $out = [];
+    foreach (rows("SELECT l.account_id, l.date, COALESCE(SUM(CASE WHEN l.delta > 0 THEN l.delta END), 0) AS money_in, COALESCE(SUM(CASE WHEN l.delta < 0 THEN -l.delta END), 0) AS money_out
+                     FROM ($ledger) l WHERE l.date BETWEEN ? AND ? GROUP BY l.account_id, l.date",
+        array_merge($params, [min($monthFrom, date('Y-m-d', strtotime('-' . ($days - 1) . ' days'))), $monthTo])) as $r) {
+        [$id, $d] = [(int) $r['account_id'], substr((string) $r['date'], 0, 10)];
+        $moved[$id][$d] = $r['money_in'] - $r['money_out'];
+        if ($d >= $monthFrom) {
+            $in[$id] = ($in[$id] ?? 0.0) + $r['money_in'];
+            $out[$id] = ($out[$id] ?? 0.0) + $r['money_out'];
+        }
+    }
+    $all = [];
+    foreach ($accounts as $a) {
+        $id = (int) $a['id'];
+        $all[$id] = ['days' => days_back($moved[$id] ?? [], (float) $a['balance'], $days), 'in' => $in[$id] ?? 0.0, 'out' => $out[$id] ?? 0.0];
+    }
+    return $all;
+}
+
 /** Money in / out for one account in a period (all movement types), in the account's currency. */
 function account_flow(int $uid, int $accountId, string $from, string $to): array
 {
@@ -398,6 +449,22 @@ function daily_expense(int $uid, string $from, string $to): array
                     WHERE user_id = ? AND type = 'expense' AND date BETWEEN ? AND ?
                     GROUP BY date", [$uid, $from, $to]) as $r) {
         $out[$r['date']] = (float) $r['total'];
+    }
+    return $out;
+}
+
+/** Income and spending of every day in a range, 0 for the days without any: ['income' => [Y-m-d => amount], 'expense' => [...]]. */
+function daily_sums(int $uid, string $from, string $to): array
+{
+    $days = [];
+    for ($d = new DateTimeImmutable($from); $d->format('Y-m-d') <= $to; $d = $d->modify('+1 day')) {
+        $days[$d->format('Y-m-d')] = 0.0;
+    }
+    $out = ['income' => $days, 'expense' => $days];
+    foreach (rows("SELECT date, type, SUM(amount) AS total FROM transactions
+                    WHERE user_id = ? AND type IN ('income','expense') AND date BETWEEN ? AND ?
+                    GROUP BY date, type", [$uid, $from, $to]) as $r) {
+        $out[$r['type']][$r['date']] = (float) $r['total'];
     }
     return $out;
 }

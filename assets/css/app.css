@@ -1,10 +1,11 @@
 /* =============================================================================
-   FINOTE DESIGN SYSTEM  ·  "Pine" (light only, no blue, no orange)
+   FINOTE DESIGN SYSTEM  ·  "Pine" (light first, no orange)
    -----------------------------------------------------------------------------
    1. ONE brand colour: --primary (pine green). Buttons, links, focus, active nav.
    2. Money has fixed meanings: --income (leaf green), --expense (rose red),
-      --warning (sunflower). Never use them decoratively.
-   3. Categories / accounts / goals use the 10 palette keys via .c-{key}
+      --balance (blue: what there is, now or later), --warning (sunflower).
+      Never use them decoratively.
+   3. Categories / accounts / goals use the 11 palette keys via .c-{key}
       (sets --c, --c-soft, --c-ink). Nothing else picks its own colour.
    4. Pages never hard-code hex values; they use the tokens below.
    ============================================================================= */
@@ -37,6 +38,9 @@
     --expense: #E5484D;
     --expense-soft: #FDE9E8;
     --expense-ink: #B92B31;
+    --balance: #2590E0;
+    --balance-soft: #E4F1FD;
+    --balance-ink: #17599F;
     --warning: #D9AE1C;
     --warning-soft: #FBF5D9;
     --warning-ink: #7A6000;
@@ -62,17 +66,15 @@
 .c-lime   { --c: #84B814; --c-soft: #F0F8DC; --c-ink: #567A08; }
 .c-green  { --c: #2FA35A; --c-soft: #E4F5E9; --c-ink: #1E7D41; }
 .c-teal   { --c: #16A08A; --c-soft: #DFF5F0; --c-ink: #0D7363; }
+.c-blue, .c-sky { --c: #2590E0; --c-soft: #E4F1FD; --c-ink: #17599F; }   /* sky: an old key */
 .c-rose   { --c: #E5484D; --c-soft: #FDE8E8; --c-ink: #B92B31; }
 .c-pink   { --c: #E2569B; --c-soft: #FCE8F2; --c-ink: #B0326F; }
 .c-violet { --c: #9061D8; --c-soft: #F1EAFC; --c-ink: #6B3FB3; }
 .c-brown { --c: #A97590; --c-soft: #F6ECF1; --c-ink: #754A60; }
 .c-slate  { --c: #8A7F76; --c-soft: #F3EFEB; --c-ink: #5C534C; }
-/* legacy keys from older data */
-.c-blue   { --c: #9061D8; --c-soft: #F1EAFC; --c-ink: #6B3FB3; }
-.c-sky    { --c: #16A08A; --c-soft: #DFF5F0; --c-ink: #0D7363; }
 
 /* Base ------------------------------------------------------------------------ */
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; word-spacing: .05em; }   /* the font's own space is narrow (.18em) */
 /* overscroll-behavior: the page stops at its edges instead of bouncing (a touchpad pull
    used to drag everything down or sideways and show an empty band there). */
 html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
@@ -97,7 +99,7 @@ body {
         var(--bg);
     background-attachment: fixed;
 }
-h1, h2, h3, h4 { margin: 0; line-height: 1.25; letter-spacing: -0.01em; color: var(--text); }
+h1, h2, h3, h4 { margin: 0; line-height: 1.25; letter-spacing: -0.01em; word-spacing: .09em; color: var(--text); }
 p { margin: 0; }
 a { color: var(--primary); text-decoration: none; }
 a:hover { color: var(--primary-hover); }
@@ -152,7 +154,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     box-shadow: 0 .625rem 1.25rem -.75rem rgba(30, 127, 92, .9);
 }
 .nav__item.is-active .ti { color: #fff; }
-.nav__badge { margin-left: auto; font-size: .6875rem; font-weight: 800; padding: 1px .4375rem; border-radius: 999px; background: var(--expense); color: #fff; }
+.nav__badge { margin-left: auto; font-size: .6875rem; font-weight: 800; padding: 1px .4375rem; border-radius: 999px; background: #D4353D; color: #fff; }
 
 .sidebar__tip {
     margin: 1rem .25rem 0; padding: .875rem; border-radius: 1rem;
@@ -233,8 +235,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .fw-700 { font-weight: 700; }
 .fw-800 { font-weight: 800; }
 .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.two-lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }   /* a name: cut only after its second line */
 .nowrap { white-space: nowrap; }
 @media (max-width: 104.9375em) { .only-wide { display: none !important; } }
+@media screen and (min-width: 75.0625em) and (max-width: 104.9375em) { .only-alone { display: none !important; } }   /* rows that would leave a hole beside them in two columns */
 @media (min-width: 105em) { .not-wide { display: none !important; } }
 .divider { height: 1px; background: var(--border); border: 0; margin: .25rem 0; }
 .inline-form { display: inline; }
@@ -331,7 +335,7 @@ a.card { color: inherit; display: block; }
 .btn-soft:hover { background: #D2E9DE; color: var(--primary-ink); }
 .btn-income { background: var(--income-soft); color: var(--income-ink); }
 .btn-income:hover { background: #D3EEDB; color: var(--income-ink); }
-.btn-danger { background: var(--expense); color: #fff; }
+.btn-danger { background: #D4353D; color: #fff; }
 .btn-danger:hover { background: var(--expense-ink); color: #fff; }
 .btn-danger-ghost { background: transparent; color: var(--expense-ink); }
 .btn-danger-ghost:hover { background: var(--expense-soft); color: var(--expense-ink); }
@@ -439,7 +443,7 @@ a.card { color: inherit; display: block; }
 .seg input:focus-visible + span { box-shadow: var(--ring); }
 .seg .seg--expense input:checked + span { color: var(--expense-ink); }
 .seg .seg--income input:checked + span { color: var(--income-ink); }
-.seg .seg--transfer input:checked + span { color: var(--primary-ink); }
+.seg .seg--transfer input:checked + span { color: var(--balance-ink); }
 /* Its names never push the dialog wider: they drop their icons first, then get smaller. */
 .seg { container-type: inline-size; }
 .seg span { white-space: nowrap; }
@@ -519,7 +523,7 @@ a.list-row:hover, .list-row:hover { background: var(--surface-2); color: inherit
 .list-row__end { display: flex; flex-direction: column; align-items: flex-end; gap: .125rem; text-align: right; }
 .list-row__actions { display: flex; gap: .125rem; opacity: 0; transition: opacity .12s; }
 .list-row:hover .list-row__actions, .list-row:focus-within .list-row__actions { opacity: 1; }
-.list-row.is-scheduled { opacity: .72; }
+.list-row.is-scheduled, .table tr.is-scheduled { opacity: .86; }
 .list-group__head { display: flex; justify-content: space-between; align-items: center; padding: .625rem 1.25rem; background: var(--surface-2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: .78125rem; font-weight: 700; color: var(--text-2); }
 .list-group:first-child .list-group__head { border-top: 0; }
 .list-group__head + .list-row { border-top: 0; }
@@ -555,17 +559,17 @@ a.list-row:hover, .list-row:hover { background: var(--surface-2); color: inherit
 .heatmap__day { aspect-ratio: 1; border-radius: .625rem; background: var(--surface-3); display: flex; flex-direction: column; justify-content: space-between; padding: .375rem .4375rem; font-size: .6875rem; font-weight: 700; color: var(--text-2); min-height: 2.5rem; position: relative; }
 .heatmap__day.is-empty { background: transparent; }
 .heatmap__day.is-today { box-shadow: inset 0 0 0 .125rem var(--primary); }
-.heatmap__day[data-l="1"] { background: #DDF0E6; }
-.heatmap__day[data-l="2"] { background: #B0DBC6; }
-.heatmap__day[data-l="3"] { background: #7CC4A3; color: var(--text); }
-.heatmap__day[data-l="4"] { background: #1E7F5C; color: #fff; }
-.heatmap__day span { font-size: .625rem; font-weight: 600; opacity: .9; white-space: nowrap; overflow: hidden; }
+.heatmap__day[data-l="1"] { background: #FCE7EF; }
+.heatmap__day[data-l="2"] { background: #F8C6D9; }
+.heatmap__day[data-l="3"] { background: #EF93B5; color: var(--text); }
+.heatmap__day[data-l="4"] { background: #C93A6E; color: #fff; }
+.heatmap__day span { font-size: .625rem; font-weight: 600; white-space: nowrap; overflow: hidden; }
 .heatmap-legend { display: flex; align-items: center; gap: .25rem; font-size: .71875rem; color: var(--text-3); font-weight: 600; }
 .heatmap-legend i { width: .875rem; height: .875rem; border-radius: .25rem; display: inline-block; background: var(--surface-3); }
-.heatmap-legend i:nth-of-type(2) { background: #DDF0E6; }
-.heatmap-legend i:nth-of-type(3) { background: #B0DBC6; }
-.heatmap-legend i:nth-of-type(4) { background: #5FB48F; }
-.heatmap-legend i:nth-of-type(5) { background: #1E7F5C; }
+.heatmap-legend i:nth-of-type(2) { background: #FCE7EF; }
+.heatmap-legend i:nth-of-type(3) { background: #F8C6D9; }
+.heatmap-legend i:nth-of-type(4) { background: #EF93B5; }
+.heatmap-legend i:nth-of-type(5) { background: #C93A6E; }
 
 /* Score breakdown */
 .score-item { display: flex; flex-direction: column; gap: .375rem; }
@@ -574,7 +578,7 @@ a.list-row:hover, .list-row:hover { background: var(--surface-2); color: inherit
 
 /* Account / goal cards */
 .acc-card { padding: 1.125rem; display: flex; flex-direction: column; gap: .875rem; background: radial-gradient(circle 5rem at calc(100% - 1.25rem) 1.25rem, var(--c-soft) 99%, transparent), var(--surface); }
-.page > *:has(.dropdown.is-open) { position: relative; z-index: 5; }
+.page > *:has(.dropdown.is-open), article:has(.dropdown.is-open) { position: relative; z-index: 5; }
 .rates { display: flex; flex-wrap: wrap; gap: .375rem .5rem; font-size: .75rem; font-weight: 600; }
 .rates > span { padding: .1875rem .625rem; border-radius: 99px; background: rgba(4, 45, 30, .26); color: #fff; }
 .acc-card__main { flex: 1 0 auto; }   /* the lines under it stand level with the cards beside it */
@@ -781,12 +785,12 @@ body.modal-open { overflow: hidden; }
 .btn-google__g { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; flex: none; border-radius: 50%; background: #FFFFFF; }
 .btn-google__g svg, .google-g svg { display: block; width: 1.125rem; height: 1.125rem; }
 .google-g { display: inline-grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 1px var(--border); vertical-align: middle; }
-.auth__row > a { margin-left: auto; }   /* on a narrow phone "Forgot password?" wraps to the right */
+.auth__row > a { margin-left: auto; padding-block: .5rem; margin-block: -.5rem; }   /* on a narrow phone "Forgot password?" wraps to the right */
 .hint.text-income { color: var(--income-ink); }
 /* Privacy policy: long text on the sign-in layout */
 .auth__panel--wide { max-width: 45rem; }
 .auth__legal { margin-top: -.5rem; font-size: .78125rem; }
-.auth__legal a { color: var(--text-3); font-weight: 600; }
+.auth__legal a { color: var(--text-2); font-weight: 600; }
 .auth__legal a:hover { color: var(--text); }
 .legal { display: flex; flex-direction: column; gap: .75rem; color: var(--text-2); line-height: 1.65; }
 .legal h2 { color: var(--text); font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.02em; margin-top: .625rem; }
@@ -807,13 +811,20 @@ body.modal-open { overflow: hidden; }
 /* Animations ------------------------------------------------------------------ */
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(.375rem) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes toast-in { from { opacity: 0; transform: translateY(-.625rem); } to { opacity: 1; transform: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(.625rem); } to { opacity: 1; transform: none; } }
 .page > * { animation: rise .35s ease both; }
 .page > *:nth-child(2) { animation-delay: .04s; }
 .page > *:nth-child(3) { animation-delay: .08s; }
 .page > *:nth-child(4) { animation-delay: .12s; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* From page to page (switched on in html_head()): the old one fades into the new one, and the green pill in the menu slides to its new place. */
+@media (prefers-reduced-motion: no-preference) {
+    ::view-transition-group(*) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+    ::view-transition-old(root) { animation-duration: .16s; }
+    ::view-transition-new(root) { animation-duration: .26s; }
+    @media (min-width: 64.0625em) { .nav__item.is-active { view-transition-name: menu-now; } }
+    @media (max-width: 45em) { .tabbar__item.is-active .ti { view-transition-name: tab-now; } .tabbar { view-transition-name: tabbar; } }
+}
 
 /* Responsive ------------------------------------------------------------------ */
 @media (max-width: 75em) {
@@ -868,7 +879,7 @@ body.modal-open { overflow: hidden; }
 
 @media (max-width: 45em) {
     .input, .select, .textarea, .input-sm, .select-sm { font-size: 1rem; } /* stops iPhone zooming into fields */
-    .health-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+    .health-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; text-wrap: balance; }
     .health-hero .badge { align-self: center !important; }
     .grid-4:has(> .stat) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
     .grid-4 > .stat { padding: .875rem; }

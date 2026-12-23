@@ -79,36 +79,40 @@ page_start(t('Debts & receivables'), 'debts', [
     </nav>
 </div>
 
+<?php if (!$list): ?>
 <div class="card">
-    <?php if (!$list): ?>
-        <?= empty_state($tab === 'debt' ? 'mood-smile' : 'users', t($status === 'active' ? ($tab === 'debt' ? 'You don\'t owe anyone' : 'Nobody owes you money') : 'Nothing here'),
-            $status === 'active' ? t('Record a loan to track partial payments, due dates and what is left.') : '',
-            $status === 'active' ? '<button type="button" class="btn btn-primary" data-open="debt-modal" data-fill=\'' . attr_json(['type' => $tab]) . '\'>' . icon('plus') . ' ' . te('New record') . '</button>' : '') ?>
-    <?php else: ?>
-        <div class="list">
-            <?php foreach ($list as $d):
-                $days = $d['days_to_due']; ?>
-                <a class="list-row" href="<?= url('pages/debt-detail.php', ['id' => $d['id']]) ?>">
-                    <span class="avatar" style="<?= $tab === 'receivable' ? 'background:linear-gradient(135deg,#7BD389,#2FA35A)' : '' ?>"><?= e(initials($d['person_name'])) ?></span>
-                    <div class="list-row__main">
-                        <span class="list-row__title"><?= e($d['person_name']) ?></span>
-                        <span class="list-row__meta">
-                            <?= e($d['description'] ?: t($tab === 'debt' ? 'Debt' : 'Receivable')) ?>
-                            <?php if ($d['status'] === 'active' && $days !== null): ?>
-                                <span class="sep"></span><span class="list-row__due"><?= $days < 0 ? '<span class="text-expense fw-700">' . e(tn(abs($days), '{n} day overdue', '{n} days overdue')) . '</span>' : ($days === 0 ? '<span class="text-warning fw-700">' . te('Due today') . '</span>' : e(tn($days, 'Due in {n} day', 'Due in {n} days'))) ?></span>
-                            <?php endif; ?>
-                        </span>
-                        <div style="max-width:20rem;margin-top:.375rem"><?= progress_bar($d['pct_paid'], $d['status'] === 'settled' ? 'done' : 'primary') ?></div>
-                    </div>
-                    <div class="list-row__end">
-                        <span class="amount <?= $tab === 'debt' ? 'amount--expense' : 'amount--income' ?>"><?= e(money($d['remaining'])) ?></span>
-                        <span class="list-row__paid text-xs text-3"><?= te('{pct} paid of {total}', ['pct' => pct($d['pct_paid']), 'total' => money_short($d['total'])]) ?></span>
-                    </div>
-                </a>
-            <?php endforeach; ?>
-        </div>
-    <?php endif; ?>
+    <?= empty_state($tab === 'debt' ? 'mood-smile' : 'users', t($status === 'active' ? ($tab === 'debt' ? 'You don\'t owe anyone' : 'Nobody owes you money') : 'Nothing here'),
+        $status === 'active' ? t('Record a loan to track partial payments, due dates and what is left.') : '',
+        $status === 'active' ? '<button type="button" class="btn btn-primary" data-open="debt-modal" data-fill=\'' . attr_json(['type' => $tab]) . '\'>' . icon('plus') . ' ' . te('New record') . '</button>' : '') ?>
 </div>
+<?php else: ?>
+<div class="cards-box"><div class="cards">
+    <?php foreach ($list as $d):
+        $days = $d['days_to_due'];
+        $due = $d['status'] === 'active' && $days !== null; ?>
+        <article class="card acc-card acc-card--link c-<?= $d['overdue'] ? 'rose' : ($tab === 'debt' ? 'pink' : 'green') ?><?= $d['status'] === 'cancelled' ? ' is-archived' : '' ?>">
+            <div class="row">
+                <div class="ring ring--sm" style="--p:<?= number_format($d['pct_paid'], 1, '.', '') ?>" aria-hidden="true"><strong><?= e(initials($d['person_name'])) ?></strong></div>
+                <div class="grow">
+                    <a class="acc-card__open fw-800 text-lg two-lines" href="<?= url('pages/debt-detail.php', ['id' => $d['id']]) ?>"><?= e($d['person_name']) ?></a>
+                    <span class="text-xs text-3 two-lines"><?= e($d['description'] ?: t($tab === 'debt' ? 'Debt' : 'Receivable')) ?></span>
+                </div>
+                <?= $due ? date_tile($d['due_date'], $days < 0 ? 'expense' : ($days <= 7 ? 'warning' : 'income')) : '' ?>
+            </div>
+            <div class="acc-card__main">
+                <div class="acc-card__balance num"<?= figure_ems(money($d['remaining'])) ?>><?= small_rp(e(money($d['remaining']))) ?></div>
+                <span class="text-sm text-3"><?= te('{pct} paid of {total}', ['pct' => pct($d['pct_paid']), 'total' => money_short($d['total'])]) ?></span>
+            </div>
+            <?php if ($due): ?>
+                <div class="text-sm"><?= $days < 0 ? '<span class="text-expense fw-700">' . e(tn(abs($days), '{n} day overdue', '{n} days overdue')) . '</span>' : ($days === 0 ? '<span class="text-warning fw-700">' . te('Due today') . '</span>' : e(tn($days, 'Due in {n} day', 'Due in {n} days'))) ?></div>
+            <?php elseif ($d['status'] === 'active'): ?>
+                <div class="text-sm text-3"><?= te('No deadline') ?></div>
+            <?php endif; ?>
+        </article>
+    <?php endforeach; ?>
+    <?= $status === 'active' ? add_card(t('New record'), t('Record a loan to track partial payments, due dates and what is left.'), 'debt-modal', ['type' => $tab]) : '' ?>
+</div></div>
+<?php endif; ?>
 
 <div class="modal" id="debt-modal" role="dialog" aria-modal="true" aria-labelledby="debt-title" hidden>
     <div class="modal__dialog">

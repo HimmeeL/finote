@@ -152,6 +152,7 @@ return [
     'Lime' => 'Limau',
     'Leaf' => 'Daun',
     'Mint' => 'Mint',
+    'Blue' => 'Biru',
     'Rose' => 'Mawar',
     'Pink' => 'Merah muda',
     'Grape' => 'Anggur',

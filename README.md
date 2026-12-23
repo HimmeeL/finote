@@ -13,9 +13,10 @@ owes whom (debts and receivables).
 
 ## Design: "Aurora" (2026-11 redesign)
 
-Bright near-white backgrounds with soft green, lime and pink gradients; pine green is the brand
-colour, rose red means spending, yellow means warning. No blue and no orange (old `blue`/`sky`/`orange`
-keys are shown as grape/mint/plum). **Dark mode** is a per-account choice in Settings → Profile →
+Bright near-white backgrounds with soft green, lime, pink and blue gradients; pine green is the brand
+colour. A colour always means the same: green = income and goals reached, rose = spending, blue = what
+there is, now or later (balance, net worth, forecast, transfers; since 1.9.0), lime and yellow = budgets and
+warnings. No orange (the old key `orange` is shown as plum). **Dark mode** is a per-account choice in Settings → Profile →
 Appearance; the landing page and sign-in pages always stay light. Colour tokens live at the top of
 `assets/css/app.css` (light) and in `assets/css/theme.css` (gradients, dark mode).
 
@@ -36,7 +37,7 @@ Features:
 - **English and Indonesian**: English by default; *Settings -> Language* inside the app, an *EN | ID*
   switch on the landing and sign-in pages. The choice is kept in a cookie for a year. Every sign-in opens the Dashboard.
 - **Reports**: monthly/yearly view, spending-pace chart vs last month, spending calendar heatmap with
-  no-spend days, category comparison, biggest expenses, print button.
+  no-spend days, category comparison, biggest expenses, print button (on paper always the light look).
 - **Budgets**: copy last month, suggested budgets from your 3-month average.
 - **Accounts**: 90-day balance chart and running-balance history per account.
 - **Clear all data** (*Settings -> Security*): start over like a new account. Everything the user
@@ -305,7 +306,7 @@ app/finance.php           every money calculation (the single source of truth)
 app/currency.php          other currencies: writing and reading amounts, exchange rates
 app/hyperliquid.php       the owner's Hyperliquid balance (read-only)
 app/insights.php          money health score, insights, spending heatmap (built on finance.php)
-app/visuals.php           money-flow diagram and score gauge
+app/visuals.php           the drawings: money flow, score gauge, small bars, lines and day strips in the cards
 app/layout.php            page shell (sidebar, topbar) and UI components
 assets/css/app.css        design system: colour tokens and components
 assets/css/theme.css      gradients, glass, pill controls, scrollbars, dark mode
@@ -475,6 +476,7 @@ in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
+| 1.9.0   | 24 Dec 2026 | A fresher look on every page, with the same figures as before: blue for what there is (balance, net worth, forecast); small drawings beside the figures (the last days of an account, the last six months, the days left, shares); debts as cards; a whole card can be pressed, and an empty place at the end of a list offers to add one; a livelier front page. Text is easier to read in light and dark mode, sign-up fits on a laptop without scrolling, and a report always prints in the light look and without an empty page |
 | 1.8.0   | 23 Dec 2026 | Nothing typed gets lost: a form keeps what is in it until it is saved, whatever happens (signed out, no signal, server asleep, page closed), waiting entries are saved by themselves and never twice, and an expense or income can be written down without a connection; a new version of Finote signs nobody out any more |
 | 1.7.0   | 23 Dec 2026 | A real Windows app, downloaded from the website, instead of the Edge window: it renews itself and signs in with Google through the browser; lighter: nothing keeps moving while a page just stands there, and the next page is asked for while the mouse rests on its link; pages no longer slide sideways, and scroll only when something is out of view; the Hyperliquid form says which password it means |
 | 1.6.0   | 23 Dec 2026 | Sign in with a username or email; accounts in 20 other countries' money and 16 kinds of crypto; the owner's Hyperliquid balance; net worth by month, money by account type and end-of-month estimate on the Dashboard; adapts to every screen size up to 4K; installs as an app on Android and iPhone, with a tidier phone layout; the desktop app opens the website, so it always is the same version and signs in with Google; no more 50/30/20 check (it doesn't fit larger amounts) |

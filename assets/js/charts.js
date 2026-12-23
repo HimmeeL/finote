@@ -19,7 +19,7 @@
         return {
             text: css('--text'), text2: css('--text-2'), text3: css('--text-3'),
             grid: css('--chart-grid'), surface: css('--surface'), border: css('--border'),
-            primary: css('--primary'), income: css('--income'), expense: css('--expense'), warning: css('--warning'),
+            primary: css('--primary'), income: css('--income'), expense: css('--expense'), balance: css('--balance'), warning: css('--warning'),
         };
     }
 
@@ -194,18 +194,23 @@
         }));
     }
 
+    /** Every chart again with the colours and the text size of now, all at once (without growing in). */
+    function redraw() {
+        drawnAt = unit();
+        applyDefaults();
+        const { animation } = Chart.defaults;
+        Chart.defaults.animation = false;
+        registry.forEach((r) => { r.chart.destroy(); r.chart = new Chart(r.canvas, r.build(colors(), drawnAt)); });
+        Chart.defaults.animation = animation;
+    }
+
     // The window moved to another monitor or was resized across sizes: draw again with the new text size.
     let drawnAt = unit(), waiting = 0;
     window.addEventListener('resize', () => {
         clearTimeout(waiting);
-        waiting = setTimeout(() => {
-            if (Math.abs(unit() - drawnAt) < 0.01) return;
-            drawnAt = unit();
-            applyDefaults();
-            registry.forEach((r) => { r.chart.destroy(); r.chart = new Chart(r.canvas, r.build(colors(), drawnAt)); });
-        }, 200);
+        waiting = setTimeout(() => { if (Math.abs(unit() - drawnAt) >= 0.01) redraw(); }, 200);
     });
 
     window.Finote = window.Finote || {};
-    window.Finote.charts = { colors, bar, doughnut, line };
+    window.Finote.charts = { colors, bar, doughnut, line, redraw };
 })();

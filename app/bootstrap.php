@@ -12,8 +12,8 @@ declare(strict_types=1);
 define('FINOTE_ROOT', dirname(__DIR__));
 
 // Finote's version, shown at the bottom of Settings. Raise both with every release: README -> Versions.
-const FINOTE_VERSION = '1.8.0';
-const FINOTE_RELEASED = '2026-12-23';
+const FINOTE_VERSION = '1.9.0';
+const FINOTE_RELEASED = '2026-12-24';
 // The short address people type on their phone (firebase-link/: it only sends them on to the website).
 const FINOTE_LINK = 'finote-web.web.app';
 
@@ -1500,6 +1500,7 @@ const PALETTE = [
     'lime'   => 'Lime',
     'green'  => 'Leaf',
     'teal'   => 'Mint',
+    'blue'   => 'Blue',
     'rose'   => 'Rose',
     'pink'   => 'Pink',
     'violet' => 'Grape',
@@ -1507,8 +1508,8 @@ const PALETTE = [
     'slate'  => 'Stone',
 ];
 
-/** Old colour keys from earlier versions (the palette has no blue any more). */
-const PALETTE_LEGACY = ['blue' => 'violet', 'sky' => 'teal'];
+/** Old colour keys from earlier versions. */
+const PALETTE_LEGACY = ['sky' => 'blue'];
 
 /** Hex for each palette key - used ONLY where CSS can't reach (Chart.js canvases). */
 const PALETTE_HEX = [
@@ -1517,6 +1518,7 @@ const PALETTE_HEX = [
     'lime'   => '#84B814',
     'green'  => '#2FA35A',
     'teal'   => '#16A08A',
+    'blue'   => '#2590E0',
     'rose'   => '#E5484D',
     'pink'   => '#E2569B',
     'violet' => '#9061D8',
@@ -1536,7 +1538,7 @@ function palette_hex(?string $key): string
 }
 
 const ACCOUNT_TYPES = [
-    'bank'       => ['label' => 'Bank',       'icon' => 'building-bank', 'color' => 'green'],
+    'bank'       => ['label' => 'Bank',       'icon' => 'building-bank', 'color' => 'blue'],
     'ewallet'    => ['label' => 'E-wallet',   'icon' => 'device-mobile', 'color' => 'violet'],
     'cash'       => ['label' => 'Cash',       'icon' => 'cash',          'color' => 'lime'],
     'investment' => ['label' => 'Investment', 'icon' => 'chart-line',    'color' => 'pink'],

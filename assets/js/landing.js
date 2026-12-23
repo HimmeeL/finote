@@ -6,6 +6,24 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
+    // The small cards beside the headline follow the mouse a little, each at its own pace. Nothing moves while the mouse rests.
+    const hero = document.querySelector('.lp-hero');
+    const cards = [...document.querySelectorAll('.lp-float__c')];
+    if (cards.length && matchMedia('(hover: hover) and (min-width: 75em) and (prefers-reduced-motion: no-preference)').matches) {
+        const pace = [18, -14, 12, -20];
+        let queued = false, x = 0, y = 0;
+        hero.addEventListener('pointermove', (e) => {
+            x = e.clientX / window.innerWidth - .5;
+            y = e.clientY / window.innerHeight - .5;
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(() => {
+                queued = false;
+                cards.forEach((c, i) => { c.style.translate = (x * pace[i]).toFixed(1) + 'px ' + (y * pace[i]).toFixed(1) + 'px'; });
+            });
+        }, { passive: true });
+    }
+
     const items = document.querySelectorAll('[data-reveal]');
     if (!('IntersectionObserver' in window)) {
         items.forEach((el) => el.classList.add('is-visible'));
@@ -21,7 +39,7 @@
     const range = document.getElementById('lp-range');
     if (range && window.Finote) {
         const $ = (s) => document.querySelector(s);
-        const bars = document.querySelectorAll('.lp-sim__bars i');
+        const bars = document.querySelectorAll('.lp-sim__bars [data-m]');
         const TARGET = 10000000;
         const run = () => {
             const v = Number(range.value), max = Number(range.max), min = Number(range.min);

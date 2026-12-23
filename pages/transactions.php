@@ -128,6 +128,13 @@ foreach ($list as $r) {
     $groups[$r['date']][] = $r;
 }
 $totals = period_totals($uid, $from, $to);
+$perDay = daily_sums($uid, $from, $to);
+$kept = [0.0];   // what is left over of the month, day after day until today
+foreach ($perDay['income'] as $day => $in) {
+    if ($day <= today()) {
+        $kept[] = end($kept) + $in - $perDay['expense'][$day];
+    }
+}
 $today = today();
 $filtered = $type || $accountF || $categoryF || $search !== '';
 
@@ -145,19 +152,23 @@ page_start(t('Transactions'), 'transactions', [
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-income"><?= icon('arrow-down-left') ?></span><?= te('Income') ?></span>
         <?= figure(e(money($totals['income'])), 'text-income') ?>
+        <?= day_strip($perDay['income'], 'income') ?>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-expense"><?= icon('arrow-up-right') ?></span><?= te('Spending') ?></span>
         <?= figure(e(money($totals['expense'])), 'text-expense') ?>
+        <?= day_strip($perDay['expense'], 'expense') ?>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-primary"><?= icon('scale') ?></span><?= te('Net') ?></span>
         <?= figure(amount_html($totals['net'], 'auto')) ?>
+        <?php if ($line = spark_line($kept)): ?><span class="day-line"><?= $line ?></span><?php endif; ?>
     </div>
     <div class="card stat">
         <span class="stat__label"><span class="icon-tile icon-tile--sm is-warning"><?= icon('percentage') ?></span><?= te('Kept') ?></span>
         <?= figure($totals['savings_rate'] === null ? '-' : e(pct($totals['savings_rate']))) ?>
         <span class="stat__meta"><?= te('of income this month') ?></span>
+        <?php if ($totals['savings_rate'] !== null): ?><span class="ring ring--share c-blue" style="--p:<?= number_format(max(0, min(100, $totals['savings_rate'])), 1, '.', '') ?>" aria-hidden="true"></span><?php endif; ?>
     </div>
 </div>
 
