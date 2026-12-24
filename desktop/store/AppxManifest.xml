@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Windows and the Microsoft Store are told about Finote. build.ps1 -Store fills in the words in braces, from identity.json and package.json. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="{identity}" Publisher="{publisher}" Version="{version}" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>{name}</DisplayName>
+    <PublisherDisplayName>{publisherName}</PublisherDisplayName>
+    <Description>Money notes for bank accounts, e-wallets and cash</Description>
+    <Logo>assets\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="en-US"/>
+    <Resource Language="id-ID"/>
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Capabilities>
+    <!-- "Runs like any other Windows program". Every program of this kind (Win32) needs it; the Store asks why when the package is sent in. -->
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+  <Applications>
+    <Application Id="Finote" Executable="Finote.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="{name}" Description="Money notes for bank accounts, e-wallets and cash" BackgroundColor="transparent"
+                          Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png">
+        <uap:DefaultTile Square71x71Logo="assets\Square71x71Logo.png" Wide310x150Logo="assets\Wide310x150Logo.png" Square310x310Logo="assets\Square310x310Logo.png"/>
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+</Package>

@@ -7,6 +7,10 @@
 # https://github.com/electron/electron/releases (SHASUMS256.txt). Raise "version" in package.json each
 # time, commit both files and push: installed apps then renew themselves (main.js, "A newer program").
 # GitHub takes files up to 100 MB.
+#
+# With -Store at the end it makes build\Finote.msix instead: the same program for the Microsoft Store
+# (README, "Microsoft Store"), signed and renewed by the Store. That one needs Microsoft's Windows SDK.
+param([switch]$Store)
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $build = Join-Path $here 'build'   # git-ignored: the downloads and what is made from them
@@ -25,10 +29,11 @@ function Get-Part([string]$folder, [string]$url, [string]$sha256) {
     return $dir
 }
 $electron = Get-Part 'electron-45.8.2' 'https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip' '995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3'
-$nsis = Get-Part 'nsis-3.13' 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip' 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8'
+if (-not $Store) { $nsis = Get-Part 'nsis-3.13' 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip' 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8' }
 
 # ---- The key that installed apps trust: made once, stays in this Windows account, can't be copied out ----
 # Lost (a new laptop)? Delete key.pub and build again; people then have to download the app once more.
+if (-not $Store) {
 $name = 'Finote program signing'
 $pub = Join-Path $here 'key.pub'
 Add-Type -AssemblyName System.Core
@@ -41,6 +46,7 @@ $point = $key.Key.Export([Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob
 $spki = [Convert]::ToBase64String([Convert]::FromBase64String('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE') + $point[8..71])
 if (-not (Test-Path $pub)) { [IO.File]::WriteAllText($pub, $spki) }
 if ([IO.File]::ReadAllText($pub).Trim() -ne $spki) { throw 'The key in this Windows account is not the one of key.pub.' }
+}
 
 # ---- Finote.exe: Electron's program with Finote's name and icon ----
 $version = (Get-Content (Join-Path $here 'package.json') -Raw | ConvertFrom-Json).version
@@ -104,6 +110,37 @@ Copy-Item "$electron\electron.exe" $exe -Force
 # Off: running as plain Node (1), NODE_OPTIONS (3), --inspect (4), more rights for file:// pages (8). On: cookies on disk are encrypted (2).
 [Exe]::Fuses($exe, '101100011', '010000001')
 [Exe]::Dress($exe, (Join-Path $here 'icon.ico'), "$small\Finote.exe")
+
+# ---- For the Microsoft Store: build\Finote.msix, to be uploaded in Partner Center ----
+if ($Store) {
+    $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
+        Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1 -ExpandProperty DirectoryName
+    if (-not $kit) { throw 'makeappx.exe is missing: install the Windows SDK from Microsoft.' }
+    $out = Join-Path $build 'store'
+    if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+    New-Item -ItemType Directory $out | Out-Null
+    Copy-Item (Join-Path $here 'store\assets') "$out\assets" -Recurse
+    foreach ($icon in Get-ChildItem "$out\assets\*.targetsize-*.png") {   # the taskbar's icon without a plate behind it, on dark and on light
+        foreach ($form in 'unplated', 'lightunplated') { Copy-Item $icon.FullName "$out\assets\$($icon.BaseName)_altform-$form.png" }
+    }
+    $mine = Get-Content (Join-Path $here 'store\identity.json') -Raw | ConvertFrom-Json
+    $manifest = [IO.File]::ReadAllText((Join-Path $here 'store\AppxManifest.xml')).Replace('{version}', "$version.0")
+    foreach ($word in 'name', 'identity', 'publisher', 'publisherName') { $manifest = $manifest.Replace("{$word}", [Security.SecurityElement]::Escape($mine.$word)) }
+    [IO.File]::WriteAllText("$out\AppxManifest.xml", $manifest)
+    & "$kit\makepri.exe" new /o /pr $out /cf (Join-Path $here 'store\priconfig.xml') /mn "$out\AppxManifest.xml" /of "$out\resources.pri" | Out-Null
+    if ($LASTEXITCODE) { throw 'The list of pictures could not be made (makepri.exe).' }
+    $files = @(Get-ChildItem $electron -File | Where-Object { 'electron.exe', 'dxcompiler.dll' -notcontains $_.Name }) + (Get-Item $exe) | ForEach-Object { "`"$($_.FullName)`" `"$($_.Name)`"" }
+    $files += 'en-US.pak', 'id.pak' | ForEach-Object { "`"$electron\locales\$_`" `"locales\$_`"" }
+    $files += 'main.js', 'page.html', 'package.json' | ForEach-Object { "`"$here\$_`" `"resources\app\$_`"" }
+    $files += Get-ChildItem $out -Recurse -File | ForEach-Object { "`"$($_.FullName)`" `"$($_.FullName.Substring($out.Length + 1))`"" }
+    [IO.File]::WriteAllLines("$build\store.txt", @('[Files]') + $files)
+    $package = Join-Path $build 'Finote.msix'
+    & "$kit\makeappx.exe" pack /o /h SHA256 /f "$build\store.txt" /p $package | Select-Object -Last 3
+    if ($LASTEXITCODE) { throw 'The package could not be made (makeappx.exe).' }
+    'build\Finote.msix {0}.0: {1:n1} MB' -f $version, ((Get-Item $package).Length / 1MB)
+    if ($mine.publisher -match '^CN=[0-]+$') { 'NOT for the Store yet: store\identity.json still has the test values. Copy the three real ones from Partner Center (Product identity).' }
+    return
+}
 
 # ---- The installer, and what installed apps are told about it ----
 & "$nsis\nsis-3.13\makensis.exe" /V2 /INPUTCHARSET UTF8 "/DVERSION=$version" "/DELECTRON=$electron" (Join-Path $here 'installer.nsi')

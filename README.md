@@ -497,6 +497,21 @@ Chrome is opened). It installs for one Windows user, without an administrator, a
 - `Finote.exe --site=http://127.0.0.1:8090` shows a copy on the laptop instead, with a sign-in of its own.
   To remove the app: Windows *Settings -> Apps*; its sign-in goes with it, the notes stay on the server.
 
+### Microsoft Store
+
+From the Store Finote installs without a warning: Microsoft signs it and renews it. It is the same program;
+three things differ when it runs from there (`STORE` in `desktop/main.js`): it doesn't renew itself, it keeps
+its sign-in in a folder of its own, and Windows gives it its ID.
+
+- **Making the package:** `powershell -ExecutionPolicy Bypass -File desktop\build.ps1 -Store` makes
+  `desktop/build/Finote.msix` (not committed). It needs Microsoft's Windows SDK.
+- **Once:** reserve the name in Partner Center (*New product -> MSIX or PWA app*), copy the three values under
+  *Product management -> Product identity* into `desktop/store/identity.json`, make the package, upload it.
+- **Later:** only a change of the program itself needs a new package, with a higher `version` in
+  `desktop/package.json`. New versions of the website need nothing.
+- The Store's rules that shaped this: a test account for the reviewers (10.3.1), consent before notes are stored
+  (10.5.5, the line under the sign-in form), a privacy policy (10.5.1, `privacy.php`).
+
 ## Versions
 
 The bottom of *Settings* shows the version, its release date, where it runs (*Website*, *App* for the

@@ -22,12 +22,14 @@ const { pipeline } = require('node:stream/promises');
 const option = (name) => process.argv.find((a) => a.startsWith('--' + name + '='))?.slice(name.length + 3) ?? '';
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(option('site'));
 const SITE = LOCAL ? option('site') : 'https://finote-uvwf.onrender.com';
+const STORE = process.windowsStore || (LOCAL && process.argv.includes('--store'));   // from the Microsoft Store (build.ps1 -Store), which renews it
 const ID = 'TeamDeadliners.Finote';   // the taskbar knows the program by it
 const PAGE = path.join(__dirname, 'page.html');
 
-app.setAppUserModelId(ID);
+if (!STORE) app.setAppUserModelId(ID);   // Windows itself gives one to what comes from the Store
 app.enableSandbox();
 app.userAgentFallback = app.userAgentFallback.replace(/ (finote|electron)\/\S+/gi, '') + ' FinoteApp/' + app.getVersion();
+if (STORE) app.setPath('userData', app.getPath('userData') + ' (Store)');   // the downloaded Finote may be on this computer too: in one folder they would spoil each other's sign-in
 if (LOCAL) app.setPath('userData', option('data') || app.getPath('userData') + ' (local)');
 else for (const door of ['remote-debugging-port', 'remote-debugging-pipe']) app.commandLine.removeSwitch(door);   // no other program may look inside
 
@@ -226,12 +228,13 @@ function answer(ask, reply) {
 /* ---- A newer program -----------------------------------------------------------------------
    While Finote is open and signed in, it asks the website whether there is a newer program, fetches
    it, and starts its silent installer once the window is closed. Only a file that was signed with
-   Finote's own key (key.pub, desktop/build.ps1) is ever started. */
+   Finote's own key (key.pub, desktop/build.ps1) is ever started. Not in the Store's Finote: there the
+   Store brings new versions, and only the Store may. */
 const newer = (a, b) => a.localeCompare(b, 'en', { numeric: true }) > 0;
 let fresh = '', lately = 0;   // the installer that is ready; when the website was asked last
 
 async function renew() {
-    if (fresh || Date.now() - lately < 6 * 3600000) return;
+    if (STORE || fresh || Date.now() - lately < 6 * 3600000) return;
     lately = Date.now();
     try {
         const site = session.defaultSession, file = DATA('Finote-Setup.exe');
