@@ -12,7 +12,7 @@ declare(strict_types=1);
 define('FINOTE_ROOT', dirname(__DIR__));
 
 // Finote's version, shown at the bottom of Settings. Raise both with every release: README -> Versions.
-const FINOTE_VERSION = '1.9.0';
+const FINOTE_VERSION = '1.9.1';
 const FINOTE_RELEASED = '2026-12-24';
 // The short address people type on their phone (firebase-link/: it only sends them on to the website).
 const FINOTE_LINK = 'finote-web.web.app';

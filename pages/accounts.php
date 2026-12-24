@@ -33,7 +33,7 @@ if (is_post()) {
         } elseif (scalar('SELECT COUNT(*) FROM accounts WHERE user_id = ? AND name = ? AND id <> ?', [$uid, $name, $id])) {
             flash('error', t('You already have an account called "{name}".', ['name' => dn($name)]));
         } elseif ($id) {
-            save_once(function () use ($name, $type, $color, $note, $initial, $initialRp, $cur, $id, $uid): void {
+            save_money(function () use ($name, $type, $color, $note, $initial, $initialRp, $cur, $id, $uid): void {
                 q('UPDATE accounts SET name = ?, type = ?, color = ?, note = ?, initial_balance = ? WHERE id = ? AND user_id = ?',
                     [$name, $type, $color, $note, $initialRp, $id, $uid]);
                 if ($cur !== 'IDR') {
@@ -74,7 +74,7 @@ if (is_post()) {
             } elseif (abs($delta) < ($cur === 'IDR' ? 1 : 0.00000001)) {
                 flash('info', t('The balance already matches. Nothing to change.'));
             } else {
-                save_once(function () use ($uid, $id, $delta, $deltaRp, $cur, $date): void {
+                save_money(function () use ($uid, $id, $delta, $deltaRp, $cur, $date): void {
                     $txId = insert_id("INSERT INTO transactions (user_id, account_id, type, amount, description, date) VALUES (?, ?, 'adjustment', ?, ?, ?)",
                         [$uid, $id, $cur === 'IDR' ? $delta : round($deltaRp), mb_substr((string) input('note'), 0, 255) ?: 'Balance adjustment', $date]);
                     foreign_amounts_put($uid, 'transaction_id', $txId, [$id => $delta]);
@@ -156,7 +156,7 @@ page_start(t('Accounts'), 'accounts', [
                     <button type="button" class="btn btn-ghost btn-icon btn-sm" data-dropdown aria-label="<?= te('More options') ?>"><?= icon('dots-vertical') ?></button>
                     <div class="dropdown__menu">
                         <button type="button" class="dropdown__item" data-open="account-modal" data-title="<?= te('Edit account') ?>" data-fill='<?= attr_json($fill) ?>'><?= icon('pencil') ?> <?= te('Edit') ?></button>
-                        <button type="button" class="dropdown__item" data-open="adjust-modal" data-fill='<?= attr_json(['cur' => $cur, 'id' => $a['id'], 'acc_name' => dn($a['name']), 'acc_balance' => cur_money($a['balance'], $cur)]) ?>'><?= icon('adjustments') ?> <?= te('Adjust balance') ?></button>
+                        <button type="button" class="dropdown__item" id="adjust-<?= (int) $a['id'] ?>" data-open="adjust-modal" data-fill='<?= attr_json(['cur' => $cur, 'id' => $a['id'], 'acc_name' => dn($a['name']), 'acc_balance' => cur_money($a['balance'], $cur)]) ?>'><?= icon('adjustments') ?> <?= te('Adjust balance') ?></button>
                         <a class="dropdown__item" href="<?= url('pages/account-detail.php', ['id' => $a['id']]) ?>"><?= icon('history') ?> <?= te('History') ?></a>
                         <div class="dropdown__sep"></div>
                         <form method="post" data-confirm="<?= te('Archive {name}? It disappears from forms but its history stays.', ['name' => dn($a['name'])]) ?>" data-confirm-label="<?= te('Archive') ?>" data-confirm-tone="primary">
@@ -256,7 +256,7 @@ page_start(t('Accounts'), 'accounts', [
                 <div class="field">
                     <label class="label" for="acc-initial"><?= te('Starting balance') ?></label>
                     <?= money_input('initial_balance', '', 'id="acc-initial"') ?>
-                    <label class="checkbox text-sm"><input type="checkbox" name="initial_negative" value="1"> <?= te('This balance is negative (e.g. overdraft)') ?></label>
+                    <label class="checkbox text-sm"><input type="checkbox" name="initial_negative" value="1"> <?= te('This balance is below zero (credit card, overdraft)') ?></label>
                     <span class="hint"><?= te('The balance on the day you start using Finote. Later changes come from transactions.') ?></span>
                 </div>
                 <div class="field"><span class="label"><?= te('Colour') ?></span><?= color_picker('color', 'green') ?></div>

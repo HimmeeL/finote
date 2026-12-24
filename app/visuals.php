@@ -6,7 +6,8 @@ declare(strict_types=1);
 /**
  * Money flow: one bar splitting into ribbons whose thickness is the amount.
  * $flows = [[name, amount > 0, hex colour], ...]. Outputs a wide and a narrow drawing;
- * CSS shows the one that fits its container.
+ * CSS shows the one that fits its container. data-way, for the lights that app.js lets run along a ribbon:
+ * its colour, its thickness and its middle line (the points of its curves).
  */
 function flow_html(array $flows, ?string $sourceLabel = null, string $id = 'flow'): string
 {
@@ -17,8 +18,8 @@ function flow_html(array $flows, ?string $sourceLabel = null, string $id = 'flow
     }
     $text = implode(', ', array_map(fn($f) => $f[0] . ' ' . money($f[1]), $flows));
     return '<div class="flow">'
-        . flow_svg($flows, $sourceLabel, $id . 'w', 'flow__svg--wide', 1080, 300.0, 200, 780, 24, false)
-        . flow_svg($flows, $sourceLabel, $id . 'n', 'flow__svg--narrow', 330, 240.0, 10, 172, 42, true)   // gap 42: every name + amount keeps clear of the next
+        . flow_svg($flows, $sourceLabel, $id . 'w', 'flow__draw--wide', 1080, 300.0, 200, 720, 24, false)
+        . flow_svg($flows, $sourceLabel, $id . 'n', 'flow__draw--narrow', 330, 240.0, 10, 172, 42, true)   // gap 42: every name + amount keeps clear of the next
         . '<span class="sr-only">' . te('{source} {total} splits into {parts}', ['source' => $sourceLabel, 'total' => money(array_sum(array_column($flows, 1))), 'parts' => $text]) . '</span></div>';
 }
 
@@ -39,16 +40,16 @@ function flow_svg(array $flows, string $sourceLabel, string $id, string $class, 
         $t = $thick[$i];
         $a = $sy + $t / 2;
         $b = $ty + $t / 2;
-        $d = "M$x0 {$n($a)}C$mid {$n($a)} $mid {$n($b)} $x1 {$n($b)}";
+        $way = "$color {$n($t)} $x0 {$n($a)} $mid {$n($a)} $mid {$n($b)} $x1 {$n($b)}";
         $edges = "M$x0 {$n($sy)}C$mid {$n($sy)} $mid {$n($ty)} $x1 {$n($ty)}V{$n($ty + $t)}C$mid {$n($ty + $t)} $mid {$n($sy + $t)} $x0 {$n($sy + $t)}Z";
         $defs .= "<linearGradient id=\"$id$i\" gradientUnits=\"userSpaceOnUse\" x1=\"$x0\" y1=\"0\" x2=\"$x1\" y2=\"0\"><stop stop-color=\"$color\" stop-opacity=\".26\"/><stop offset=\"1\" stop-color=\"$color\" stop-opacity=\".92\"/></linearGradient>";
-        $ribbon = "<path class=\"flow__ribbon\" d=\"$edges\" fill=\"url(#$id$i)\"/>"
-            . "<path class=\"flow__spark\" d=\"$d\" fill=\"none\"/>"
+        $ribbon = "<path class=\"flow__ribbon\" d=\"$edges\" fill=\"url(#$id$i)\" data-way=\"$way\"/>"
             . "<rect x=\"$x1\" y=\"{$n($ty)}\" width=\"8\" height=\"{$n($t)}\" rx=\"4\" fill=\"$color\"/>";
         $lx = $x1 + 20;
+        $shown = $amount >= 1e9 ? money_short($amount) : money($amount);   // longer than this it would run into the name
         $label = $compact
-            ? "<text x=\"$lx\" y=\"{$n($b - 3)}\" class=\"flow__name\">" . e($name) . "</text><text x=\"$lx\" y=\"{$n($b + 13)}\" class=\"flow__amt\">" . e(money($amount)) . '</text>'
-            : "<text x=\"$lx\" y=\"{$n($b + 5)}\" class=\"flow__name\">" . e($name) . "</text><text x=\"$w\" y=\"{$n($b + 5)}\" text-anchor=\"end\" class=\"flow__amt\">" . e(money($amount)) . '</text>';
+            ? "<text x=\"$lx\" y=\"{$n($b - 3)}\" class=\"flow__name\">" . e($name) . "</text><text x=\"$lx\" y=\"{$n($b + 13)}\" class=\"flow__amt\">" . e($shown) . '</text>'
+            : "<text x=\"$lx\" y=\"{$n($b + 5)}\" class=\"flow__name\">" . e($name) . "</text><text x=\"$w\" y=\"{$n($b + 5)}\" text-anchor=\"end\" class=\"flow__amt\">" . e($shown) . '</text>';
         $parts .= "<g class=\"flow__part\" style=\"--i:$i\">$ribbon$label</g>";
         $sy += $t;
         $ty += $t + $gap;
@@ -58,7 +59,7 @@ function flow_svg(array $flows, string $sourceLabel, string $id, string $class, 
         $source = '<text x="' . ($x0 - 28) . '" y="' . $n($h / 2 - 6) . '" text-anchor="end" class="flow__name">' . e($sourceLabel) . '</text>'
             . '<text x="' . ($x0 - 28) . '" y="' . $n($h / 2 + 20) . '" text-anchor="end" class="flow__total">' . e($total >= 1e9 ? money_short($total) : money($total)) . '</text>';
     }
-    return "<svg class=\"flow__svg $class\" viewBox=\"0 0 $w {$n($h)}\" aria-hidden=\"true\"><defs>$defs</defs>$parts$bar$source</svg>";
+    return "<div class=\"flow__draw $class\" aria-hidden=\"true\"><svg class=\"flow__svg\" viewBox=\"0 0 $w {$n($h)}\"><defs>$defs</defs>$parts$bar$source</svg></div>";
 }
 
 /** Behind the sign-in card: money comes in as one stream and leaves in many (a picture without figures, so nobody takes it for someone's data). */
@@ -77,12 +78,13 @@ function auth_streams(): string
         $edge = static fn (int $k): array => [$n($a[$k]), $n($b[$k]), $n($c[$k])];
         [$a0, $b0, $c0] = $edge(0);
         [$a1, $b1, $c1] = $edge(1);
+        [$am, $bm, $cm] = array_map(static fn (array $s): string => $n(array_sum($s) / 2), [$a, $b, $c]);   // its middle line, see flow_html()
         $defs .= "<linearGradient id=\"as$i\"><stop stop-color=\"#1E9A6B\" stop-opacity=\".36\"/><stop offset=\".42\" stop-color=\"#5DBB8F\" stop-opacity=\".3\"/><stop offset=\".62\" stop-color=\"$colour\" stop-opacity=\".28\"/><stop offset=\"1\" stop-color=\"$colour\" stop-opacity=\".62\"/></linearGradient>";
-        $paths .= "<path d=\"M0 {$a0}C300 $a0 400 $b0 720 {$b0}S1130 $c0 1440 {$c0}V{$c1}C1130 $c1 1040 $b1 720 {$b1}S300 $a1 0 {$a1}Z\" fill=\"url(#as$i)\"/>";
+        $paths .= "<path d=\"M0 {$a0}C300 $a0 400 $b0 720 {$b0}S1130 $c0 1440 {$c0}V{$c1}C1130 $c1 1040 $b1 720 {$b1}S300 $a1 0 {$a1}Z\" fill=\"url(#as$i)\" data-way=\"$colour $t 0 $am 300 $am 400 $bm 720 $bm 1040 $bm 1130 $cm 1440 $cm\"/>";
         $in = $a[1];
         $mid = $b[1];
     }
-    return "<svg class=\"auth__streams\" viewBox=\"0 0 1440 900\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs>$defs</defs>$paths</svg>";
+    return "<div class=\"auth__streams\" aria-hidden=\"true\"><svg viewBox=\"0 0 1440 900\" preserveAspectRatio=\"none\"><defs>$defs</defs>$paths</svg></div>";
 }
 
 /** Half-circle gauge for a 0-100 score. */

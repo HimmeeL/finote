@@ -35,7 +35,7 @@ $elapsedTo = min($to, today());
 $days = max(1, (int) ((strtotime($elapsedTo) - strtotime($from)) / 86400) + 1);
 $avgDaily = $from <= today() ? $totals['expense'] / $days : 0;
 
-$top = rows("SELECT t.amount, t.date, COALESCE(NULLIF(t.description,''), c.name, 'Uncategorized') AS title, c.name AS category,
+$top = rows("SELECT 'tx' AS src, t.id AS ref_id, t.amount, t.date, COALESCE(NULLIF(t.description,''), c.name, 'Uncategorized') AS title, c.name AS category,
                     COALESCE(c.color,'slate') AS color, COALESCE(c.icon,'tag') AS icon, a.name AS account
                FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN categories c ON c.id = t.category_id
               WHERE t.user_id = ? AND t.type = 'expense' AND t.date BETWEEN ? AND ?
@@ -222,11 +222,11 @@ page_start(t('Reports'), 'reports', [
                 <?php if (!$top): ?><?= empty_state('receipt', t('Nothing yet')) ?><?php endif; ?>
                 <div class="list">
                     <?php foreach ($top as $i => $t): ?>
-                        <div class="list-row<?= $i >= $short ? ' only-alone' : '' ?>">
+                        <a class="list-row<?= $i >= $short ? ' only-alone' : '' ?>" href="<?= e(entry_url($t)) ?>">
                             <?= icon_tile($t['icon'], $t['color'], 'sm') ?>
                             <div class="list-row__main"><span class="list-row__title"><?= e(dn($t['title'])) ?></span><span class="list-row__meta"><?= e(fmt_date($t['date'])) ?><span class="sep"></span><?= e(dn($t['account'])) ?></span></div>
                             <?= amount_html($t['amount'], 'expense') ?>
-                        </div>
+                        </a>
                     <?php endforeach; ?>
                 </div>
             </div>

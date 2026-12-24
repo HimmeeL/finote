@@ -21,6 +21,9 @@ Appearance; the landing page and sign-in pages always stay light. Colour tokens 
 `assets/css/app.css` (light) and in `assets/css/theme.css` (gradients, dark mode).
 
 Features:
+- **Transactions**: press an entry and its details open, with *Edit* and *Delete* below; deposits, loans and payments
+  can be changed there too. Recent activity, savings goals and biggest expenses elsewhere lead to the same place
+  (`transactions.php?month=2026-12#entry-tx-15`, see `entry_url()` in `app/layout.php`).
 - **Quick add**: the *Add* button (or the `N` key) opens the transaction form on every page,
   with one-tap amount chips; a budget warning appears right after an expense that pushes a budget over 75%.
 - **Money health** (`pages/health.php`): a 0-100 score from saving rate, budget discipline, emergency
@@ -52,8 +55,11 @@ A page that just stands there must cost nothing. Before 1.6.1 the drifting backd
 pages, the endlessly moving dots in the Dashboard's money diagram and the glass blur over them kept a laptop's
 graphics chip busy (up to 70 %) without anyone touching anything. So:
 
-- no endless animation, except where something really is under way (the loading line, the waking-up screen);
-  the dots run twice, and again while the mouse is on their ribbon;
+- what keeps moving (the lights along the money flow, the cards of the front page, the sheen on the green card) is
+  only shifted or faded, never painted again, and all of it takes its steps together, 30 a second (`step-end`
+  keyframes and one clock in `app.js`), however fast the screen is. Smooth transitions would redraw a 165 Hz screen
+  165 times a second. It rests when it is out of sight or a dialog is open, and stays still when the device asks
+  for less motion;
 - no `backdrop-filter` on anything that is always visible; only an open dialog blurs the page behind it.
   While a page is scrolled, its top bar paints the page's own backdrop instead (`theme.css`);
 - `app.js` lets the browser fetch the next page while the mouse rests on its link (speculation rules, links
@@ -277,6 +283,11 @@ website's database (`DB_DRIVER=pgsql`): Claude can't reach a laptop, and the dat
   inflate your income or expense totals, budgets or charts.
 - **Scheduled items:** a transaction dated in the future is shown as *Scheduled* and only
   affects balances and reports once its date arrives.
+- **Nothing goes below zero.** An entry that would leave an account with less than nothing, at the end of any day up to
+  today, isn't saved, and the message says how much is missing; the same goes for deleting or changing the income that
+  was spent. `within_balances()` in `app/finance.php` compares every day before and after, for the pages
+  (`save_money()`) and for AI apps alike, so two devices can't spend the same rupiah. An account that starts below
+  zero (credit card, overdraft) may go lower, and an entry for a day to come only gets a warning.
 - **Adjustments** (Accounts → Adjust balance) fix a balance to match your real bank/e-wallet
   balance without counting as income or spending.
 - Amounts go up to Rp 999.999.999.999 per entry.
@@ -404,7 +415,8 @@ said what happened; `app/forms.php` is the server's half. Without JavaScript the
 - **Once.** Every form carries a key of its own (`_once`). `save_once()` writes it down (`form_keys`) in the same
   transaction as what the form saves, so a form that arrives again changes nothing. **Every handler that saves
   something wraps its writes in `save_once()`** and says how it ended with `flash()`: `flash('error', ...)` means that
-  nothing was saved, and the form shows it.
+  nothing was saved, and the form shows it. A handler that moves money uses `save_money()`, which is `save_once()` plus
+  the check that no account ends up below zero.
 - **Kept on the device**: one `localStorage` item per entry, encrypted (AES-GCM) with a random key per account that only
   a signed-in page gets. Forms in dialogs are kept by themselves, one on the page itself needs `data-note="name"`.
   Passwords never. Drafts nobody came back for go after 30 days.
@@ -476,6 +488,7 @@ in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
+| 1.9.1   | 24 Dec 2026 | Press an entry in *Transactions* and its details open, with *Edit* and *Delete* below (deposits, withdrawals, loans and payments can be edited now as well); what the Dashboard and Reports show leads to that entry or goal; no account can end up below zero, neither on the pages nor through an AI app, and the message offers to put the balance right; a first step for somebody who has just signed up; the drawings keep moving by themselves |
 | 1.9.0   | 24 Dec 2026 | A fresher look on every page, with the same figures as before: blue for what there is (balance, net worth, forecast); small drawings beside the figures (the last days of an account, the last six months, the days left, shares); debts as cards; a whole card can be pressed, and an empty place at the end of a list offers to add one; a livelier front page. Text is easier to read in light and dark mode, sign-up fits on a laptop without scrolling, and a report always prints in the light look and without an empty page |
 | 1.8.0   | 23 Dec 2026 | Nothing typed gets lost: a form keeps what is in it until it is saved, whatever happens (signed out, no signal, server asleep, page closed), waiting entries are saved by themselves and never twice, and an expense or income can be written down without a connection; a new version of Finote signs nobody out any more |
 | 1.7.0   | 23 Dec 2026 | A real Windows app, downloaded from the website, instead of the Edge window: it renews itself and signs in with Google through the browser; lighter: nothing keeps moving while a page just stands there, and the next page is asked for while the mouse rests on its link; pages no longer slide sideways, and scroll only when something is out of view; the Hyperliquid form says which password it means |

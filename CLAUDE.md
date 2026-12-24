@@ -24,7 +24,8 @@ PostgreSQL di Supabase, online di Render. Susunan foldernya ada di `README.md`, 
 - Semua hitungan uang hanya di `app/finance.php`. Saldo tidak pernah disimpan, selalu dihitung dari riwayat.
 - Setiap query memakai prepared statement dan menyebut pemiliknya (`user_id = ?`).
 - Setiap form memakai token CSRF. Penyimpanannya dibungkus `save_once()` supaya tidak pernah tersimpan dua
-  kali, dan hasilnya disampaikan lewat `flash()`.
+  kali, dan hasilnya disampaikan lewat `flash()`. Yang memindahkan uang memakai `save_money()`: tidak ada akun yang
+  boleh berakhir di bawah nol.
 - Teks baru ditulis dalam bahasa Inggris lewat `t()` atau `te()`, terjemahannya di `app/lang/id/`.
 - Tabel baru dibuat lewat `auto_table_create()`, dengan Row Level Security di Supabase.
 
@@ -36,7 +37,8 @@ PostgreSQL di Supabase, online di Render. Susunan foldernya ada di `README.md`, 
 - Tidak ada tampilan bawaan browser: scrollbar, kotak centang, dan pesan bantuan memakai gaya Finote.
 - Halaman yang sudah muat tidak boleh punya scrollbar, dan tidak boleh bisa digeser ke samping.
 - Ukuran memakai `rem`, dari HP kecil sampai monitor 4K.
-- Tidak ada animasi yang berjalan terus.
+- Animasi boleh berjalan terus kalau ringan: hanya digeser atau dipudarkan, 30 kali per detik dengan irama yang
+  sama, berhenti saat tidak terlihat atau di balik dialog, dan mati kalau perangkat meminta gerakan dikurangi.
 - Pilihan seperti bahasa letaknya di Pengaturan, bukan di menu samping.
 
 ## Keamanan

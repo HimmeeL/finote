@@ -75,22 +75,22 @@ html_head(t('Personal finance, made clear'), ['styles' => ['css/landing.css']]);
     <section class="lp-hero">
         <div class="lp-aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="lp-float" aria-hidden="true">
-            <div class="lp-float__c lp-float__c--worth">
+            <div><div class="lp-float__c lp-float__c--worth">
                 <span><?= te('Net worth') ?></span><b class="num"><?= e(money(28945500)) ?></b>
                 <?= spark_line([18.2, 19.1, 18.7, 20.4, 21.9, 21.5, 23.8, 24.6, 26.9, 28.9]) ?>
-            </div>
-            <div class="lp-float__c lp-float__c--budget">
+            </div></div>
+            <div><div class="lp-float__c lp-float__c--budget">
                 <span><?= te('Food & drinks') ?><b>64%</b></span>
                 <i><em></em></i>
-            </div>
-            <div class="lp-float__c lp-float__c--goal">
+            </div></div>
+            <div><div class="lp-float__c lp-float__c--goal">
                 <div class="ring ring--icon c-teal" style="--p:60"><?= icon('device-laptop') ?></div>
                 <div><span><?= te('New laptop') ?></span><b class="num"><?= e(money(6000000)) ?></b></div>
-            </div>
-            <div class="lp-float__c lp-float__c--debt">
+            </div></div>
+            <div><div class="lp-float__c lp-float__c--debt">
                 <em>R</em>
                 <div><span><?= te('Rani owes you') ?></span><b class="num">+<?= e(money(150000)) ?></b></div>
-            </div>
+            </div></div>
         </div>
         <div class="lp-container lp-hero__copy">
             <h1><?= t('Know where every {rupiah} goes.', ['rupiah' => '<span class="lp-grad">rupiah</span>']) ?></h1>

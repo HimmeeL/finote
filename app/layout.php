@@ -225,7 +225,10 @@ function render_tx_modal(int $uid): void
         return;
     }
     $done = true;
-    $accounts = accounts_with_balance($uid);
+    $changes = basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'transactions.php';   // only there it also changes entries
+    $accounts = accounts_with_balance($uid, $changes);
+    $only = array_values(array_filter($accounts, static fn (array $a): bool => !$a['is_archived']));
+    $only = count($only) === 1 ? $only[0]['id'] : null;
     $cats = categories_for($uid);
     // With accounts in other currencies the account comes first: it decides what the amount is in.
     $foreign = count(rupiah_accounts($accounts)) < count($accounts);
@@ -242,11 +245,11 @@ function render_tx_modal(int $uid): void
                     <?php if ($foreign): ?><span class="hint num" data-rp-hint hidden></span><?php endif; ?>
                 </div>
     <?php };
-    $accountFields = static function () use ($accounts, $cats): void { ?>
+    $accountFields = static function () use ($accounts, $only, $cats): void { ?>
                 <div class="form-row">
                     <div class="field">
                         <label class="label" for="tx-account" data-account-label><?= te('Account') ?></label>
-                        <select class="select" id="tx-account" name="account_id" required><?= account_options($accounts, count($accounts) === 1 ? $accounts[0]['id'] : null) ?></select>
+                        <select class="select" id="tx-account" name="account_id" required><?= account_options($accounts, $only) ?></select>
                     </div>
                     <div class="field" data-show-for="expense income">
                         <label class="label" for="tx-category"><?= te('Category') ?></label>
@@ -513,6 +516,17 @@ function figure_ems(string $html): string
     return ' style="--ems:' . round($digits * .575 + $marks * .39 + $spaces * .21 + $rp * .85 + (mb_strlen($text) - $digits - $marks - $spaces - 2 * $rp) * .74, 2) . '"';
 }
 
+/** The place of a ledger row (ledger_sql()) on the Transactions page, and the way to it: there app.js opens its details. */
+function entry_id(array $r): string
+{
+    return 'entry-' . $r['src'] . '-' . (int) $r['ref_id'];
+}
+
+function entry_url(array $r): string
+{
+    return url('pages/transactions.php', ['month' => substr((string) $r['date'], 0, 7)]) . '#' . entry_id($r);
+}
+
 /**
  * Under the amount of a ledger row (ledger_sql()): what it was worth in rupiah, or for a transfer
  * between currencies what arrived on the other side. '' for a rupiah row.
@@ -594,13 +608,58 @@ function options(array $items, $selected = null, ?string $placeholder = null): s
 }
 
 /** Account <select> options with live balance in the label. $placeholder: English, shown translated (null: none). */
+/**
+ * The dialog that changes a deposit or withdrawal of a goal, or an entry of a debt (Transactions, Savings
+ * goals, a debt's page). Posts to pages/transactions.php; plan_edit_button() opens it and fills it in.
+ */
+function render_plan_modal(int $uid): void
+{ ?>
+<div class="modal" id="plan-modal" role="dialog" aria-modal="true" aria-labelledby="plan-title" hidden>
+    <div class="modal__dialog modal__dialog--sm">
+        <form method="post" action="<?= url('pages/transactions.php') ?>" class="form">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="change">
+            <input type="hidden" name="saving_id" value="" data-clear>
+            <input type="hidden" name="debt_entry_id" value="" data-clear>
+            <div class="modal__head">
+                <div><h2 class="modal__title" id="plan-title"><?= te('Edit entry') ?></h2><p class="modal__sub" data-text="plan_what"></p></div>
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close aria-label="<?= te('Close') ?>"><?= icon('x') ?></button>
+            </div>
+            <div class="modal__body form">
+                <div class="field"><label class="label" for="plan-amount"><?= te('Amount') ?></label>
+                    <div class="input-money input-money--lg"><span>Rp</span><input class="input" id="plan-amount" type="text" inputmode="numeric" autocomplete="off" name="amount" data-money required></div></div>
+                <div class="field"><label class="label" for="plan-acc"><?= te('Account') ?></label>
+                    <select class="select" id="plan-acc" name="account_id"><?= account_options(rupiah_accounts(accounts_with_balance($uid, true)), null, null) ?><option value=""><?= te('Outside Finote') ?></option></select></div>
+                <div class="form-row">
+                    <div class="field"><label class="label" for="plan-date"><?= te('Date') ?></label><input class="input" type="date" id="plan-date" name="date" required></div>
+                    <div class="field"><label class="label" for="plan-note"><?= te('Note') ?></label><input class="input" id="plan-note" name="note" maxlength="255" placeholder="<?= te('Optional') ?>"></div>
+                </div>
+            </div>
+            <div class="modal__foot">
+                <button type="button" class="btn btn-secondary" data-close><?= te('Cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= icon('check') ?> <?= te('Save') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php }
+
+/** $src: saving | debt; $en: id, account_id, amount, date, note; $what: "Deposit · Laptop". */
+function plan_edit_button(string $src, array $en, string $what, string $attrs = ''): string
+{
+    return '<button type="button" class="btn btn-ghost btn-icon btn-sm"' . $attrs . ' data-open="plan-modal" data-fill=\'' . attr_json([
+        $src === 'saving' ? 'saving_id' : 'debt_entry_id' => (int) $en['id'], 'account_id' => $en['account_id'] ?? '', 'amount' => (float) $en['amount'],
+        'date' => substr((string) $en['date'], 0, 10), 'note' => (string) $en['note'], 'plan_what' => $what]) . '\' aria-label="' . te('Edit') . '">' . icon('pencil') . '</button>';
+}
+
+/** Archived accounts in the list can't be chosen, but an entry that is on one stays there when it is changed. */
 function account_options(array $accounts, $selected = null, ?string $placeholder = 'Choose account'): string
 {
     $h = $placeholder !== null ? '<option value="">' . te($placeholder) . '</option>' : '';
     foreach ($accounts as $a) {
         $cur = $a['currency'] ?? 'IDR';   // for other currencies app.js also needs the rate
         $h .= '<option value="' . (int) $a['id'] . '"' . ($cur === 'IDR' ? '' : ' data-cur="' . e($cur) . '" data-rate="' . e((string) fx_rate($cur)) . '"')
-            . ((string) $a['id'] === (string) $selected ? ' selected' : '') . '>'
+            . ((string) $a['id'] === (string) $selected ? ' selected' : '') . (empty($a['is_archived']) ? '' : ' hidden') . '>'
             . e(dn($a['name']) . ' · ' . cur_money($a['balance'], $cur)) . '</option>';
     }
     return $h;

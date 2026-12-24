@@ -58,6 +58,25 @@ return [
     'Edit transaction' => 'Ubah transaksi',
     'Delete this transfer? Balances will be recalculated.' => 'Hapus transfer ini? Saldo akan dihitung ulang.',
     'Delete this transaction? Balances will be recalculated.' => 'Hapus transaksi ini? Saldo akan dihitung ulang.',
+    // The details of one entry
+    'Details of {what}' => 'Rincian {what}',
+    'Written down' => 'Dicatat',
     'Open goal' => 'Buka target',
-    'Open' => 'Buka',
+    'Open record' => 'Buka catatannya',
+    'Open account' => 'Buka akun',
+    'Open the transfer' => 'Buka transfernya',
+    'That entry is not in this list.' => 'Catatan itu tidak ada di daftar ini.',
+
+    'Edit entry' => 'Ubah catatan',
+    'Entry updated.' => 'Catatan diperbarui.',
+    'Part of this deposit was already withdrawn. Change or delete the withdrawal first.' => 'Sebagian setoran ini sudah ditarik. Ubah atau hapus dulu penarikannya.',
+    'More than that has already been paid. Change or delete the payment first.' => 'Yang sudah dibayar lebih dari itu. Ubah atau hapus dulu pembayarannya.',
+    // An account can't be left with less than nothing (app/finance.php within_balances)
+    'Not enough in {account}: {amount} short.' => 'Saldo {account} tidak cukup, kurang {amount}.',
+    'Not enough in {account} on {date}: {amount} short.' => 'Saldo {account} pada {date} tidak cukup, kurang {amount}.',
+    'Write down the money that came in first, or correct the balance on the Accounts page.' => 'Catat dulu uang masuknya, atau betulkan saldonya di halaman Akun.',
+    'Write down the money that came in before that day first.' => 'Catat dulu uang yang masuk sebelum tanggal itu.',
+    'That money has already been used: without it {account} would be {amount} short.' => 'Uang itu sudah terpakai: tanpa catatan ini saldo {account} kurang {amount}.',
+    'That money has already been used: without it {account} would be {amount} short on {date}.' => 'Uang itu sudah terpakai: tanpa catatan ini saldo {account} pada {date} kurang {amount}.',
+    'So far {account} is {amount} short for that day.' => 'Sejauh ini saldo {account} untuk hari itu masih kurang {amount}.',
 ];

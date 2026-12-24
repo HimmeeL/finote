@@ -44,7 +44,7 @@ return [
     'Name' => 'Nama',
     'e.g. BCA, GoPay, Wallet' => 'mis. BCA, GoPay, Dompet',
     'Starting balance' => 'Saldo awal',
-    'This balance is negative (e.g. overdraft)' => 'Saldo ini negatif (mis. cerukan)',
+    'This balance is below zero (credit card, overdraft)' => 'Saldo ini di bawah nol (kartu kredit, cerukan)',
     'The balance on the day you start using Finote. Later changes come from transactions.' => 'Saldo pada hari kamu mulai memakai Finote. Perubahan berikutnya berasal dari transaksi.',
     'Colour' => 'Warna',
     'e.g. Main account for salary' => 'mis. Rekening utama untuk gaji',

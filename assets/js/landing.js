@@ -6,9 +6,9 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    // The small cards beside the headline follow the mouse a little, each at its own pace. Nothing moves while the mouse rests.
+    // The small cards beside the headline follow the mouse a little, each at its own pace (and float by themselves, see app.js).
     const hero = document.querySelector('.lp-hero');
-    const cards = [...document.querySelectorAll('.lp-float__c')];
+    const cards = [...document.querySelectorAll('.lp-float > div')];
     if (cards.length && matchMedia('(hover: hover) and (min-width: 75em) and (prefers-reduced-motion: no-preference)').matches) {
         const pace = [18, -14, 12, -20];
         let queued = false, x = 0, y = 0;

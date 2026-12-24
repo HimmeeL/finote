@@ -96,4 +96,7 @@ return [
     'Recent activity' => 'Aktivitas terbaru',
     'No activity yet' => 'Belum ada aktivitas',
     'Press the Add button to record your first transaction.' => 'Tekan tombol Tambah untuk mencatat transaksi pertamamu.',
+    'Start with the money you have' => 'Mulai dari uang yang kamu punya',
+    'Fill in how much is in {account} now, and add your bank or e-wallet. Then you can write down what you spend.' => 'Isi berapa saldo {account} sekarang, lalu tambahkan bank atau dompet digitalmu. Setelah itu pengeluaranmu bisa dicatat.',
+    'Set the balance of {account}' => 'Isi saldo {account}',
 ];

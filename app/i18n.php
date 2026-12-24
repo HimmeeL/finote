@@ -252,7 +252,7 @@ function js_strings(): array
               'Someone else is signed in here now, so nothing was saved.',
               'Something went wrong on the server, so this could not be saved.',
               'Finote does not answer. Nothing was sent; what you typed is still here. Try again in a moment.',
-              'Finote is installed. Open it from its own icon.',
+              'Finote is installed. Open it from its own icon.', 'That entry is not in this list.',
               'Go on in your browser. Finote comes back here by itself.'] as $k) {
         $out[$k] = t($k);
     }

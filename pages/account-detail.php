@@ -68,7 +68,7 @@ page_start(dn($acc['name']), 'accounts', [
                     <?php foreach ($activity as $r): ?>
                         <tr<?= $r['scheduled'] ? ' class="is-scheduled"' : '' ?>>
                             <td class="text-2 hide-sm" style="white-space:nowrap"><?= e(fmt_date($r['date'])) ?></td>
-                            <td><strong><?= e(dn($r['title'])) ?></strong><div class="text-xs text-3 show-sm"><?= e(fmt_date($r['date'])) ?></div><?= $r['category'] ? '<div class="text-xs text-3">' . e(dn($r['category'])) . '</div>' : '' ?></td>
+                            <td class="has-link"><a class="fw-700" href="<?= e(entry_url($r)) ?>"><?= e(dn($r['title'])) ?></a><div class="text-xs text-3 show-sm"><?= e(fmt_date($r['date'])) ?></div><?= $r['category'] ? '<div class="text-xs text-3">' . e(dn($r['category'])) . '</div>' : '' ?></td>
                             <td class="hide-sm"><?= $r['scheduled'] ? badge(t('Scheduled'), 'neutral', 'clock') : badge($r['kind_label'], $r['delta'] >= 0 ? 'income' : 'expense') ?></td>
                             <td class="num"><?= amount_html($r['delta'], 'auto', true, $cur) ?><?= amount_note_html($uid, $r) ?></td>
                             <td class="num fw-700"><?= e(cur_money($r['running'], $cur)) ?></td>

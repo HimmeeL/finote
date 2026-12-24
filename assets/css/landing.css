@@ -57,15 +57,16 @@ html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
 @keyframes lp-rise { from { opacity: 0; transform: translateY(1.25rem); } }
 .lp-hero__ctas { display: flex; flex-wrap: wrap; gap: .75rem .875rem; align-items: center; justify-content: center; }
 
-/* Four small cards beside the headline, one for each thing the sentence under it names. They lean a little towards the mouse (landing.js). */
+/* Four small cards beside the headline, one for each thing the sentence under it names. They float, and lean a little towards the mouse (app.js, landing.js). */
 .lp-float { display: none; }
 @media (min-width: 75em) {
     .lp-float { display: block; position: absolute; inset: 0; max-width: 88rem; margin: 0 auto; pointer-events: none; }
 }
+.lp-float > div { position: absolute; inset: 0; transition: translate .7s cubic-bezier(.2, .7, .2, 1); }   /* follows the mouse; the card in it floats */
 .lp-float__c {
     position: absolute; padding: .875rem 1.125rem; border-radius: 1.375rem; background: rgba(255, 255, 255, .84); border: 1px solid #fff; rotate: var(--r);
     box-shadow: 0 1.75rem 3rem -1.75rem rgba(15, 70, 48, .5), 0 .25rem .75rem -.375rem rgba(15, 70, 48, .12);
-    animation: lp-pop .7s calc(.4s + var(--i) * .12s) var(--ease) backwards; transition: translate .7s cubic-bezier(.2, .7, .2, 1);
+    animation: lp-pop .7s calc(.4s + var(--i) * .12s) var(--ease) backwards;
 }
 @keyframes lp-pop { from { opacity: 0; transform: translateY(1.5rem) scale(.9); } }
 .lp-float__c span { display: block; font-size: .8125rem; font-weight: 600; color: var(--text-2); white-space: nowrap; }

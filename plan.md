@@ -35,10 +35,13 @@ jalan di laptop. Mulai 29 November 2026 aplikasinya dirancang ulang memakai AI c
 | 1.7 | 23 Des | Aplikasi Windows sungguhan, halaman lebih ringan | Tidak membuka Edge atau Chrome | Selesai |
 | 1.8 | 23 Des | Isian tidak pernah hilang | Tetap tersimpan, tepat sekali, saat sinyal putus atau server mati | Selesai |
 | 1.9 | 24 Des | Tampilan lebih segar di semua halaman | Semua angka sama persis dengan versi 1.8, dan tidak ada halaman yang bergeser ke samping | Selesai |
+| 1.9.1 | 24 Des | Klik catatan untuk melihat detailnya; saldo tidak bisa minus | Semua cara yang membuat saldo minus ditolak, termasuk lewat AI | Selesai |
 
 ## Berikutnya
 
-- [ ] Wawancara dua calon pengguna: `docs/1-wawancara.md` dan `docs/2-wawancara.md`
+- [x] Wawancara dua calon pengguna, 24 Desember
+- [ ] Dari wawancara itu: pengingat harian untuk mencatat, dan cara mencatat yang lebih singkat
+- [ ] Wawancara berikutnya: `docs/1-wawancara.md` dan `docs/2-wawancara.md`
 - [ ] Uji di HP sungguhan: `docs/3-uji-hp.md`
 - [ ] Uji aplikasi Windows di laptop lain: `docs/4-uji-windows.md`
 - [ ] Server dan database yang tidak tidur saat sepi

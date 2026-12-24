@@ -135,6 +135,100 @@ function account_balances(int $uid, ?string $asOf = null): array
     return $out;
 }
 
+/** What is being saved can't be: an account or a goal would hold less than nothing, or more would be paid than is owed. The message says why. */
+class EntryRefused extends RuntimeException
+{
+    /** $accountId: setting the balance of this account right may be the answer. */
+    public function __construct(string $message, public readonly ?int $accountId = null)
+    {
+        parent::__construct($message);
+    }
+}
+
+/**
+ * Does $write (inside a transaction) and takes it back, with EntryRefused, when an account is left
+ * with less than nothing on any day up to today. $removes: the entry is being deleted.
+ * Accounts that began below zero (a credit card, an overdraft) may go there. Days to come only get a
+ * warning (scheduled_shortage()): what is still to come in may not be written down yet.
+ */
+function within_balances(int $uid, callable $write, bool $removes = false)
+{
+    q('SELECT id FROM users WHERE id = ? FOR UPDATE', [$uid])->fetchAll();   // two at the same moment can't both use the last rupiah
+    $before = balance_days($uid);
+    $result = $write();
+    account_currencies_changed($uid);   // (the starting balance of an account may be what changed)
+    if ($short = worst_shortage($before, balance_days($uid))) {
+        [$accountId, $date, $amount] = $short;
+        $account = owned('accounts', $accountId, $uid);
+        $with = ['account' => dn($account['name']), 'amount' => cur_money($amount, account_currency($uid, $accountId)), 'date' => $date ? fmt_date($date) : ''];
+        if ($removes) {
+            throw new EntryRefused(t($date ? 'That money has already been used: without it {account} would be {amount} short on {date}.'
+                : 'That money has already been used: without it {account} would be {amount} short.', $with));
+        }
+        throw $date
+            ? new EntryRefused(t('Not enough in {account} on {date}: {amount} short.', $with) . ' ' . t('Write down the money that came in before that day first.'))
+            : new EntryRefused(t('Not enough in {account}: {amount} short.', $with) . ' '
+                . t('Write down the money that came in first, or correct the balance on the Accounts page.'), $account['is_archived'] ? null : $accountId);
+    }
+    return $result;
+}
+
+/** [account id => [day => balance at the end of it]] up to today ('' = the starting balance); only accounts that didn't begin below zero. */
+function balance_days(int $uid): array
+{
+    [$ledger, $params] = ledger_sql($uid);
+    $foreign = account_currencies($uid);
+    $days = [];
+    foreach (rows('SELECT id, initial_balance FROM accounts WHERE user_id = ?', [$uid]) as $a) {
+        $opening = $foreign[(int) $a['id']]['opening'] ?? (float) $a['initial_balance'];
+        if ($opening >= 0) {
+            $days[(int) $a['id']] = ['' => $opening];
+        }
+    }
+    foreach (rows("SELECT l.account_id, l.date, SUM(l.delta) AS delta FROM ($ledger) l WHERE l.date <= ?
+                    GROUP BY l.account_id, l.date ORDER BY l.account_id, l.date", array_merge($params, [today()])) as $r) {
+        $id = (int) $r['account_id'];
+        if (isset($days[$id])) {
+            $days[$id][substr((string) $r['date'], 0, 10)] = round(end($days[$id]) + (float) $r['delta'], 8);
+        }
+    }
+    return $days;
+}
+
+/**
+ * The deepest an account is below zero in $after where it wasn't already as deep in $before:
+ * [account id, day (null: today too), amount missing], or null when there is no such day.
+ */
+function worst_shortage(array $before, array $after): ?array
+{
+    $worst = null;
+    foreach ($after as $id => $days) {
+        $old = $before[$id] ?? ['' => 0.0];
+        $all = array_keys($days + $old);
+        sort($all, SORT_STRING);
+        $now = $was = 0.0;
+        $found = null;
+        foreach ($all as $day) {
+            $now = $days[$day] ?? $now;
+            $was = $old[$day] ?? $was;
+            if ($now < -0.000000005 && $now < $was - 0.000000005 && $now < ($found[1] ?? 0)) {
+                $found = [(string) $day, $now];
+            }
+        }
+        if ($found && -$found[1] > ($worst[2] ?? 0)) {
+            $worst = [$id, $found[1] === end($days) || $found[0] === '' ? null : $found[0], -$found[1]];
+        }
+    }
+    return $worst;
+}
+
+/** What an account will be short of on a day to come, with everything that is written down now; 0 when there is enough. */
+function scheduled_shortage(int $uid, int $accountId, string $date): float
+{
+    $opening = account_currencies($uid)[$accountId]['opening'] ?? (float) (owned('accounts', $accountId, $uid)['initial_balance'] ?? 0);
+    return $date <= today() || $opening < 0 ? 0.0 : max(0.0, -account_balance($uid, $accountId, $date));
+}
+
 /**
  * Accounts with computed balance + type label/icon. Ordered: active first, then by name.
  * Also: currency, opening and balance (in that currency), and balance_rp (in rupiah; null when no
@@ -841,13 +935,13 @@ function upcoming_items(int $uid, int $days = 30): array
                     WHERE t.user_id = ? AND t.type IN ('income','expense') AND t.date > ? AND t.date <= ?
                     ORDER BY t.date", [$uid, $t, $until]) as $r) {
         $items[] = ['kind' => 'scheduled_' . $r['type'], 'date' => $r['date'], 'title' => $r['title'],
-                    'amount' => (float) $r['amount'], 'meta' => $r['account'], 'link' => 'pages/transactions.php'];
+                    'amount' => (float) $r['amount'], 'meta' => $r['account'], 'link' => entry_url(['src' => 'tx', 'ref_id' => $r['id'], 'date' => $r['date']])];
     }
     foreach (debts_with_balance($uid, null, 'active') as $d) {
         if ($d['due_date'] && $d['due_date'] <= $until && $d['remaining'] > 0) {
             $items[] = ['kind' => $d['type'] . '_due', 'date' => $d['due_date'], 'title' => $d['person_name'],
                         'amount' => $d['remaining'], 'meta' => t($d['overdue'] ? 'Overdue' : 'Due'),
-                        'link' => 'pages/debt-detail.php?id=' . $d['id']];
+                        'link' => url('pages/debt-detail.php', ['id' => $d['id']])];
         }
     }
     usort($items, fn($a, $b) => strcmp($a['date'], $b['date']));
@@ -1073,6 +1167,69 @@ function delete_money_entry(int $uid, int $id, int $tid): string
         return 'transaction';
     }
     return 'missing';
+}
+
+/**
+ * Delete a deposit or withdrawal of a goal ($src: 'saving') or an entry of a debt ('debt'), when the
+ * rest still adds up without it. Returns null when it is gone, otherwise why not.
+ */
+function delete_plan_entry(int $uid, string $src, int $id): ?string
+{
+    $en = owned($src === 'saving' ? 'savings_entries' : 'debt_entries', $id, $uid);
+    if (!$en) {
+        return t('That entry no longer exists.');
+    }
+    if ($src === 'saving') {
+        $goal = (int) $en['goal_id'];
+        // A deposit can only go if the goal never drops below zero without it (on its date or later).
+        if ($en['type'] === 'deposit' && round((float) $en['amount'], 2) > goal_low_point($uid, $goal, substr((string) $en['date'], 0, 10))) {
+            return t('Part of this deposit was already withdrawn. Delete the withdrawal first.');
+        }
+        q('DELETE FROM savings_entries WHERE id = ? AND user_id = ?', [$id, $uid]);
+        refresh_goal_status($uid, $goal);
+        return null;
+    }
+    $debt = (int) $en['debt_id'];
+    $d = debt_with_balance($uid, $debt);
+    if ($en['kind'] === 'principal' && (int) scalar("SELECT COUNT(*) FROM debt_entries WHERE debt_id = ? AND user_id = ? AND kind = 'principal'", [$debt, $uid]) <= 1) {
+        return t('The original amount cannot be deleted. Delete the whole record instead.');
+    }
+    if ($en['kind'] !== 'payment' && $d['total'] - (float) $en['amount'] < $d['paid']) {
+        return t('More than that has already been paid. Delete the payment first.');
+    }
+    q('DELETE FROM debt_entries WHERE id = ? AND user_id = ?', [$id, $uid]);
+    refresh_debt_status($uid, $debt);
+    return null;
+}
+
+/**
+ * Change a deposit or withdrawal of a goal ($src: 'saving') or an entry of a debt ('debt'). Call it in
+ * save_money(): it writes first and then refuses what doesn't add up, so everything is taken back.
+ */
+function change_plan_entry(int $uid, string $src, int $id, int $amount, ?int $accountId, string $date, ?string $note): void
+{
+    $table = $src === 'saving' ? 'savings_entries' : 'debt_entries';
+    $en = owned($table, $id, $uid);
+    if (!$en) {
+        throw new EntryRefused(t('That entry no longer exists.'));
+    }
+    $low = $src === 'saving' ? goal_low_point($uid, (int) $en['goal_id'], '') : 0.0;
+    q("UPDATE $table SET amount = ?, account_id = ?, date = ?, note = ? WHERE id = ? AND user_id = ?", [$amount, $accountId, $date, $note, $id, $uid]);
+    if ($src === 'saving') {
+        $now = goal_low_point($uid, (int) $en['goal_id'], '');
+        if ($now < 0 && $now < $low) {
+            throw new EntryRefused($en['type'] === 'deposit' ? t('Part of this deposit was already withdrawn. Change or delete the withdrawal first.')
+                : t('This goal can only spare {amount} on that date.', ['amount' => money(max(0, $amount + $now))]));
+        }
+        refresh_goal_status($uid, (int) $en['goal_id']);
+        return;
+    }
+    $d = debt_with_balance($uid, (int) $en['debt_id']);
+    if ($d['paid'] > $d['total']) {
+        throw new EntryRefused($en['kind'] === 'payment' ? t('Only {amount} is left. Enter that amount or less.', ['amount' => money($amount - ($d['paid'] - $d['total']))])
+            : t('More than that has already been paid. Change or delete the payment first.'));
+    }
+    refresh_debt_status($uid, (int) $en['debt_id']);
 }
 
 /** After spending: a warning when the category's budget for that month is nearly used or over, else null. */

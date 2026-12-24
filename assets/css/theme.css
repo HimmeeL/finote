@@ -85,8 +85,9 @@
     article.card:hover { box-shadow: var(--shadow-md); transform: translateY(-.125rem); }
     article.card:has(.dropdown.is-open) { transform: none; }
 }
-/* The light that follows the mouse over a green card (app.js) */
-.card-hero > .hero-light { position: absolute; z-index: 0; left: -13rem; top: -13rem; width: 26rem; height: 26rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(214, 240, 130, .3), transparent); opacity: 0; transition: opacity .5s; pointer-events: none; will-change: transform; }
+/* A glow wanders over the green cards by itself; the mouse brings a second one along (app.js). */
+.card-hero > :is(.hero-glow, .hero-light) { position: absolute; z-index: 0; left: -13rem; top: -13rem; width: 26rem; height: 26rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(214, 240, 130, .3), transparent); pointer-events: none; }
+.card-hero > .hero-light { opacity: 0; transition: opacity .5s; will-change: transform; }
 .card-hero:hover > .hero-light { opacity: 1; }
 .card__head { padding: 1.375rem 1.5rem 0; }
 /* The title and its link (or badge) stay on one line. */
@@ -227,6 +228,52 @@ article .callout { background: rgba(255, 255, 255, .7); }
 .modal { transition: opacity .16s, display .16s allow-discrete; }
 .modal[hidden] { opacity: 0; pointer-events: none; }
 
+/* A line of a card that leads to the thing itself (Dashboard: goals, budgets, accounts), and an entry in an account's history. */
+.row-link { margin: -.5rem -.75rem; padding: .5rem .75rem; border-radius: 1rem; }
+.row-link, .dash-places__row { color: inherit; transition: background .15s; }
+.row-link:hover { background: rgba(30, 127, 92, .06); color: inherit; }
+.dash-places__row:hover { color: var(--primary-ink); }
+@media (hover: hover) { .row-link:hover > :is(.icon-tile, .ring), .dash-places__row:hover > .icon-tile { transform: scale(1.06); } }
+:is(.row-link, .dash-places__row) > :is(.icon-tile, .ring) { transition: transform .25s var(--ease); }
+.has-link { position: relative; }
+.has-link > a { color: inherit; }
+.has-link > a::after { content: ""; position: absolute; inset: 0; }
+.has-link > a:focus-visible { box-shadow: none; }
+.has-link > a:focus-visible::after { box-shadow: inset 0 0 0 .125rem var(--primary); }
+.table tbody tr:hover > .has-link > a { color: var(--primary-ink); }
+[data-in-view] { scroll-margin-top: 5.5rem; }
+
+/* One entry in full (Transactions): a click on its row. A receipt: what it was on top, the facts, and the row's buttons under them. */
+.tx-list .list-row { position: relative; cursor: pointer; }
+.list-row__open { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.list-row__open:focus-visible { outline: none; box-shadow: inset 0 0 0 .125rem var(--primary); }
+.tx-list .list-row__actions { position: relative; z-index: 1; }
+.tx-list .list-row:focus-within:not(:hover, :has(:focus-visible)) .list-row__actions { opacity: 0; }   /* after a click elsewhere */
+.tx-list .list-row.is-here { background: rgba(30, 127, 92, .1); }
+.detail { position: relative; text-align: center; }
+.detail[data-tone="expense"] { --dye: #E2569B; }
+.detail[data-tone="transfer"] { --dye: #2590E0; }
+.detail[data-tone="saving"] { --dye: #16A08A; }
+.detail[data-tone="debt"] { --dye: #DDB521; }
+.detail[data-tone="tx"] { --dye: #8A7F76; }   /* a balance adjustment */
+.detail .modal__body { padding-top: 2rem; }
+.detail__close { position: absolute; z-index: 1; top: .875rem; right: .875rem; }
+.detail .icon-tile { width: 4rem; height: 4rem; border-radius: 1.375rem; font-size: 1.875rem; }
+.detail__title { margin-top: .875rem; font-size: 1.125rem; font-weight: 700; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; text-wrap: balance; }
+.detail__amount { --fs: 2.25rem; display: block; margin-top: .25rem; }
+.detail[data-tone="transfer"] .detail__amount { color: var(--balance-ink); }
+.detail .amount-note { font-size: .875rem; }
+.detail__badges { display: flex; flex-wrap: wrap; justify-content: center; gap: .375rem; margin-top: .75rem; }
+.detail__badges .badge:not(.badge-neutral) { background: color-mix(in srgb, var(--dye) 18%, var(--surface)); }
+.detail .figures { margin-top: 1.25rem; padding: .25rem 1.125rem; gap: 0; border-radius: 1.25rem; background: color-mix(in srgb, var(--dye) 7%, var(--surface)); font-size: .875rem; }
+.detail .figures > div { flex-wrap: nowrap; gap: 1.25rem; padding: .6875rem 0; }
+.detail .figures > div:not([hidden]) ~ div { border-top: 1px dashed color-mix(in srgb, var(--dye) 32%, transparent); }
+.detail .figures dt { flex: none; }
+.detail .figures dd { text-align: right; overflow-wrap: anywhere; }
+.detail .modal__foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 0; border-top: 0; }
+.detail .modal__foot > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+.detail .btn-danger-ghost { background: var(--expense-soft); }
+
 /* The white pill of a choice slides to the one that is picked. */
 .seg { --n: 2; --at: 0; position: relative; isolation: isolate; }
 .seg:has(> :nth-child(3)) { --n: 3; }
@@ -273,7 +320,8 @@ article .callout { background: rgba(255, 255, 255, .7); }
 /* Auth ------------------------------------------------------------------------- */
 .auth__streams { display: none; }
 @media (min-width: 60em) {
-    .auth__streams { display: block; position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; animation: streams-in 1.2s .1s cubic-bezier(.3, .7, .2, 1) backwards; }
+    .auth__streams { display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; animation: streams-in 1.2s .1s cubic-bezier(.3, .7, .2, 1) backwards; }
+    .auth__streams svg { display: block; width: 100%; height: 100%; }
     body:has(> .auth__streams) .auth__panel { background: rgba(255, 255, 255, .88); }
 }
 @keyframes streams-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -297,22 +345,35 @@ article .callout { background: rgba(255, 255, 255, .7); }
 
 /* Money flow (landing + dashboard) ------------------------------------------------ */
 .flow { container-type: inline-size; }
-.flow__svg { width: 100%; height: auto; overflow: visible; }
-.flow__svg--narrow { display: none; }
+.flow__draw { position: relative; }
+.flow__draw--narrow { display: none; }
+.flow__svg { display: block; width: 100%; height: auto; overflow: visible; }
 .flow__name { font-size: 16px; font-weight: 700; fill: var(--text); }
 .flow__amt { font-size: 15px; font-weight: 600; fill: var(--text-2); }
 .flow__total { font-size: 21px; font-weight: 800; fill: var(--text); letter-spacing: -.02em; }
 .flow__part { transition: opacity .2s; }
 .flow__part:not(:hover):is(:hover ~ *, :has(~ :hover)) { opacity: .28; }   /* the mouse on one of them: the others step back */
 .flow__ribbon { animation: flow-in .5s ease calc(var(--i) * 50ms) backwards; }
-.flow__spark { stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 2 46; opacity: 0; animation: flow-spark 2.6s linear calc(var(--i) * .16s) 2; }
-.flow__part:hover .flow__spark { animation-iteration-count: infinite; }   /* always moving, it kept the whole Dashboard busy */
-@keyframes flow-spark { from { stroke-dashoffset: 96; opacity: 0; } 18%, 82% { opacity: .85; } to { stroke-dashoffset: 0; opacity: 0; } }
+/* Money on its way: the lights that app.js lets run along the ribbons, here and behind the sign-in card */
+.lights { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity .2s; }
+.lights i {
+    position: absolute; left: -.1875rem; top: -.1875rem; width: .375rem; height: .375rem; border-radius: 50%; background: #fff; opacity: 0;
+    box-shadow: 0 0 0 .09375rem color-mix(in srgb, var(--c) 42%, transparent), 0 0 .5rem .1875rem color-mix(in srgb, var(--c) 45%, #fff);
+}
+.lights i:nth-child(3n + 1) { left: -.25rem; top: -.25rem; width: .5rem; height: .5rem; }
+.lights i:nth-child(3n) { left: -.125rem; top: -.125rem; width: .25rem; height: .25rem; }
+.flow__draw:has(g:nth-of-type(1):hover) .lights:not(:nth-of-type(1)),
+.flow__draw:has(g:nth-of-type(2):hover) .lights:not(:nth-of-type(2)),
+.flow__draw:has(g:nth-of-type(3):hover) .lights:not(:nth-of-type(3)),
+.flow__draw:has(g:nth-of-type(4):hover) .lights:not(:nth-of-type(4)),
+.flow__draw:has(g:nth-of-type(5):hover) .lights:not(:nth-of-type(5)),
+.flow__draw:has(g:nth-of-type(6):hover) .lights:not(:nth-of-type(6)),
+.flow__draw:has(g:nth-of-type(7):hover) .lights:not(:nth-of-type(7)) { opacity: .28; }   /* they step back with their ribbon */
 @keyframes flow-in { from { opacity: 0; } }
 @container (max-width: 55rem) { .flow__name { font-size: 20px; } .flow__amt { font-size: 18px; } .flow__total { font-size: 23px; } }
 @container (max-width: 38.75rem) {
-    .flow__svg--wide { display: none; }
-    .flow__svg--narrow { display: block; max-width: 27.5rem; margin: 0 auto; }
+    .flow__draw--wide { display: none; }
+    .flow__draw--narrow { display: block; max-width: 27.5rem; margin: 0 auto; }
     .flow__name { font-size: 14px; }
     .flow__amt { font-size: 12.5px; }
 }
@@ -582,6 +643,7 @@ a.dash-health { display: flex; }
     .app { min-height: 0; }
     .page, .page.is-fitting { padding-bottom: 0; }
     .page > * { animation: none !important; }
+    .lights, .hero-glow { display: none; }
     .card { break-inside: avoid; box-shadow: none; }
     .grid-main { grid-template-columns: 1fr; }
 }
@@ -757,7 +819,7 @@ a.dash-health { display: flex; }
 [data-theme="dark"] .dash-cards a .spark-line { color: #1B78C6; }
 [data-theme="dark"] .card--danger { border-color: rgba(240, 97, 106, .32); }
 [data-theme="dark"] .list-row, [data-theme="dark"] .dash-places__row, [data-theme="dark"] .insight, [data-theme="dark"] .table td, [data-theme="dark"] .modal__foot { border-color: rgba(255, 255, 255, .06); }
-[data-theme="dark"] .list-row:hover, [data-theme="dark"] a.list-row:hover, [data-theme="dark"] .table tbody tr:hover td { background: rgba(61, 190, 139, .07); }
+[data-theme="dark"] :is(.list-row, .row-link):hover, [data-theme="dark"] a.list-row:hover, [data-theme="dark"] .table tbody tr:hover td { background: rgba(61, 190, 139, .07); }
 [data-theme="dark"] .list-group__head { background: linear-gradient(90deg, rgba(61, 190, 139, .1), rgba(226, 86, 155, .07)); }
 [data-theme="dark"] .table th { background: rgba(61, 190, 139, .1); }
 [data-theme="dark"] .table tfoot td { background: rgba(61, 190, 139, .08); }
@@ -800,7 +862,7 @@ a.dash-health { display: flex; }
 [data-theme="dark"] .dash-health, [data-theme="dark"] .health-top { background: linear-gradient(140deg, #2B1A25, #1E2416 55%, #13291F); }
 [data-theme="dark"] .gauge__track { stroke: #fff; stroke-opacity: .1; }
 [data-theme="dark"] .gauge b { color: var(--text); }
-[data-theme="dark"] .flow__spark { opacity: .55; }
+[data-theme="dark"] .lights i { background: #EAF6EF; }
 [data-theme="dark"] .dash-end { background: linear-gradient(180deg, #16263290, var(--surface) 46%); }
 [data-theme="dark"] .month-line__track { background: rgba(255, 255, 255, .09); }
 [data-theme="dark"] .month-line__track .month-line__gone { background: linear-gradient(90deg, #1D4A6E, #58B0F5); }
@@ -898,15 +960,9 @@ a.dash-health { display: flex; }
     .toolbar__more.is-on, .toolbar__more[aria-expanded="true"] { background: var(--primary-soft); border-color: transparent; color: var(--primary-ink); }
     .toolbar__more .count { min-width: 1.25rem; padding: 0 .375rem; border-radius: 999px; background: var(--primary); color: #fff; font-size: .75rem; line-height: 1.25rem; }
 
-    /* ... and a tap anywhere on a row opens it: its pencil (or "Open") lies over the whole row,
-       and Delete is in the dialog. */
-    .tx-list .list-row { position: relative; }
+    /* A row's buttons are in its details, one tap away. */
     .tx-list .list-row:has(> .list-row__actions):has(> .list-row__end) { display: flex; }
-    .tx-list .list-row__actions { display: contents; }
-    .tx-list .list-row__actions > form { display: none; }
-    .tx-list .list-row__actions > .btn { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border-radius: 0; opacity: 0; }
-    .tx-list .list-row:has(> .list-row__actions > .btn:active) { background: rgba(30, 127, 92, .1); }
-    .tx-list .list-row:has(> .list-row__actions > .btn:focus-visible) { box-shadow: inset 0 0 0 .125rem var(--primary); }
+    .tx-list .list-row__actions { display: none; }
     .list-row__end { flex: none; }
     .list-row__paid { max-width: 7rem; text-wrap: balance; }
 
@@ -1020,7 +1076,7 @@ a.dash-health { display: flex; }
 /* Touch screens: holding a finger on a button doesn't start selecting its text; a pressed row or card answers. */
 @media (pointer: coarse) {
     .btn, .chip, .tab, .seg, .tabbar, .nav, .brand, .dropdown__item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    a.list-row:active, .nav__item:not(.is-active):active, .dropdown__item:active { background: rgba(30, 127, 92, .1); }
+    a.list-row:active, .tx-list .list-row:active, .row-link:active, .nav__item:not(.is-active):active, .dropdown__item:active { background: rgba(30, 127, 92, .1); }
     a.card:active { transform: scale(.99); }
     .modal__head .btn-icon { flex: none; width: 2.5rem; height: 2.5rem; margin-top: -.25rem; }
     .modal .chip { height: 2.25rem; }
@@ -1042,7 +1098,7 @@ a.dash-health { display: flex; }
     .tab .ti { display: none; }
     .tab { padding: 0 .5rem; }
     .detail-actions .btn { padding: .25rem .5rem; white-space: normal; line-height: 1.2; }
-    .goal-focus__actions .ti { display: none; }
+    .goal-focus__actions > :not(a) .ti { display: none; }
     /* Suggested budgets: the average gets the line under the name and the button */
     .suggest { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .125rem .75rem; }
     .suggest > .grow { display: contents; }
@@ -1064,6 +1120,14 @@ a.dash-health { display: flex; }
     .chips--amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .modal .seg span { font-size: .75rem; }
 }
+.table__actions { white-space: nowrap; }
+body:has(.modal:not([hidden], #confirm-modal)) #confirm-modal { background: color-mix(in srgb, var(--scrim) 45%, transparent); }
+/* The first thing to do for somebody new (Dashboard) */
+.first-step { display: flex; align-items: center; gap: .875rem; padding: 1rem 1.125rem; }
+.first-step > div { flex: 1; min-width: 0; line-height: 1.45; }
+.first-step strong { display: block; }
+.first-step div > span { color: var(--text-2); font-size: .875rem; }
+@media (max-width: 45em) { .first-step { flex-wrap: wrap; } .first-step > .btn { width: 100%; } }
 /* =============================================================================
    LANGUAGE: the EN | ID switch (sign-in pages, landing page) and, inside the
    app, the Settings -> Language card. English is the default; the choice is a cookie.

@@ -53,10 +53,10 @@ if (is_post()) {
             flash('error', t('Savings and debts are in rupiah, so choose a rupiah account.'));
         } elseif ($type === 'withdraw' && $amount > $spare) {
             flash('error', t('This goal can only spare {amount} on that date.', ['amount' => money($spare)]));
-        } elseif ($type === 'deposit' && $acc && $amount > account_balance($uid, $accId, $date)) {
+        } elseif ($type === 'deposit' && $acc && $date > today() && $amount > account_balance($uid, $accId, $date)) {   // (until today: save_money())
             flash('error', t('{account} only has {amount} on that date.', ['account' => dn($acc['name']), 'amount' => money(account_balance($uid, $accId, $date))]));
         } else {
-            save_once(function () use ($id, $uid, $acc, $accId, $type, $amount, $date): void {
+            save_money(function () use ($id, $uid, $acc, $accId, $type, $amount, $date): void {
                 q('INSERT INTO savings_entries (goal_id, user_id, account_id, type, amount, note, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
                     [$id, $uid, $acc ? $accId : null, $type, $amount, mb_substr((string) input('note'), 0, 255) ?: null, $date]);
                 refresh_goal_status($uid, $id);
@@ -72,21 +72,9 @@ if (is_post()) {
         $back = ['goal' => $id];
     } elseif ($action === 'delete_entry') {
         $eid = input_id('entry_id');
-        $en = owned('savings_entries', $eid, $uid);
-        // A deposit can only go if the goal never drops below zero without it (on its date or later).
-        $tooMuch = $en && $en['type'] === 'deposit'
-            && round((float) $en['amount'], 2) > goal_low_point($uid, (int) $en['goal_id'], substr((string) $en['date'], 0, 10));
-        if ($tooMuch) {
-            flash('error', t('Part of this deposit was already withdrawn. Delete the withdrawal first.'));
-            $back = ['goal' => $en['goal_id']];
-        } elseif ($en) {
-            save_once(function () use ($eid, $uid, $en): void {
-                q('DELETE FROM savings_entries WHERE id = ? AND user_id = ?', [$eid, $uid]);
-                refresh_goal_status($uid, (int) $en['goal_id']);
-            });
-            flash('success', t('Entry deleted.'));
-            $back = ['goal' => $en['goal_id']];
-        }
+        $back = array_filter(['goal' => owned('savings_entries', $eid, $uid)['goal_id'] ?? 0]);
+        $why = save_money(fn () => delete_plan_entry($uid, 'saving', $eid), true);
+        flash($why ? 'error' : 'success', $why ?? t('Entry deleted.'));
     } elseif ($action === 'archive' && $goal) {
         $to = $goal['status'] === 'archived' ? 'active' : 'archived';
         save_once(function () use ($to, $id, $uid): void {
@@ -101,7 +89,7 @@ if (is_post()) {
         if ($saved > 0) {
             flash('error', t('Withdraw the {amount} in this goal before deleting it, or archive it instead.', ['amount' => money($saved)]));
         } else {
-            save_once(fn () => q('DELETE FROM savings_goals WHERE id = ? AND user_id = ?', [$id, $uid]));
+            save_money(fn () => q('DELETE FROM savings_goals WHERE id = ? AND user_id = ?', [$id, $uid]), true);
             flash('success', t('Goal deleted.'));
         }
     }
@@ -156,7 +144,7 @@ page_start(t('Savings goals'), 'savings', [
 </div>
 
 <?php if ($focus): ?>
-    <div class="card c-<?= e(palette_key($focus['color'])) ?>">
+    <div class="card c-<?= e(palette_key($focus['color'])) ?>" data-in-view>
         <div class="card__head">
             <div class="row">
                 <?= icon_tile($focus['icon'], $focus['color'], 'lg') ?>
@@ -177,16 +165,17 @@ page_start(t('Savings goals'), 'savings', [
             <?php else: ?>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th><?= te('Date') ?></th><th><?= te('Type') ?></th><th class="hide-sm"><?= te('Account') ?></th><th class="hide-sm"><?= te('Note') ?></th><th class="num"><?= te('Amount') ?></th><th></th></tr></thead>
+                        <thead><tr><th class="hide-sm"><?= te('Date') ?></th><th><?= te('Type') ?></th><th class="hide-sm"><?= te('Account') ?></th><th class="hide-sm"><?= te('Note') ?></th><th class="num"><?= te('Amount') ?></th><th></th></tr></thead>
                         <tbody>
                         <?php foreach ($entries as $en): ?>
                             <tr>
-                                <td class="text-2"><?= e(fmt_date($en['date'])) ?></td>
-                                <td><?= $en['type'] === 'deposit' ? badge(t('Deposit'), 'income', 'arrow-down-left') : badge(t('Withdraw'), 'expense', 'arrow-up-right') ?></td>
+                                <td class="text-2 hide-sm"><?= e(fmt_date($en['date'])) ?></td>
+                                <td><?= $en['type'] === 'deposit' ? badge(t('Deposit'), 'income', 'arrow-down-left') : badge(t('Withdraw'), 'expense', 'arrow-up-right') ?><div class="text-xs text-3 show-sm"><?= e(fmt_date($en['date'])) ?></div></td>
                                 <td class="hide-sm"><?= e($en['account_name'] !== null ? dn($en['account_name']) : t('Outside Finote')) ?></td>
                                 <td class="text-2 hide-sm"><?= e($en['note'] ?? '') ?></td>
                                 <td class="num"><?= amount_html($en['type'] === 'deposit' ? $en['amount'] : -$en['amount'], 'auto') ?></td>
-                                <td class="num">
+                                <td class="num table__actions">
+                                    <?= plan_edit_button('saving', $en, t($en['type'] === 'deposit' ? 'Deposit' : 'Withdraw') . ' · ' . $focus['name']) ?>
                                     <form method="post" class="inline-form" data-confirm="<?= te('Delete this entry? The account balance will be recalculated.') ?>">
                                         <?= csrf_field() ?><input type="hidden" name="action" value="delete_entry"><input type="hidden" name="entry_id" value="<?= (int) $en['id'] ?>">
                                         <button class="btn btn-danger-ghost btn-icon btn-sm" type="submit" aria-label="<?= te('Delete') ?>"><?= icon('trash') ?></button>
@@ -352,4 +341,5 @@ page_start(t('Savings goals'), 'savings', [
         </form>
     </div>
 </div>
+<?php if ($entries) { render_plan_modal($uid); } ?>
 <?php page_end(); ?>

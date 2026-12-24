@@ -30,7 +30,7 @@ if (is_post()) {
         } elseif ($kind === 'payment' && $amount > $d['remaining']) {
             flash('error', t('Only {amount} is left. Enter that amount or less.', ['amount' => money($d['remaining'])]));
         } else {
-            save_once(function () use ($id, $uid, $kind, $amount, $acc, $accId, $date): void {
+            save_money(function () use ($id, $uid, $kind, $amount, $acc, $accId, $date): void {
                 q('INSERT INTO debt_entries (debt_id, user_id, kind, amount, account_id, note, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
                     [$id, $uid, $kind, $amount, $acc ? $accId : null, mb_substr((string) input('note'), 0, 255) ?: null, $date]);
                 refresh_debt_status($uid, $id);
@@ -39,20 +39,8 @@ if (is_post()) {
             flash('success', $after['status'] === 'settled' ? t('All settled! 🎉') : t('{amount} recorded. {left} left.', ['amount' => money($amount), 'left' => money($after['remaining'])]));
         }
     } elseif ($action === 'delete_entry') {
-        $en = owned('debt_entries', input_id('entry_id'), $uid);
-        if ($en && (int) $en['debt_id'] === $id) {
-            if ($en['kind'] === 'principal' && (int) scalar("SELECT COUNT(*) FROM debt_entries WHERE debt_id = ? AND user_id = ? AND kind = 'principal'", [$id, $uid]) <= 1) {
-                flash('error', t('The original amount cannot be deleted. Delete the whole record instead.'));
-            } elseif ($en['kind'] !== 'payment' && $d['total'] - (float) $en['amount'] < $d['paid']) {
-                flash('error', t('More than that has already been paid. Delete the payment first.'));
-            } else {
-                save_once(function () use ($en, $uid, $id): void {
-                    q('DELETE FROM debt_entries WHERE id = ? AND user_id = ?', [$en['id'], $uid]);
-                    refresh_debt_status($uid, $id);
-                });
-                flash('success', t('Entry deleted.'));
-            }
-        }
+        $why = save_money(fn () => delete_plan_entry($uid, 'debt', input_id('entry_id')), true);
+        flash($why ? 'error' : 'success', $why ?? t('Entry deleted.'));
     } elseif ($action === 'edit') {
         $person = mb_substr(trim((string) input('person_name')), 0, 100);
         if ($person === '') {
@@ -72,7 +60,7 @@ if (is_post()) {
         });
         flash('success', t($to === 'cancelled' ? 'Marked as cancelled (forgiven). It no longer counts as outstanding.' : 'Record is active again.'));
     } elseif ($action === 'delete') {
-        save_once(fn () => q('DELETE FROM debts WHERE id = ? AND user_id = ?', [$id, $uid]));
+        save_money(fn () => q('DELETE FROM debts WHERE id = ? AND user_id = ?', [$id, $uid]), true);
         flash('success', t('Record deleted. Account balances were recalculated.'));
         redirect('pages/debts.php', ['tab' => $d['type']]);
     }
@@ -131,17 +119,18 @@ page_start($d['person_name'], 'debts', [
     <div class="card__body--flush">
         <div class="table-wrap">
             <table class="table">
-                <thead><tr><th><?= te('Date') ?></th><th><?= te('Entry') ?></th><th class="hide-sm"><?= te('Account') ?></th><th class="hide-sm"><?= te('Note') ?></th><th class="num"><?= te('Amount') ?></th><th></th></tr></thead>
+                <thead><tr><th class="hide-sm"><?= te('Date') ?></th><th><?= te('Entry') ?></th><th class="hide-sm"><?= te('Account') ?></th><th class="hide-sm"><?= te('Note') ?></th><th class="num"><?= te('Amount') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($entries as $en):
                     $label = ['principal' => $isDebt ? 'Borrowed' : 'Lent', 'addition' => $isDebt ? 'Borrowed more' : 'Lent more', 'payment' => $isDebt ? 'Repaid' : 'Received'][$en['kind']]; ?>
                     <tr>
-                        <td class="text-2"><?= e(fmt_date($en['date'])) ?></td>
-                        <td><?= badge(t($label), $en['kind'] === 'payment' ? 'income' : 'warning') ?></td>
+                        <td class="text-2 hide-sm"><?= e(fmt_date($en['date'])) ?></td>
+                        <td><?= badge(t($label), $en['kind'] === 'payment' ? 'income' : 'warning') ?><div class="text-xs text-3 show-sm"><?= e(fmt_date($en['date'])) ?></div></td>
                         <td class="hide-sm"><?= e($en['account_name'] !== null ? dn($en['account_name']) : '-') ?></td>
                         <td class="text-2 hide-sm"><?= e($en['note'] ?? '') ?></td>
                         <td class="num fw-700"><?= e(($en['kind'] === 'payment' ? '-' : '+') . money($en['amount'])) ?></td>
-                        <td class="num">
+                        <td class="num table__actions">
+                            <?= plan_edit_button('debt', $en, t($label) . ' · ' . $d['person_name']) ?>
                             <form method="post" class="inline-form" data-confirm="<?= te('Delete this entry?') ?>">
                                 <?= csrf_field() ?><input type="hidden" name="action" value="delete_entry"><input type="hidden" name="entry_id" value="<?= (int) $en['id'] ?>">
                                 <button class="btn btn-danger-ghost btn-icon btn-sm" type="submit" aria-label="<?= te('Delete') ?>"><?= icon('trash') ?></button>
@@ -207,4 +196,5 @@ page_start($d['person_name'], 'debts', [
         </form>
     </div>
 </div>
+<?php render_plan_modal($uid); ?>
 <?php page_end(); ?>

@@ -23,6 +23,10 @@
    - <button data-install>              installs Finote as an app; hidden while the browser doesn't offer that
    - <div class="dropdown"><button data-dropdown>..</button><div class="dropdown__menu">..</div></div>
    - [data-tx-form]                     expense / income / transfer form (fields toggle by kind)
+   - .tx-list .list-row                 a click shows everything about that entry (#entry-detail)
+   - [data-in-view]                     what the page was opened for (a goal): scrolled to when it starts too far down
+   - an address with #entry-tx-12       opens the details of that entry, like a click on its row (entry_url() in PHP);
+                                          #add: the form for a new transaction
    - window.Finote.toast(type, message) / Finote.rp(n) / Finote.rpShort(n) / Finote.money(n, 'USDC') / Finote.figure(el, text) / Finote.parseRp(s)
    - Finote.t('English text', {name: value})  the text in the chosen language (from #finote-i18n)
    ============================================================================= */
@@ -772,6 +776,56 @@
         input.focus();
     });
 
+    const asked = $('[data-in-view]');
+    if (asked && performance.getEntriesByType('navigation')[0]?.type === 'navigate' && asked.getBoundingClientRect().top > innerHeight * .55) {
+        asked.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+
+    // ---- One entry in full (Transactions) ------------------------------------
+    // Its row knows everything: what it shows, data-facts, and its buttons, which come back here with their names.
+    const detail = $('#entry-detail');
+    let here = 0;   // the row stays marked for a moment after the details are closed
+    function showEntry(row) {
+        const opener = $('.list-row__open', row), amount = $('.amount', row), big = $('.detail__amount', detail);
+        const kind = /amount--(income|expense|transfer)/.exec(amount.className)?.[1];
+        clearTimeout(here);
+        $$('.is-here').forEach((r) => r.classList.remove('is-here'));
+        row.classList.add('is-here');
+        $('.detail', detail).dataset.tone = kind || row.id.split('-')[1];
+        $('.detail__tile', detail).replaceChildren($('.icon-tile', row).cloneNode(true));
+        $('.detail__title', detail).textContent = $('.list-row__title', row).textContent;
+        big.className = 'stat__value detail__amount ' + (kind ? 'amount--' + kind : '');
+        figure(big, amount.textContent);
+        $('.amount-note', detail).textContent = $('.amount-note', row)?.textContent || '';
+        $('[data-when-scheduled]', detail).hidden = !row.matches('.is-scheduled');
+        const facts = { ...JSON.parse(opener.dataset.facts), date: row.parentElement.dataset.date };
+        $$('[data-fact]', detail).forEach((el) => {
+            const said = facts[el.dataset.fact];
+            el.hidden = !said;
+            ($('dd', el) || el).textContent = said || '';
+        });
+        $('.modal__foot', detail).replaceChildren(...$$('.list-row__actions > *', row).map((el) => {
+            const b = el.cloneNode(true), name = el.getAttribute('aria-label');
+            b.className = 'btn ' + (!name ? 'btn-secondary' : el.matches('[data-confirm]') ? 'btn-danger-ghost' : 'btn-primary');
+            b.hidden = false;
+            ['tabindex', 'aria-label', 'data-open'].forEach((a) => b.removeAttribute(a));
+            if (name) b.append(' ' + name);
+            if (el.dataset.open) b.addEventListener('click', () => { closeModal(detail); el.click(); });   // the form takes the place of the details
+            return b;
+        }));
+        openModal(detail, opener);
+        $('.modal__body', detail).scrollTop = 0;
+    }
+    detail?.addEventListener('modal:close', () => { here = setTimeout(() => $('.is-here')?.classList.remove('is-here'), 1500); });
+    document.addEventListener('click', (e) => {
+        const row = e.target.closest('.tx-list .list-row');
+        if (row && !e.target.closest('.list-row__actions')) showEntry(row);
+        // (the fee's way to its transfer, when that is on this page)
+        const link = detail?.contains(e.target) && e.target.closest('a[href*="#entry-"]');
+        const there = link && document.getElementById(link.hash.slice(1));
+        if (there) { e.preventDefault(); showEntry(there); }
+    });
+
     // ---- Keyboard shortcut: "n" opens the quick-add form ----------------------
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -977,6 +1031,83 @@
         }
     }
 
+    // ---- What moves by itself --------------------------------------------------------------------------
+    // Lights run along the money streams, a glow wanders over the green cards, the small cards of the front page float.
+    // The graphics chip only moves ready-made pictures, and all of them at the same moments, 30 times a second: left alone,
+    // a screen draws every movement up to 165 times a second, which looks the same and costs a multiple. They only rest
+    // out of sight and under a dialog. (Two movements of one element at the same time, and the browser takes them all
+    // away from the graphics chip for good: whatever else moves such an element has to be over first, or sit around it.)
+    const BEAT = 1000 / 30;
+    /** One place per beat (or per two), round and round. at(0 ... 1): the place; ahead (0 ... 1): how far it already is. */
+    function move(el, seconds, at, ahead, beats = 1) {
+        const n = Math.round(seconds * 1000 / BEAT / beats);
+        const a = el.animate(Array.from({ length: n + 1 }, (_, k) => ({ ...at(k / n), easing: 'step-end' })), { duration: n * beats * BEAT, iterations: Infinity });
+        a.startTime = -Math.round(ahead * n) * beats * BEAT;   // always on a beat
+        return a;
+    }
+    const extra = (parent, tag, name) => { const el = document.createElement(tag); el.className = name; el.setAttribute('aria-hidden', 'true'); parent.append(el); return el; };
+    const MOVES = {
+        /** data-way of a ribbon (flow_html() in app/visuals.php): colour, thickness, then the points of its middle line. */
+        '.flow, .auth__streams': (box) => {
+            $$('.lights', box).forEach((l) => l.remove());
+            const svg = $$('svg', box).find((s) => s.clientWidth);   // the wide or the narrow drawing
+            if (!svg) return [];
+            const { width, height } = svg.viewBox.baseVal, kx = svg.clientWidth / width, ky = svg.clientHeight / height;
+            let k = 0;
+            return $$('[data-way]', svg).flatMap((ribbon) => {
+                const [colour, thick, ...way] = ribbon.dataset.way.split(' '), p = way.map((v, i) => v * (i % 2 ? ky : kx)), curves = (p.length - 2) / 6;
+                const group = extra(svg.parentElement, 'span', 'lights');
+                group.style.setProperty('--c', colour);
+                return Array.from({ length: Math.min(6, 1 + Math.floor(thick / 30)) }, () => {
+                    k += 1;
+                    const across = ((k * .618) % 1 - .5) * .6 * thick * ky;   // each one has its own lane, pace and start
+                    const pace = Math.max(4.5, (p.at(-2) - p[0]) / 90) * (1 + (k * .382) % 1 * .6);
+                    return move(extra(group, 'i', ''), pace, (way01) => {
+                        const c = Math.min(curves - 1, Math.floor(way01 * curves)), t = way01 * curves - c, u = 1 - t;
+                        const on = (i) => u * u * u * p[c * 6 + i] + 3 * u * u * t * p[c * 6 + i + 2] + 3 * u * t * t * p[c * 6 + i + 4] + t * t * t * p[c * 6 + i + 6];
+                        return { transform: 'translate(' + on(0).toFixed(1) + 'px,' + (on(1) + across).toFixed(1) + 'px)', opacity: Math.min(1, way01 * 10, (1 - way01) * 10).toFixed(2) };
+                    }, (k * .755) % 1);
+                });
+            });
+        },
+        '.card-hero': (card) => {
+            const w = card.clientWidth, h = card.clientHeight, glow = $('.hero-glow', card) || extra(card, 'i', 'hero-glow');
+            return [move(glow, 26, (x) => ({
+                transform: 'translate(' + Math.round(w * (.5 + .42 * Math.cos(x * 2 * Math.PI))) + 'px,' + Math.round(h * (.5 + .5 * Math.sin(x * 4 * Math.PI))) + 'px)',
+            }), .1, 2)];
+        },
+        '.lp-float': (box) => $$('.lp-float__c', box).map((card, i) => move(card, 6.5 + i, (x) => {
+            const up = (1 - Math.cos(x * 2 * Math.PI)) / 2;
+            return { transform: 'translateY(' + (-14 * up).toFixed(2) + 'px) rotate(' + up.toFixed(3) + 'deg)' };
+        }, 0, 2)),
+    };
+    if (!CALM && window.ResizeObserver && window.IntersectionObserver && document.timeline) {
+        const all = new Map();   // element -> { make, list: its animations, seen }
+        const settle = () => all.forEach(({ list, seen }) => {
+            const on = seen && !document.body.classList.contains('modal-open');
+            list.forEach((a) => {
+                if (on === (a.playState !== 'paused')) return;
+                if (!on) { a.pause(); return; }
+                const at = a.currentTime;
+                a.play();
+                a.startTime = Math.round((document.timeline.currentTime - at) / BEAT) * BEAT;   // back on the beat
+            });
+        });
+        const size = new ResizeObserver((seen) => {
+            seen.forEach(({ target }) => { const m = all.get(target); m.list.forEach((a) => a.cancel()); m.list = m.make(target); });
+            settle();
+        });
+        const sight = new IntersectionObserver((seen) => { seen.forEach((s) => { all.get(s.target).seen = s.isIntersecting; }); settle(); });
+        // (after what comes in when a page opens: that is still moving, and more urgent)
+        setTimeout(() => Object.entries(MOVES).forEach(([what, make]) => $$(what).forEach(async (el) => {
+            await Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished));
+            all.set(el, { make, list: [], seen: false });
+            size.observe(el);
+            sight.observe(el);
+        })), 1500);
+        ['modal:open', 'modal:close'].forEach((e) => document.addEventListener(e, settle, true));
+    }
+
     // ---- A light follows the mouse over the green cards --------------------------------------------------
     // (one ready-made picture that is only moved, so it costs next to nothing)
     if (!CALM && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
@@ -1027,15 +1158,21 @@
         $('[data-hint-close]', hint).addEventListener('click', () => { keep('finote-install', 'no'); hint.remove(); });
     }
 
-    // Held on the app's icon, "Add a transaction" opens the Dashboard with #add.
-    function openAdd() {
-        const form = document.getElementById('tx-modal');
-        if (location.hash !== '#add' || !form) return;
-        history.replaceState(null, '', location.pathname + location.search);
-        openModal(form, $('.fab'));
+    // What an address opens: #add the form for a new transaction ("Add a transaction", held on the app's icon),
+    // #entry-tx-12 the details of that entry (a click on it on the Dashboard), #adjust-3 "Adjust balance" of that account.
+    function openFromAddress() {
+        const form = document.getElementById('tx-modal'), entry = /^#(entry-[a-z]+-\d+)$/.exec(location.hash)?.[1];
+        const adjust = /^#adjust-\d+$/.test(location.hash) && $(location.hash);
+        if (!(location.hash === '#add' && form) && !(entry && detail) && !adjust) return;
+        history.replaceState(null, '', location.pathname + location.search);   // or it would open again after saving
+        if (!entry) { openModal(adjust ? document.getElementById(adjust.dataset.open) : form, adjust || $('.fab')); return; }
+        const row = document.getElementById(entry);
+        if (!row) { toast('warning', t('That entry is not in this list.')); return; }
+        row.scrollIntoView({ block: 'center', behavior: 'instant' });
+        showEntry(row);
     }
-    window.addEventListener('hashchange', openAdd);
-    document.addEventListener('DOMContentLoaded', openAdd);   // or earlier: forms.js calls it as soon as it is ready
+    window.addEventListener('hashchange', openFromAddress);
+    document.addEventListener('DOMContentLoaded', openFromAddress);   // or earlier: forms.js calls it as soon as it is ready
 
     // For the service worker's screens (sw.js), which have no page to look these up in.
     keep('finote-lang', document.documentElement.lang);
@@ -1048,5 +1185,5 @@
     (window.FINOTE_FLASH || []).forEach((f) => toast(f.type, f.message));
 
     window.Finote = { toast, rp, rpShort, money, figure, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$,
-        openAdd, busy, confirmFirst, wake, quiet, asApp, loadingLine, heard: (yes) => { heard = yes ? Date.now() : 0; }, forgetAhead: () => forgetAhead() };
+        openFromAddress, busy, confirmFirst, wake, quiet, asApp, loadingLine, heard: (yes) => { heard = yes ? Date.now() : 0; }, forgetAhead: () => forgetAhead() };
 })();

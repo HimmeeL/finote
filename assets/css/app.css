@@ -896,7 +896,8 @@ body.modal-open { overflow: hidden; }
     .table td .btn-icon.btn-sm { width: 1.75rem; }
     .table td .badge { padding: 0 .4375rem; font-size: .6875rem; }
     .show-sm { display: block !important; }
-    .table th:first-child, .table td:first-child { padding-left: .875rem; }
+    .table :is(th, td):first-child, .table .hide-sm:first-child + :is(th, td) { padding-left: .875rem; }
+    .table .badge + .show-sm { margin-top: .25rem; }
     .table .row { gap: .5rem; }
     .hide-sm { display: none !important; }
     .tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }

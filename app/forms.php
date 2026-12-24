@@ -7,7 +7,8 @@
  * always with "finote": 1):
  *
  *   200  go: "/pages/...", say: [{type, message}]   done: open this page and show these messages
- *   422  error: "..."     nothing was saved, and why (what a handler said with flash('error', ...))
+ *   422  error: "..."     nothing was saved, and why (what a handler said with flash('error', ...));
+ *        fix: {label, go}   and the page where that can be put right
  *   401  login: "/..."    not signed in (any more)
  *   419  key: "..."       the form key of an older sign-in; this is the new one
  *   409  other: 1         somebody else is signed in here now, so this form isn't theirs
@@ -56,7 +57,7 @@ function form_answer(string $go): never
         } else {
             form_repeated();   // the same form, sent twice at the same time: the other one did it
         }
-        form_json(422, ['error' => implode(' ', $errors)]);
+        form_json(422, ['error' => implode(' ', $errors)] + (isset($GLOBALS['__finote_form_fix']) ? ['fix' => $GLOBALS['__finote_form_fix']] : []));
     }
     form_json(200, ['go' => $go, 'say' => take_flashes()]);
 }
@@ -160,6 +161,23 @@ function save_once(callable $fn)
     }
     $GLOBALS['__finote_form_claimed'] = $key !== '';
     return $result;
+}
+
+/**
+ * save_once() for everything that moves money: refused, with the reason, when an account would be
+ * left with less than nothing. $removes: the form deletes an entry.
+ */
+function save_money(callable $fn, bool $removes = false)
+{
+    try {
+        return save_once(static fn () => within_balances((int) uid(), $fn, $removes));
+    } catch (EntryRefused $e) {
+        flash('error', $e->getMessage());
+        if ($e->accountId) {
+            $GLOBALS['__finote_form_fix'] = ['label' => t('Adjust balance'), 'go' => url('pages/accounts.php') . '#adjust-' . $e->accountId];
+        }
+        redirect_back();
+    }
 }
 
 /**

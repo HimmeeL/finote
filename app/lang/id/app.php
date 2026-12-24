@@ -73,6 +73,7 @@ return [
     'Not changed.' => 'Tidak diubah.',
     'Undo' => 'Urungkan',
     'Continue' => 'Lanjutkan',
+    'Open' => 'Buka',
     'Throw away' => 'Buang',
     'Throw away "{what}"? It is not saved in Finote.' => 'Buang "{what}"? Ini belum tersimpan di Finote.',
     'Throw away "{what}"? Finote stops trying to save it.' => 'Buang "{what}"? Finote berhenti mencoba menyimpannya.',

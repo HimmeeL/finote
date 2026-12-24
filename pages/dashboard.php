@@ -69,6 +69,15 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     </div>
 <?php endif; ?>
 
+<?php if ($accounts && !$recent && !array_filter(array_column($accounts, 'balance'))): /* just signed up; spending needs money in the account */
+    $firstOne = dn($accounts[0]['name']); ?>
+    <div class="card card--warm first-step">
+        <span class="icon-tile icon-tile--lg is-primary"><?= icon('wallet') ?></span>
+        <div><strong><?= te('Start with the money you have') ?></strong><span><?= te('Fill in how much is in {account} now, and add your bank or e-wallet. Then you can write down what you spend.', ['account' => $firstOne]) ?></span></div>
+        <a class="btn btn-primary" href="<?= url('pages/accounts.php') ?>#adjust-<?= (int) $accounts[0]['id'] ?>"><?= te('Set the balance of {account}', ['account' => $firstOne]) ?></a>
+    </div>
+<?php endif; ?>
+
 <?php if (on_phone()): /* app.js shows it until it is closed; never in the app itself */ ?>
     <div class="card card--warm install-hint only-browser" id="install-hint" hidden>
         <img src="<?= asset('images/app/icon-192.png') ?>" width="44" height="44" alt="">
@@ -174,13 +183,13 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
             <?= split_bar(array_map(fn($p) => [$p['color'], $p['total']], array_values($places))) ?>
             <?php foreach ($places as $p):
                 $share = $whole > 0 ? $p['total'] / $whole * 100 : 0; ?>
-                <div class="row dash-places__row">
+                <a class="row dash-places__row" href="<?= url('pages/accounts.php') ?>">
                     <?= icon_tile($p['icon'], $p['color'], 'sm') ?>
                     <div class="grow row-between wrap" style="row-gap:0">
                         <span class="truncate"><strong><?= e($p['label']) ?></strong><?php if ($share > 0): ?> <span class="text-xs text-3"><?= $share < 1 ? '&lt;1%' : e(pct($share)) ?></span><?php endif; ?></span>
                         <strong class="num <?= $p['total'] < 0 ? 'text-expense' : '' ?>" style="margin-left:auto"><?= e(money($p['total'])) ?></strong>
                     </div>
-                </div>
+                </a>
             <?php endforeach; ?>
         </div>
     </div>
@@ -282,13 +291,13 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                 </div>
                 <?php usort($budgets, fn($a, $b) => $b['pct'] <=> $a['pct']);
                 foreach (array_slice($budgets, 0, 4) as $b): ?>
-                    <div class="row">
+                    <a class="row row-link" href="<?= url('pages/budgets.php') ?>">
                         <?= icon_tile($b['icon'], $b['color'], 'sm') ?>
                         <div class="grow stack-sm" style="gap:.25rem">
                             <div class="row-between text-sm"><strong class="truncate"><?= e(dn($b['name'])) ?></strong><span class="text-xs fw-700 <?= $b['state'] === 'over' ? 'text-expense' : ($b['state'] === 'warning' ? 'text-warning' : 'text-3') ?>"><?= e(pct($b['pct'])) ?></span></div>
                             <?= progress_bar($b['pct'], $b['state']) ?>
                         </div>
-                    </div>
+                    </a>
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
@@ -326,7 +335,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                     <?php foreach ($upcoming as $i => $it):
                         $isDebt = str_contains($it['kind'], 'due');
                         $days = days_until($it['date']); ?>
-                        <a class="list-row<?= $i > 4 ? ' only-wide' : ($i > 3 ? ' hide-sm' : '') ?>" href="<?= url($it['link']) ?>">
+                        <a class="list-row<?= $i > 4 ? ' only-wide' : ($i > 3 ? ' hide-sm' : '') ?>" href="<?= e($it['link']) ?>">
                             <?= date_tile($it['date'], $isDebt ? ($days < 0 ? 'expense' : 'warning') : 'primary') ?>
                             <div class="list-row__main">
                                 <span class="list-row__title"><?= e($it['kind'] === 'receivable_due' ? t('{name} owes you', ['name' => $it['title']]) : ($it['kind'] === 'debt_due' ? t('Pay {name}', ['name' => $it['title']]) : dn($it['title']))) ?></span>
@@ -350,20 +359,18 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                 <?= empty_state('target', t('No goals yet'), t('A laptop, a trip, an emergency fund: give it a name and a target.'), '<a class="btn btn-soft btn-sm" href="' . url('pages/savings.php') . '">' . te('Create a goal') . '</a>') ?>
             <?php endif; ?>
             <?php foreach ($goals as $i => $g): ?>
-                <div class="stack-sm c-<?= e(palette_key($g['color'])) ?><?= $i > 2 ? ' only-wide' : '' ?>">
-                    <div class="row">
-                        <?php if ($g['pct'] !== null): ?>
-                            <span class="ring ring--icon" style="--p:<?= number_format($g['pct'], 1, '.', '') ?>"><?= icon($g['icon']) ?></span>
-                        <?php else: ?>
-                            <?= icon_tile($g['icon'], $g['color'], 'md') ?>
-                        <?php endif; ?>
-                        <div class="grow">
-                            <div class="row-between"><strong class="truncate"><?= e($g['name']) ?></strong><?php if ($g['pct'] !== null): ?><span class="text-sm fw-800"><?= e(pct($g['pct'])) ?></span><?php endif; ?></div>
-                            <div class="text-xs text-3 num"><?= $g['target'] ? te('{saved} of {target}', ['saved' => money($g['saved']), 'target' => money($g['target'])]) : e(money($g['saved'])) ?></div>
-                            <?php if ($g['monthly_needed']): ?><div class="text-xs text-2"><?= te('Put aside {amount} a month to reach it on time', ['amount' => money($g['monthly_needed'])]) ?></div><?php endif; ?>
-                        </div>
+                <a class="row row-link c-<?= e(palette_key($g['color'])) ?><?= $i > 2 ? ' only-wide' : '' ?>" href="<?= url('pages/savings.php', ['goal' => $g['id']]) ?>">
+                    <?php if ($g['pct'] !== null): ?>
+                        <span class="ring ring--icon" style="--p:<?= number_format($g['pct'], 1, '.', '') ?>"><?= icon($g['icon']) ?></span>
+                    <?php else: ?>
+                        <?= icon_tile($g['icon'], $g['color'], 'md') ?>
+                    <?php endif; ?>
+                    <div class="grow">
+                        <div class="row-between"><strong class="truncate"><?= e($g['name']) ?></strong><?php if ($g['pct'] !== null): ?><span class="text-sm fw-800"><?= e(pct($g['pct'])) ?></span><?php endif; ?></div>
+                        <div class="text-xs text-3 num"><?= $g['target'] ? te('{saved} of {target}', ['saved' => money($g['saved']), 'target' => money($g['target'])]) : e(money($g['saved'])) ?></div>
+                        <?php if ($g['monthly_needed']): ?><div class="text-xs text-2"><?= te('Put aside {amount} a month to reach it on time', ['amount' => money($g['monthly_needed'])]) ?></div><?php endif; ?>
                     </div>
-                </div>
+                </a>
             <?php endforeach; ?>
         </div>
     </div>
@@ -381,7 +388,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                 <div class="list">
                     <?php foreach ($recent as $i => $r):
                         $isTransfer = $r['kind'] === 'transfer_out'; ?>
-                        <div class="list-row<?= $i > 5 ? ' not-wide hide-sm' : ($i > 4 ? ' hide-sm' : '') ?>">
+                        <a class="list-row<?= $i > 5 ? ' not-wide hide-sm' : ($i > 4 ? ' hide-sm' : '') ?>" href="<?= e(entry_url($r)) ?>">
                             <?php if ($isTransfer): ?>
                                 <span class="icon-tile icon-tile--md is-primary"><?= icon('arrows-exchange') ?></span>
                             <?php else: ?>
@@ -395,7 +402,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                                 <?= $isTransfer ? amount_html(-$r['delta'], 'transfer', false, $r['currency']) : amount_html($r['delta'], in_array($r['kind'], ['income', 'expense'], true) ? $r['kind'] : 'neutral', true, $r['currency']) ?>
                                 <span class="text-xs text-3"><?= e(fmt_day($r['date'])) ?></span>
                             </div>
-                        </div>
+                        </a>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>

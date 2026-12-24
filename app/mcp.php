@@ -317,7 +317,7 @@ function mcp_tools(): array
         'add_transactions' => [
             'title'       => 'Add transactions',
             'description' => 'Record incomes, expenses or transfers: 1 to 100 entries in one call. Either all of them are saved or none: '
-                . 'when an entry is wrong, nothing is saved and every problem is listed.',
+                . 'when an entry is wrong, nothing is saved and every problem is listed. An account cannot be left below zero.',
             'inputSchema' => ['type' => 'object', 'properties' => [
                 'items' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => [
                     'type' => 'object', 'properties' => $entry, 'required' => ['type', 'amount', 'account_id'], 'additionalProperties' => false,
@@ -805,6 +805,17 @@ function mcp_entries_by_ref(int $uid, array $txIds, array $trIds): array
     return $byRef;
 }
 
+/** Write something all together, or nothing at all when an account would be left with less than nothing. */
+function mcp_write(int $uid, callable $write, bool $removes = false)
+{
+    try {
+        return db_transaction(static fn () => within_balances($uid, $write, $removes));
+    } catch (EntryRefused $e) {
+        throw new McpInputError('Nothing was saved. ' . $e->getMessage()
+            . ' Tell the user this and ask what is missing. Do not make up an income to get past it.');
+    }
+}
+
 function mcp_tool_add(int $uid, array $a): array
 {
     mcp_keys($a, ['items']);
@@ -830,7 +841,7 @@ function mcp_tool_add(int $uid, array $a): array
     if ($problems) {
         throw new McpInputError("Nothing was saved.\n" . implode("\n", $problems));
     }
-    $saved = db_transaction(static function () use ($uid, $entries): array {
+    $saved = mcp_write($uid, static function () use ($uid, $entries): array {
         return array_map(static fn (array $e): array => write_money_entry($uid, $e), $entries);
     });
     $txIds = array_values(array_filter(array_map(static fn ($s) => $s['id'] ?? null, $saved)));
@@ -891,7 +902,7 @@ function mcp_tool_update(int $uid, array $a): array
         throw new McpInputError('Nothing to change: give at least one field besides ref.');
     }
     $e = mcp_check_entry($uid, mcp_entry_input($uid, $changes, $base));
-    $s = db_transaction(static fn (): array => write_money_entry($uid, $e));
+    $s = mcp_write($uid, static fn (): array => write_money_entry($uid, $e));
     $ref = isset($s['transfer_id']) ? 'transfer:' . $s['transfer_id'] : 'transaction:' . $s['id'];
     $shown = mcp_entries_by_ref($uid, isset($s['id']) ? [$s['id']] : [], isset($s['transfer_id']) ? [$s['transfer_id']] : []);
     return ['updated' => $shown[$ref] ?? ['ref' => $ref]] + ($ref !== $a['ref'] ? ['note' => "Its type changed, so its ref is now $ref."] : []);
@@ -903,7 +914,7 @@ function mcp_tool_delete(int $uid, array $a): array
     [$kind, $id] = mcp_ref($a['ref'] ?? null);
     mcp_entry_base($uid, $kind, $id, $a['ref']);   // exists, and may be deleted here
     $was = mcp_entries_by_ref($uid, $kind === 'transaction' ? [$id] : [], $kind === 'transfer' ? [$id] : [])[$a['ref']] ?? ['ref' => $a['ref']];
-    $done = delete_money_entry($uid, $kind === 'transaction' ? $id : 0, $kind === 'transfer' ? $id : 0);
+    $done = mcp_write($uid, static fn (): string => delete_money_entry($uid, $kind === 'transaction' ? $id : 0, $kind === 'transfer' ? $id : 0), true);
     if ($done !== 'transaction' && $done !== 'transfer') {
         throw new McpInputError("{$a['ref']} could not be deleted. List the entries again.");
     }

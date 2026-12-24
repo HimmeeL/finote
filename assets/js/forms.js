@@ -429,7 +429,7 @@
     const calls = new Map();   // entry -> the request it is on its way with
     /**
      * One entry to the server, once. Resolves to
-     * { ok, go, say } | { no: why } | { login } | { other } | { silent, crashed } | { stopped } by halt().
+     * { ok, go, say } | { no: why, fix: {label, go} } | { login } | { other } | { silent, crashed } | { stopped } by halt().
      */
     async function send(n) {
         const stop = new AbortController();
@@ -472,7 +472,7 @@
             $$('input[name="_csrf"]').forEach((f) => { f.value = a.key; });
         }
         if (r.ok) return { ok: true, go: a.go, say: a.say || [] };
-        if (a.error) return { no: a.error };
+        if (a.error) return { no: a.error, fix: a.fix };
         if (a.login) return { login: a.login };
         return a.other ? { other: true } : { silent: true, crashed: r.status === 500 };
     }
@@ -481,13 +481,17 @@
 
     /** Save was pressed (app.js hands over every POST form of the app's pages, after its question). */
     async function save(form, button) {
-        const s = live.get(form) || begin(form);
-        if (s.sending) return;   // pressed twice
+        let s = live.get(form) || begin(form);
         const isSave = keeps(form) && button?.name !== 'action';   // and not Delete
         const hidden = $$('input', form).some((f) => secret(f) && !f.disabled && f.value);
         const only = !hidden && !fields(form).some(written);   // nothing is typed in it (Archive, light/dark)
         const btn = button || $('[type="submit"]', form);
         const body = pairsOf(form, button, true);
+        // One form can belong to the buttons of many rows (Delete on Transactions): another row is not the same thing sent
+        // again, and it doesn't wait for the first one either.
+        if (only && s.sent && s.sent !== JSON.stringify(body)) s = begin(form);
+        if (s.sending) return;   // pressed twice
+        s.sent = JSON.stringify(body);
         const n = entryOf(s, 'waiting', { tried: 1, was: undefined });
         s.sending = true;
         s.button = btn;
@@ -509,7 +513,7 @@
             drop(n.id);
             if (/^(clear_data|delete_account)$/.test(new URLSearchParams(body).get('action'))) (await entries()).forEach((x) => drop(x.id));
             if (s.left) { delivered(a.say); return; }
-            live.delete(form);
+            if (live.get(form) === s) live.delete(form);
             leave(a.go, a.say);   // the button stays busy until the next page is there
             return;
         }
@@ -519,7 +523,8 @@
         }
         if (a.no) {
             if (s.safe) await keep(s.left ? { ...n, state: 'refused', open: '', why: a.no } : entryOf(s, 'draft'));
-            if (s.left || (only && !s.modal)) toast('error', a.no); else tell(form, 'error', a.no);
+            if (s.left || (only && !s.modal)) toast('error', a.no);
+            else tell(form, 'error', a.no, a.fix && { label: a.fix.label, run: () => leave(a.fix.go) });
             draw();
             return;
         }
@@ -567,7 +572,11 @@
         try { sessionStorage.setItem('finote-say', JSON.stringify(say || [])); } catch (e) { (say || []).forEach((m) => toast(m.type, m.message)); }
         F.loadingLine(true);
         const u = new URL(to, location.href);
-        setTimeout(() => { if (u.pathname + u.search === location.pathname + location.search) location.reload(); else location.assign(u); }, 0);
+        setTimeout(() => {
+            if (u.pathname + u.search !== location.pathname + location.search) { location.assign(u); return; }
+            if (u.hash) history.replaceState(history.state, '', u);
+            location.reload();
+        }, 0);
     }
     /** Something from the list was saved: show the new figures, unless somebody is in the middle of something here. */
     function delivered(say) {
@@ -713,7 +722,9 @@
         sessionStorage.removeItem('finote-say');
         say.forEach((m) => toast(m.type, m.message));
     } catch (e) { /* nothing to say */ }
-    F.openAdd();
+    // Here to put a balance right first (tell() above): what was typed opens again after that, on the next page.
+    const detour = /^#adjust-\d+$/.test(location.hash);
+    F.openFromAddress();
 
     const since = Date.now();
     const back = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
@@ -728,6 +739,7 @@
         const here = openHere();
         const cut = list.filter((n) => n.state === 'draft' && n.open && n.open !== page && !here.includes(n.id) && !elsewhere(n));
         const asked = list.find((x) => x.id === wanted);
+        if (detour && !asked) { await draw(); pump(); return; }
         const start = Date.now() - since < 4000 && !back && !document.body.classList.contains('modal-open') && !typedOnPage();
         const n = asked || (start && cut.filter((x) => Date.now() - x.at < DAY / 2
             && (x.modal === 'tx-modal' || x.from === location.pathname + location.search)).pop());

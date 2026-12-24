@@ -11,13 +11,39 @@ if (is_post()) {
     $action = input('action');
 
     if ($action === 'delete') {
-        $done = save_once(fn () => delete_money_entry($uid, input_id('id'), input_id('transfer_id')));   // app/forms.php, app/finance.php
+        // (app/forms.php, app/finance.php)
+        if (($plan = input_id('saving_id') ? 'saving' : (input_id('debt_entry_id') ? 'debt' : null))) {
+            $why = save_money(fn () => delete_plan_entry($uid, $plan, input_id('saving_id') ?: input_id('debt_entry_id')), true);
+            flash($why ? 'error' : 'success', $why ?? t('Entry deleted.'));
+            redirect_back('pages/transactions.php');
+        }
+        $done = save_money(fn () => delete_money_entry($uid, input_id('id'), input_id('transfer_id')), true);
         match ($done) {
             'transfer'    => flash('success', t('Transfer deleted.')),
             'transaction' => flash('success', t('Transaction deleted.')),
             'fee'         => flash('error', t('This is a transfer fee. Edit or delete the transfer instead.')),
             default       => flash('error', t('That entry no longer exists.')),
         };
+        redirect_back('pages/transactions.php');
+    }
+
+    if ($action === 'change') {   // render_plan_modal()
+        $amount = parse_money(input('amount'));
+        $accId = input_id('account_id');
+        $date = (string) input('date');
+        if (!$amount) {
+            flash('error', money_error(input('amount')));
+        } elseif (!valid_date($date)) {
+            flash('error', t('Pick a valid date.'));
+        } elseif ($accId && !owned('accounts', $accId, $uid)) {
+            flash('error', t('Choose a valid account.'));
+        } elseif ($accId && account_currency($uid, $accId) !== 'IDR') {
+            flash('error', t('Savings and debts are in rupiah, so choose a rupiah account.'));
+        } else {
+            save_money(fn () => change_plan_entry($uid, input_id('saving_id') ? 'saving' : 'debt', input_id('saving_id') ?: input_id('debt_entry_id'),
+                $amount, $accId ?: null, $date, mb_substr(trim((string) input('note')), 0, 255) ?: null));
+            flash('success', t('Entry updated.'));
+        }
         redirect_back('pages/transactions.php');
     }
 
@@ -37,7 +63,7 @@ if (is_post()) {
             flash('error', $entry['error']);
             redirect_back('pages/transactions.php');
         }
-        $saved = save_once(fn () => write_money_entry($uid, $entry));
+        $saved = save_money(fn () => write_money_entry($uid, $entry));
         ['kind' => $kind, 'amount' => $amount, 'date' => $date, 'category_id' => $catId] = $entry;
 
         $label = ['expense' => 'Expense', 'income' => 'Income', 'transfer' => 'Transfer'][$kind];
@@ -47,6 +73,10 @@ if (is_post()) {
         }
         flash('success', $msg);
 
+        if ($kind !== 'income' && ($short = scheduled_shortage($uid, $entry['account_id'], $date))) {
+            flash('warning', t('So far {account} is {amount} short for that day.',
+                ['account' => dn(owned('accounts', $entry['account_id'], $uid)['name']), 'amount' => cur_money($short, $cur)]));
+        }
         // Budget warning right after spending
         if ($kind === 'expense' && ($alert = budget_alert($uid, $catId, $date))) {
             flash('warning', $alert);
@@ -120,8 +150,14 @@ foreach (rows($feeSql, [$uid]) as $f) {
     $feeTx[(int) $f['id']] = (int) $f['transfer_id'];
 }
 
-// What the user wrote, for the edit form (a title falls back to the category's name)
-$written = array_column(rows('SELECT id, description FROM transactions WHERE user_id = ? AND date BETWEEN ? AND ?', [$uid, $from, $to]), 'description', 'id');
+// What the user wrote: for the edit form (a title falls back to the category's name) and the details of a savings or debt entry
+$written = [];
+foreach (rows("SELECT 'tx' AS src, id, description AS said FROM transactions WHERE user_id = ? AND date BETWEEN ? AND ? AND description <> ''
+     UNION ALL SELECT 'saving', id, note FROM savings_entries WHERE user_id = ? AND date BETWEEN ? AND ? AND note <> ''
+     UNION ALL SELECT 'debt', id, note FROM debt_entries WHERE user_id = ? AND date BETWEEN ? AND ? AND note <> ''",
+    [$uid, $from, $to, $uid, $from, $to, $uid, $from, $to]) as $w) {
+    $written[$w['src']][(int) $w['id']] = $w['said'];
+}
 
 $groups = [];
 foreach ($list as $r) {
@@ -212,63 +248,77 @@ page_start(t('Transactions'), 'transactions', [
                     $dayNet += (float) ($r['rp'] ?? $r['delta']);   // rupiah, whatever the account's currency
                 }
             } ?>
-            <div class="list-group">
+            <div class="list-group" data-date="<?= e(fmt_weekday_date($date)) ?>">
                 <div class="list-group__head">
                     <span><?= e(fmt_day($date)) ?><?= $date > $today ? ' · ' . te('scheduled') : '' ?></span>
                     <span><?= $dayNet != 0 ? amount_html($dayNet, 'auto') : '' ?></span>
                 </div>
                 <?php foreach ($items as $r):
+                    $id = (int) $r['ref_id'];
                     $delta = (float) $r['delta'];
                     $cur = account_currency($uid, (int) $r['account_id']);
+                    $account = dn($r['account_name']);
                     $scheduled = $r['date'] > $today;
                     $isTransfer = $r['kind'] === 'transfer_out';
-                    $isFee = $r['src'] === 'tx' && isset($feeTx[(int) $r['ref_id']]);
-                    $fill = null;
-                    $deleteFields = null;
+                    $isFee = $r['src'] === 'tx' && isset($feeTx[$id]);
+                    $facts = ['kind' => $isFee ? t('Transfer fee') : ($isTransfer ? t('Transfer') : ledger_kind_label($r['kind'])), 'account' => $account];
+                    $edit = null;      // what the form is filled with
+                    $change = '';      // or the pencil of a savings or debt entry
+                    $delete = 'id';    // the name its number is sent under; null: it can't go on its own
+                    $more = null;      // [text, icon, address] of what it belongs to
                     if ($isTransfer) {
-                        // the accounts first: they set the currency of the amounts after them (app.js)
-                        $fill = ['transfer_id' => $r['ref_id'], 'kind' => 'transfer', 'account_id' => $r['account_id'],
-                                 'to_account_id' => $r['other_account_id'], 'amount' => -$delta, 'received' => $r['other_amount'] ?? '', 'fee' => $fees[(int) $r['ref_id']] ?? '', 'description' => $r['title'] === 'Transfer' ? '' : $r['title'], 'date' => $r['date']];
-                        $deleteFields = ['transfer_id' => $r['ref_id']];
-                    } elseif ($r['src'] === 'tx' && in_array($r['kind'], ['income', 'expense'], true) && !$isFee) {
-                        $fill = ['id' => $r['ref_id'], 'kind' => $r['kind'], 'account_id' => $r['account_id'], 'amount' => abs($delta),
-                                 'category_id' => $r['category_id'] ?? '', 'description' => (string) ($written[$r['ref_id']] ?? ''), 'date' => $r['date']];
-                        $deleteFields = ['id' => $r['ref_id']];
-                    }
-                    if ($isTransfer) {
+                        $to = dn($r['other_account_name'] ?? '?');
                         $tile = '<span class="icon-tile icon-tile--md is-primary">' . icon('arrows-exchange') . '</span>';
-                        $meta = '<span>' . e(dn($r['account_name']) . ' → ' . dn($r['other_account_name'] ?? '?')) . '</span>';
+                        $meta = '<span>' . e($account . ' → ' . $to) . '</span>';
                         $amountHtml = amount_html(-$delta, 'transfer', false, $cur);
+                        $facts = ['account' => '', 'from' => $account, 'to' => $to, 'fee' => isset($fees[$id]) ? cur_money($fees[$id], $cur) : ''] + $facts;
+                        // the accounts first: they set the currency of the amounts after them (app.js)
+                        $edit = ['transfer_id' => $id, 'kind' => 'transfer', 'account_id' => $r['account_id'],
+                                 'to_account_id' => $r['other_account_id'], 'amount' => -$delta, 'received' => $r['other_amount'] ?? '', 'fee' => $fees[$id] ?? '', 'description' => $r['title'] === 'Transfer' ? '' : $r['title'], 'date' => $r['date']];
+                        $delete = 'transfer_id';
                     } elseif ($r['src'] === 'tx') {
-                        $tile = $r['kind'] === 'adjustment' ? '<span class="icon-tile icon-tile--md is-neutral">' . icon('adjustments') . '</span>'
-                            : icon_tile($r['icon'] ?: 'tag', $r['color'] ?: 'slate');
-                        $meta = '<span>' . e($r['category'] !== null ? dn($r['category']) : t($r['kind'] === 'adjustment' ? 'Adjustment' : 'Uncategorized')) . '</span><span class="sep"></span><span>' . e(dn($r['account_name'])) . '</span>';
-                        $amountHtml = amount_html($delta, $r['kind'] === 'adjustment' ? 'neutral' : $r['kind'], true, $cur);
+                        $isAdjustment = $r['kind'] === 'adjustment';
+                        $category = $r['category'] !== null ? dn($r['category']) : t($isAdjustment ? 'Adjustment' : 'Uncategorized');
+                        $tile = $isAdjustment ? '<span class="icon-tile icon-tile--md is-neutral">' . icon('adjustments') . '</span>' : icon_tile($r['icon'] ?: 'tag', $r['color'] ?: 'slate');
+                        $meta = '<span>' . e($category) . '</span><span class="sep"></span><span>' . e($account) . '</span>' . ($isFee ? '<span class="sep"></span><span>' . te('transfer fee') . '</span>' : '');
+                        $amountHtml = amount_html($delta, $isAdjustment ? 'neutral' : $r['kind'], true, $cur);
+                        if ($isAdjustment) {
+                            $more = [t('Open account'), 'wallet', url('pages/account-detail.php', ['id' => $r['account_id']])];
+                        } else {
+                            $facts['category'] = $category;
+                        }
+                        if ($isFee) {
+                            $more = [t('Open the transfer'), 'arrows-exchange', entry_url(['src' => 'transfer', 'ref_id' => $feeTx[$id]] + $r)];
+                            $delete = null;
+                        } elseif (!$isAdjustment) {
+                            $edit = ['id' => $id, 'kind' => $r['kind'], 'account_id' => $r['account_id'], 'amount' => abs($delta),
+                                     'category_id' => $r['category_id'] ?? '', 'description' => (string) ($written['tx'][$id] ?? ''), 'date' => $r['date']];
+                        }
                     } else {
-                        $tile = $r['src'] === 'saving' ? icon_tile($r['icon'] ?: 'pig-money', $r['color'] ?: 'teal') : '<span class="icon-tile icon-tile--md is-warning">' . icon('file-invoice') . '</span>';
-                        $meta = '<span>' . e(ledger_kind_label($r['kind'])) . '</span><span class="sep"></span><span>' . e(dn($r['account_name'])) . '</span>';
+                        $isGoal = $r['src'] === 'saving';
+                        $tile = $isGoal ? icon_tile($r['icon'] ?: 'pig-money', $r['color'] ?: 'teal') : '<span class="icon-tile icon-tile--md is-warning">' . icon('file-invoice') . '</span>';
+                        $meta = '<span>' . e($facts['kind']) . '</span><span class="sep"></span><span>' . e($account) . '</span>';
                         $amountHtml = amount_html($delta, 'neutral');
-                    } ?>
-                    <div class="list-row<?= $scheduled ? ' is-scheduled' : '' ?>">
+                        $facts['note'] = $written[$r['src']][$id] ?? '';
+                        $more = $isGoal ? [t('Open goal'), $r['icon'] ?: 'pig-money', url('pages/savings.php', ['goal' => $r['goal_id']])]
+                                        : [t('Open record'), 'file-invoice', url('pages/debt-detail.php', ['id' => $r['debt_id']])];
+                        $change = plan_edit_button($r['src'], ['id' => $id, 'account_id' => $r['account_id'], 'amount' => abs($delta), 'date' => $r['date'], 'note' => $facts['note']],
+                            $facts['kind'] . ' · ' . $r['title'], ' tabindex="-1"');
+                        $delete = $isGoal ? 'saving_id' : (str_ends_with($r['kind'], '_principal') ? null : 'debt_entry_id');
+                    }
+                    $facts['added'] = fmt_date($r['created_at']) . ', ' . date('H:i', (int) strtotime($r['created_at'])); ?>
+                    <div class="list-row<?= $scheduled ? ' is-scheduled' : '' ?>" id="<?= entry_id($r) ?>">
+                        <button type="button" class="list-row__open" data-facts='<?= attr_json(array_filter($facts)) ?>' aria-label="<?= te('Details of {what}', ['what' => dn($r['title'])]) ?>"></button>
                         <?= $tile ?>
                         <div class="list-row__main">
                             <span class="list-row__title"><?= e(dn($r['title'])) ?></span>
-                            <span class="list-row__meta"><?= $meta ?><?= $isFee ? '<span class="sep"></span><span>' . te('transfer fee') . '</span>' : '' ?></span>
+                            <span class="list-row__meta"><?= $meta ?></span>
                         </div>
                         <div class="list-row__actions">
-                            <?php if ($fill): ?>
-                                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-open="tx-modal" data-title="<?= te($isTransfer ? 'Edit transfer' : 'Edit transaction') ?>" data-fill='<?= attr_json($fill) ?>' aria-label="<?= te('Edit') ?>"><?= icon('pencil') ?></button>
-                                <form method="post" class="inline-form" data-confirm="<?= te($isTransfer ? 'Delete this transfer? Balances will be recalculated.' : 'Delete this transaction? Balances will be recalculated.') ?>">
-                                    <?= csrf_field() ?>
-                                    <input type="hidden" name="action" value="delete">
-                                    <?php foreach ($deleteFields as $k => $v): ?><input type="hidden" name="<?= e($k) ?>" value="<?= (int) $v ?>"><?php endforeach; ?>
-                                    <button type="submit" class="btn btn-danger-ghost btn-icon btn-sm" aria-label="<?= te('Delete') ?>"><?= icon('trash') ?></button>
-                                </form>
-                            <?php elseif ($r['src'] === 'saving'): ?>
-                                <a class="btn btn-ghost btn-sm" href="<?= url('pages/savings.php', ['goal' => $r['goal_id']]) ?>"><?= te('Open goal') ?></a>
-                            <?php elseif ($r['src'] === 'debt'): ?>
-                                <a class="btn btn-ghost btn-sm" href="<?= url('pages/debt-detail.php', ['id' => $r['debt_id']]) ?>"><?= te('Open') ?></a>
-                            <?php endif; ?>
+                            <?php if ($more): ?><a href="<?= e($more[2]) ?>" hidden><?= icon($more[1]) ?> <?= e($more[0]) ?></a><?php endif; ?>
+                            <?php if ($edit): ?><button type="button" class="btn btn-ghost btn-icon btn-sm" tabindex="-1" data-open="tx-modal" data-title="<?= te($isTransfer ? 'Edit transfer' : 'Edit transaction') ?>" data-fill='<?= attr_json($edit) ?>' aria-label="<?= te('Edit') ?>"><?= icon('pencil') ?></button><?php endif; ?><?= $change ?>
+
+                            <?php if ($delete): ?><button type="submit" class="btn btn-danger-ghost btn-icon btn-sm" tabindex="-1" form="entry-delete" name="<?= $delete ?>" value="<?= $id ?>" data-confirm="<?= te($isTransfer ? 'Delete this transfer? Balances will be recalculated.' : ($edit ? 'Delete this transaction? Balances will be recalculated.' : 'Delete this entry? The account balance will be recalculated.')) ?>" aria-label="<?= te('Delete') ?>"><?= icon('trash') ?></button><?php endif; ?>
                         </div>
                         <div class="list-row__end">
                             <?= $amountHtml ?><?= amount_note_html($uid, $r) ?>
@@ -280,5 +330,29 @@ page_start(t('Transactions'), 'transactions', [
         <?php endforeach; ?>
         </div>
     <?php endif; ?>
+</div>
+
+<?php render_plan_modal($uid); ?>
+<form method="post" id="entry-delete"><?= csrf_field() ?><input type="hidden" name="action" value="delete"></form>
+<?php /* One entry in full. app.js fills it in from the row that was clicked; at the bottom come the row's own buttons. */ ?>
+<div class="modal" id="entry-detail" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden>
+    <div class="modal__dialog modal__dialog--sm detail">
+        <button type="button" class="btn btn-ghost btn-icon btn-sm detail__close" data-close aria-label="<?= te('Close') ?>"><?= icon('x') ?></button>
+        <div class="modal__body">
+            <div>
+                <span class="detail__tile"></span>
+                <h2 class="detail__title" id="entry-title"></h2>
+                <span class="stat__value detail__amount"></span>
+                <span class="amount-note num"></span>
+                <div class="detail__badges"><span class="badge" data-fact="kind"></span><span class="badge badge-neutral" data-when-scheduled><?= icon('clock') ?> <?= te('Scheduled') ?></span></div>
+            </div>
+            <dl class="figures">
+                <?php foreach (['category' => 'Category', 'account' => 'Account', 'from' => 'From account', 'to' => 'To account', 'fee' => 'Transfer fee', 'date' => 'Date', 'note' => 'Note', 'added' => 'Written down'] as $fact => $label): ?>
+                    <div data-fact="<?= $fact ?>"><dt><?= te($label) ?></dt><dd></dd></div>
+                <?php endforeach; ?>
+            </dl>
+        </div>
+        <div class="modal__foot"></div>
+    </div>
 </div>
 <?php page_end(); ?>
