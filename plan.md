@@ -36,6 +36,7 @@ jalan di laptop. Mulai 29 November 2026 aplikasinya dirancang ulang memakai AI c
 | 1.8 | 23 Des | Isian tidak pernah hilang | Tetap tersimpan, tepat sekali, saat sinyal putus atau server mati | Selesai |
 | 1.9 | 24 Des | Tampilan lebih segar di semua halaman | Semua angka sama persis dengan versi 1.8, dan tidak ada halaman yang bergeser ke samping | Selesai |
 | 1.9.1 | 24 Des | Klik catatan untuk melihat detailnya; saldo tidak bisa minus | Semua cara yang membuat saldo minus ditolak, termasuk lewat AI | Selesai |
+| 1.10 | 24 Des | Halaman berubah di tempat tanpa dimuat ulang, catatan dari HP atau AI muncul sendiri, menu samping bisa dilipat | Hasilnya sama persis dengan halaman yang dimuat ulang | Selesai |
 
 ## Berikutnya
 

@@ -26,6 +26,8 @@ PostgreSQL di Supabase, online di Render. Susunan foldernya ada di `README.md`, 
 - Setiap form memakai token CSRF. Penyimpanannya dibungkus `save_once()` supaya tidak pernah tersimpan dua
   kali, dan hasilnya disampaikan lewat `flash()`. Yang memindahkan uang memakai `save_money()`: tidak ada akun yang
   boleh berakhir di bawah nol.
+- Halaman berubah di tempat tanpa dimuat ulang (`assets/js/live.js`). Kartu atau baris berulang yang tidak punya id diberi
+  `data-key`, grafik dibuat dengan `chart_html()`, dan yang menyimpan data di luar form memanggil `mark_changed()`.
 - Teks baru ditulis dalam bahasa Inggris lewat `t()` atau `te()`, terjemahannya di `app/lang/id/`.
 - Tabel baru dibuat lewat `auto_table_create()`, dengan Row Level Security di Supabase.
 

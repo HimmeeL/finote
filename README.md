@@ -428,6 +428,23 @@ said what happened; `app/forms.php` is the server's half. Without JavaScript the
   but not read there), only with *Keep me signed in*, and the sign-in page deletes them.
 - Not covered: the browser's data being cleared, and a device that never gets a connection again.
 
+## The page changes in place
+
+After something is saved, changed or deleted, the page is not loaded again: `assets/js/live.js` asks the server for the
+same page once more and changes only what is different in it. How far it is scrolled, what is typed and a dialog that is
+open stay as they are. Pages and handlers are written as always; whatever a page shows is followed.
+
+- **From elsewhere.** What is saved on another device, in another tab or by an AI app appears by itself within a few
+  seconds. An open page asks `changes.php` whether anything has changed (no session, no cookie, one row in `form_keys`):
+  every 5 seconds, every 20 after 15 minutes without a movement, and not at all while nobody looks at it or after two
+  hours, so the free server can still sleep.
+- **`redirect()` marks the account as changed** after every form. Code that writes in another way calls `mark_changed()`,
+  as `app/mcp.php` does.
+- **Loaded as usual** when it has to be: another page, account or language, or a new version of Finote. Never while
+  something is typed or a dialog is open.
+- A card or row that is repeated and has no id or address of its own needs a `data-key`. A chart is a `chart_html()`. A
+  script that draws something into the page does it again on `page:renewed`.
+
 ## Phone app (Android, iPhone)
 
 The website installs as an app: its own icon, full screen, no app store, and always the newest version.
@@ -489,6 +506,7 @@ in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
+| 1.10.0  | 24 Dec 2026 | Nothing is loaded again after saving, changing or deleting: figures, lists and charts change in place, and the page stays where it was. What is saved on another device, in another tab or by an AI app appears by itself within a few seconds. The side menu folds to its icons and opens again, and stays the way it was left |
 | 1.9.1   | 24 Dec 2026 | Press an entry in *Transactions* and its details open, with *Edit* and *Delete* below (deposits, withdrawals, loans and payments can be edited now as well); what the Dashboard and Reports show leads to that entry or goal; no account can end up below zero, neither on the pages nor through an AI app, and the message offers to put the balance right; a first step for somebody who has just signed up; the drawings keep moving by themselves |
 | 1.9.0   | 24 Dec 2026 | A fresher look on every page, with the same figures as before: blue for what there is (balance, net worth, forecast); small drawings beside the figures (the last days of an account, the last six months, the days left, shares); debts as cards; a whole card can be pressed, and an empty place at the end of a list offers to add one; a livelier front page. Text is easier to read in light and dark mode, sign-up fits on a laptop without scrolling, and a report always prints in the light look and without an empty page |
 | 1.8.0   | 23 Dec 2026 | Nothing typed gets lost: a form keeps what is in it until it is saved, whatever happens (signed out, no signal, server asleep, page closed), waiting entries are saved by themselves and never twice, and an expense or income can be written down without a connection; a new version of Finote signs nobody out any more |
