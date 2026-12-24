@@ -98,4 +98,4 @@ auth_start(t('Sign in'), ['google_font' => $google]);
             <?php endif; ?>
         </form>
         <p class="auth__switch"><?= te('New to Finote?') ?> <a class="fw-700" href="<?= url('auth/signup.php') ?>"><?= te('Create an account') ?></a></p>
-<?php auth_end(); ?>
+<?php auth_end(true, true); ?>

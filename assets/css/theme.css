@@ -376,6 +376,21 @@ article .callout { background: rgba(255, 255, 255, .7); }
 @keyframes streams-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .auth__panel { border-radius: 2rem; background: rgba(255, 255, 255, .7); border-color: rgba(255, 255, 255, .95); box-shadow: 0 2.5rem 5rem -3.125rem rgba(15, 70, 48, .6); }
 .auth__title { font-size: 1.875rem; letter-spacing: var(--tight); }
+.auth__legal { max-width: 25.5rem; color: var(--text-2); text-align: center; text-wrap: balance; }   /* what people agree to */
+/* On a phone the four sign-up fields, and on a low screen signing in as well, stand closer together: nothing to scroll where it can fit. */
+@media (max-width: 45em) {
+    .auth:has(#fullname) { gap: .75rem; }
+    .auth__panel:has(#fullname) { gap: 1rem; padding-block: 1.25rem; }
+    .auth__panel:has(#fullname) .form { gap: .75rem; }
+    .auth__panel:has(#fullname) .input { height: 2.75rem; }
+}
+@media (max-width: 45em) and (max-height: 47em) {
+    .auth { gap: .75rem; }
+    .auth__panel { gap: 1rem; padding-block: 1.25rem; }
+    .auth__panel .form { gap: .75rem; }
+    .auth__title { font-size: 1.5rem; }
+    .auth .input { height: 2.75rem; }
+}
 /* A wide but low window (a laptop): the four sign-up fields stand in two columns, so there is nothing to scroll. */
 @media (min-width: 45.0625em) and (max-height: 59.5em) {
     .auth__panel:has(#fullname) { max-width: 40rem; }
@@ -1192,14 +1207,14 @@ body:has(.modal:not([hidden], #confirm-modal)) #confirm-modal { background: colo
 .lang-switch { display: inline-flex; align-items: center; gap: .125rem; padding: .1875rem; flex: none; border-radius: 999px; background: rgba(255, 255, 255, .72); border: 1px solid var(--border); }
 .lang-switch a { min-width: 2.25rem; height: 1.75rem; padding: 0 .625rem; display: inline-grid; place-items: center; border-radius: 999px; color: var(--text-2); font-size: .75rem; font-weight: 800; letter-spacing: .05em; line-height: 1; text-decoration: none; transition: background .15s, color .15s; -webkit-tap-highlight-color: transparent; }
 .lang-switch a:hover { color: var(--text); background: rgba(30, 127, 92, .08); }
-.lang-switch a.is-active, .lang-switch a.is-active:hover { background: var(--g-brand); color: #fff; box-shadow: 0 .5rem 1rem -.625rem rgba(15, 92, 67, .9); }
+.lang-switch a.is-active, .lang-switch a.is-active:hover { background: linear-gradient(115deg, #0F5C43, #167A59); color: #fff; box-shadow: 0 .5rem 1rem -.625rem rgba(15, 92, 67, .9); }
 .lang-switch a:focus-visible { outline: none; box-shadow: var(--ring); }
 
 .auth { position: relative; }
 .auth__lang { position: absolute; top: 1.125rem; right: 1.125rem; z-index: 2; }
 .auth__lang .lang-switch { box-shadow: 0 .625rem 1.5rem -1.125rem rgba(15, 70, 48, .5); }
 @media (max-width: 45em) { .auth__lang .lang-switch a { min-width: 2.75rem; height: 2.25rem; } }
-@media (max-width: 22em) {   /* the logo and the switch side by side, instead of one over the other */
+@media (max-width: 24em) {   /* the logo and the switch side by side, instead of one over the other */
     .auth { justify-content: flex-start; }
     .auth .brand { align-self: flex-start; }
 }

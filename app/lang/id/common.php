@@ -30,6 +30,7 @@ return [
     'Activity' => 'Aktivitas',
     'Menu' => 'Menu',
     'Privacy' => 'Privasi',
+    'By continuing you agree that Finote stores what you record.' => 'Dengan melanjutkan, kamu setuju Finote menyimpan yang kamu catat.',
     'Good morning' => 'Selamat pagi',
     'Good afternoon' => 'Selamat siang',
     'Good evening' => 'Selamat sore',

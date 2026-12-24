@@ -377,12 +377,13 @@ function auth_start(string $title, array $opts = []): void
     <?php
 }
 
-function auth_end(bool $privacyLink = true): void
+/** $agree: here people sign in or make an account, so they read what they agree to. */
+function auth_end(bool $privacyLink = true, bool $agree = false): void
 {
     ?>
     </section>
     <?php if ($privacyLink): ?>
-    <p class="auth__legal"><a href="<?= url('privacy.php') ?>"><?= te('Privacy') ?></a></p>
+    <p class="auth__legal"><?= $agree ? te('By continuing you agree that Finote stores what you record.') . ' ' : '' ?><a href="<?= url('privacy.php') ?>"><?= te('Privacy') ?></a></p>
     <?php endif; ?>
 </main>
     <?php render_shared_overlays(); ?>

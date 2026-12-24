@@ -116,4 +116,4 @@ auth_start(t('Create account'), ['google_font' => $google]);
         </form>
 
         <p class="auth__switch"><?= te('Already have an account?') ?> <a class="fw-700" href="<?= url('auth/login.php') ?>"><?= te('Sign in') ?></a></p>
-<?php auth_end(); ?>
+<?php auth_end(true, true); ?>

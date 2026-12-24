@@ -1495,6 +1495,9 @@ function initials(string $name): string
 function greeting(): string
 {
     $h = (int) date('G');
+    if (lang() === 'en') {   // English has no greeting for the night: "good night" says goodbye
+        return $h < 12 ? 'Good morning' : ($h < 18 ? 'Good afternoon' : 'Good evening');
+    }
     return t($h < 11 ? 'Good morning' : ($h < 15 ? 'Good afternoon' : ($h < 19 ? 'Good evening' : 'Good night')));
 }
 
