@@ -23,6 +23,8 @@ return [
     'Sign out of Finote?' => 'Keluar dari Finote?',
     'Sign out' => 'Keluar',
     'Open menu' => 'Buka menu',
+    'Collapse menu' => 'Kecilkan menu',
+    'Expand menu' => 'Lebarkan menu',
     'Quick menu' => 'Menu cepat',
     'Home' => 'Beranda',
     'Activity' => 'Aktivitas',

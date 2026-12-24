@@ -97,6 +97,12 @@ function brand_html(string $href, string $class = 'brand'): string
         . '<span class="brand__name">Fi<b>note</b></span></a>';
 }
 
+/** Is the menu folded to its icons? A choice of this browser: cookie finote_menu, written by assets/js/app.js ("Folding the menu"). */
+function menu_folded(): bool
+{
+    return ($_COOKIE['finote_menu'] ?? '') === 'folded';
+}
+
 /** Open an app page (sidebar + topbar). opts: subtitle, actions (raw HTML), styles, no_fab */
 function page_start(string $title, string $active = '', array $opts = []): void
 {
@@ -106,12 +112,19 @@ function page_start(string $title, string $active = '', array $opts = []): void
     $overdue = $user ? (int) scalar("SELECT COUNT(*) FROM debts WHERE user_id = ? AND status = 'active' AND due_date < ?", [$user['id'], today()]) : 0;
     $tips = money_tips();
     $tip = $tips[(int) date('z') % count($tips)];
+    $folded = menu_folded();
+    if ($folded && !headers_sent()) {   // again a year from now (Safari forgets a cookie written by a script after a week)
+        setcookie('finote_menu', 'folded', ['expires' => time() + 365 * 86400, 'path' => '/', 'secure' => is_https(), 'samesite' => 'Lax']);
+    }
     html_head($title, $opts + ['theme' => $user['theme'] ?? 'light', 'app' => true]);
     ?>
-<body class="app-body">
+<body class="app-body<?= $folded ? ' is-folded' : '' ?>">
 <div class="app">
     <aside class="sidebar" id="sidebar" aria-label="<?= te('Main navigation') ?>">
-        <?= brand_html(url('pages/dashboard.php')) ?>
+        <div class="sidebar__head">
+            <?= brand_html(url('pages/dashboard.php')) ?>
+            <button type="button" class="sidebar__fold" data-fold="<?= attr_json([t('Collapse menu'), t('Expand menu')]) ?>" aria-controls="sidebar" aria-expanded="<?= $folded ? 'false' : 'true' ?>" aria-label="<?= $folded ? te('Expand menu') : te('Collapse menu') ?>"><i class="ti ti-layout-sidebar-left-<?= $folded ? 'expand' : 'collapse' ?>" aria-hidden="true"></i></button>
+        </div>
         <nav class="nav">
             <?php foreach (nav_items() as $group => $items): ?>
                 <span class="nav__label"><?= e($group) ?></span>

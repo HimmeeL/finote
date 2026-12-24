@@ -183,6 +183,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .avatar--lg { width: 4.5rem; height: 4.5rem; font-size: 1.5rem; }
 
 .sidebar-scrim { display: none; }
+.sidebar__head { position: relative; display: flex; }
+.sidebar__fold { display: none; }   /* computers only: theme.css, "The menu folded to its icons" */
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar {

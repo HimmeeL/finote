@@ -556,6 +556,67 @@
     }));
     $$('[data-sidebar-close]').forEach((b) => b.addEventListener('click', closeSidebar));
 
+    // ---- Folding the menu (computers) ------------------------------------------
+    // The button beside the logo folds the menu to its icons and opens it again. This browser remembers it in
+    // the cookie finote_menu, so that the server draws the next page the same way from the start. Beside a
+    // folded menu a small label says what the icon under the mouse (or the keyboard) stands for.
+    (function foldMenu() {
+        const button = $('[data-fold]');
+        const main = $('.main');
+        if (!button || !sidebar || !main) return;
+        const words = JSON.parse(button.dataset.fold);   // [to collapse it, to expand it]
+        const wide = window.matchMedia('(min-width: 64.0625em)');
+        const folded = () => document.body.classList.contains('is-folded');
+        const word = document.createElement('div');
+        word.className = 'menu-word';
+        word.setAttribute('aria-hidden', 'true');   // (the links have their names)
+        word.hidden = true;
+        document.body.append(word);
+        const hush = () => { word.hidden = true; };
+
+        let gliding = [];
+        function fold(on, glide) {
+            hush();
+            const was = [sidebar.getBoundingClientRect().width, main.getBoundingClientRect().left];
+            gliding.forEach((a) => a.cancel());
+            document.body.classList.toggle('is-folded', on);
+            button.setAttribute('aria-expanded', String(!on));
+            button.setAttribute('aria-label', words[on ? 1 : 0]);
+            $('.ti', button).className = 'ti ti-layout-sidebar-left-' + (on ? 'expand' : 'collapse');
+            if (!glide || CALM) return;
+            // The page is laid out once, for its new width. Then it slides over while the menu's edge moves along.
+            const now = [sidebar.getBoundingClientRect().width, main.getBoundingClientRect().left];
+            const how = { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' };
+            gliding = [
+                sidebar.animate([{ width: was[0] + 'px', marginRight: now[0] - was[0] + 'px' }, { width: now[0] + 'px', marginRight: '0px' }], how),
+                main.animate([{ transform: 'translateX(' + (was[1] - now[1]) + 'px)' }, { transform: 'none' }], how),
+            ];
+        }
+        function choose(on) {
+            document.cookie = 'finote_menu=' + (on ? 'folded; max-age=31536000' : '; max-age=0') + '; path=/; samesite=lax' + (location.protocol === 'https:' ? '; secure' : '');
+            fold(on, true);
+        }
+        button.addEventListener('click', () => choose(!folded()));
+        $('.user-card', sidebar)?.addEventListener('click', () => { if (wide.matches && folded()) choose(false); });
+        window.addEventListener('pageshow', (e) => { if (e.persisted) fold(/(^|;\s*)finote_menu=folded/.test(document.cookie), false); });   // "back" to a page as it was
+
+        const say = (el) => {
+            const text = !el || !wide.matches ? '' : el === button ? button.getAttribute('aria-label')
+                : folded() ? ($('strong', el) || $(':scope > span:not(.nav__badge)', el))?.textContent.trim() : '';
+            if (!text) { hush(); return; }
+            const at = el.getBoundingClientRect();
+            word.textContent = text;
+            word.style.top = at.top + at.height / 2 + 'px';
+            word.style.left = 'calc(' + sidebar.getBoundingClientRect().right + 'px + .5rem)';
+            word.hidden = false;
+        };
+        const named = '.nav__item, .user-card, [data-fold]';
+        sidebar.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') say(e.target.closest(named)); });
+        sidebar.addEventListener('pointerleave', hush);
+        sidebar.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) say(e.target.closest(named)); });
+        ['focusout', 'pointerdown', 'scroll'].forEach((what) => sidebar.addEventListener(what, hush, { passive: true }));
+    })();
+
     // ---- Topbar shadow on scroll ---------------------------------------------
     const topbar = $('.topbar');
     if (topbar) {

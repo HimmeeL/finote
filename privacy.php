@@ -10,7 +10,7 @@ auth_start(t('Privacy policy'), ['wide' => true]);
 ?>
         <div>
             <h1 class="auth__title"><?= te('Privacy policy') ?></h1>
-            <p class="auth__sub"><?= te('Last updated {date}', ['date' => '23 ' . month_name(12) . ' 2026']) ?></p>
+            <p class="auth__sub"><?= te('Last updated {date}', ['date' => '24 ' . month_name(12) . ' 2026']) ?></p>
         </div>
 
 <?php if (lang() === 'id'): ?>
@@ -47,8 +47,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             <p>Dua cookie menjaga kamu tetap masuk: satu untuk kunjungan ini, dan satu lagi supaya kamu tidak harus masuk
                 ulang saat server Finote dimulai ulang. Keduanya hilang saat browser ditutup, kecuali kalau kamu mencentang
                 “Tetap masuk”: cookie yang kedua lalu membuatmu tetap masuk sampai kamu keluar. Finote hanya menyimpan
-                hash-nya. Cookie ketiga mengingat bahasa yang kamu pilih, kalau kamu memilihnya. Tidak ada cookie iklan
-                atau pelacakan.</p>
+                hash-nya. Cookie ketiga mengingat bahasa yang kamu pilih, dan cookie keempat bahwa menu di samping kamu
+                kecilkan; keduanya hanya ada kalau kamu melakukannya. Tidak ada cookie iklan atau pelacakan.</p>
 
             <h2>Yang ada di perangkatmu</h2>
             <p>Finote sebagai aplikasi di HP atau komputer adalah website yang sama di jendelanya sendiri. Yang tersimpan
@@ -113,7 +113,8 @@ auth_start(t('Privacy policy'), ['wide' => true]);
             <p>Two cookies keep you signed in: one for this visit, and one so that you don't have to sign in again when
                 Finote's server restarts. Both go when you close the browser, unless you tick “Keep me signed in”: the
                 second one then keeps you signed in until you sign out. Finote stores only a hash of it. A third one
-                remembers the language you picked, if you pick one. There are no advertising or tracking cookies.</p>
+                remembers the language you picked, and a fourth that you collapsed the menu at the side; both are there
+                only if you did. There are no advertising or tracking cookies.</p>
 
             <h2>What is on your device</h2>
             <p>Finote as an app on your phone or computer is the same website in a window of its own. Your device keeps
