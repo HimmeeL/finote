@@ -391,6 +391,10 @@ article .callout { background: rgba(255, 255, 255, .7); }
     .auth__title { font-size: 1.5rem; }
     .auth .input { height: 2.75rem; }
 }
+@media (max-width: 45em) and (max-height: 41em) {   /* the shortest phones: signing in still fits */
+    .auth { gap: .5rem; padding-block: .625rem; }
+    .auth__panel { gap: .75rem; padding-block: 1rem; }
+}
 /* A wide but low window (a laptop): the four sign-up fields stand in two columns, so there is nothing to scroll. */
 @media (min-width: 45.0625em) and (max-height: 59.5em) {
     .auth__panel:has(#fullname) { max-width: 40rem; }
