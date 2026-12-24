@@ -69,6 +69,7 @@ if ($s('grant_type') === 'authorization_code') {
     if ($done !== 1) {
         ai_oauth_error(400, 'invalid_grant', 'The code was already used.');
     }
+    mark_changed((int) $g['user_id']);   // Settings -> AI, open in another tab, shows it by itself (app/forms.php)
     ai_json(200, ai_token_response($access, $refresh));
 }
 

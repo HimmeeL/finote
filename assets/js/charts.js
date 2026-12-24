@@ -1,11 +1,10 @@
 /* =============================================================================
-   Finote chart defaults (Chart.js 4). Loaded only on pages that call
-   page_end(['charts' => true]).
+   Finote's charts (Chart.js 4). Loaded only on pages that call page_end(['charts' => true]).
 
-   Finote.charts.colors()      -> current theme colors read from CSS tokens
-   Finote.charts.bar(el, cfg)  -> income vs expense style bar chart
-   Finote.charts.doughnut(el, labels, values, colors)
-   Finote.charts.line(el, cfg)
+   A chart is a <canvas data-chart='{"type": "line" | "bar" | "doughnut", ...}'>, see chart_html() in
+   app/visuals.php; what else each type takes stands at line(), bar() and doughnut() below. When the page
+   changes in place (live.js) and other figures stand there, the chart moves on to them.
+   Finote.charts.redraw(): all of them again, in the colours of now.
    ============================================================================= */
 (function () {
     'use strict';
@@ -67,18 +66,10 @@
         };
     }
 
-    function make(el, build) {
-        const canvas = typeof el === 'string' ? document.getElementById(el) : el;
-        if (!canvas) return null;
-        const entry = { canvas, build, chart: null };
-        entry.chart = new Chart(canvas, build(colors(), unit()));
-        registry.push(entry);
-        return entry.chart;
-    }
-
+    // Each of these returns what Chart.js needs, for the colours c and the layout unit u of now.
     /** cfg: { labels, datasets: [{label, data, color: 'income'|'expense'|'primary'|hex}] , stacked } */
-    function bar(el, cfg) {
-        return make(el, (c, u) => ({
+    function bar(cfg) {
+        return (c, u) => ({
             type: 'bar',
             data: {
                 labels: cfg.labels,
@@ -96,13 +87,14 @@
                 },
                 plugins: { tooltip: { callbacks: { label: rpLabel } } },
             },
-        }));
+        });
     }
 
-    function doughnut(el, labels, values, colorList) {
-        return make(el, (c, u) => ({
+    /** cfg: { labels, data, colors } */
+    function doughnut(cfg) {
+        return (c, u) => ({
             type: 'doughnut',
-            data: { labels, datasets: [{ data: values, backgroundColor: colorList, borderWidth: 0, spacing: 4 * u, borderRadius: 8 * u, hoverOffset: 6 * u }] },
+            data: { labels: cfg.labels, datasets: [{ data: cfg.data, backgroundColor: cfg.colors, borderWidth: 0, spacing: 4 * u, borderRadius: 8 * u, hoverOffset: 6 * u }] },
             options: {
                 cutout: '72%',
                 plugins: {
@@ -116,7 +108,7 @@
                     },
                 },
             },
-        }));
+        });
     }
 
     /** Axis limits for a line that moves around a big number: near its lowest value instead of at zero, but
@@ -155,9 +147,9 @@
     /** cfg: { labels, datasets: [{label, data, color, fill, dashed}], cur, titles, notes, fit }
         titles, notes: the tooltip's title and extra line for each point.
         fit: for one total over time: axis around the values (fitted), the last point marked with its value. */
-    function line(el, cfg) {
+    function line(cfg) {
         const foreign = cfg.cur && cfg.cur !== 'IDR';
-        return make(el, (c, u) => ({
+        return (c, u) => ({
             type: 'line',
             plugins: cfg.fit ? [endLabel] : [],
             data: {
@@ -191,7 +183,30 @@
                     ...(cfg.notes ? { footer: (items) => cfg.notes[items[0].dataIndex] } : {}),
                 } } },
             },
-        }));
+        });
+    }
+
+    /** Draws what stands in the page now: new charts, those with other figures (they move there), and none for a canvas that is gone. */
+    function sync() {
+        registry.filter((r) => !r.canvas.isConnected).forEach((r) => { r.chart.destroy(); registry.splice(registry.indexOf(r), 1); });
+        document.querySelectorAll('canvas[data-chart]').forEach((canvas) => {
+            const said = canvas.dataset.chart;
+            let r = registry.find((x) => x.canvas === canvas);
+            if (r?.said === said) return;
+            const cfg = JSON.parse(said), build = { bar, line, doughnut }[cfg.type](cfg), next = build(colors(), unit());
+            const had = r?.chart;
+            if (!r) registry.push(r = { canvas });
+            Object.assign(r, { said, build });
+            if (had && had.config.type === next.type && had.data.datasets.length === next.data.datasets.length) {
+                had.data.labels = next.data.labels;
+                next.data.datasets.forEach((d, i) => Object.assign(had.data.datasets[i], d));
+                had.options = next.options;
+                had.update();
+            } else {
+                had?.destroy();
+                r.chart = new Chart(canvas, next);
+            }
+        });
     }
 
     /** Every chart again with the colours and the text size of now, all at once (without growing in). */
@@ -211,6 +226,7 @@
         waiting = setTimeout(() => { if (Math.abs(unit() - drawnAt) >= 0.01) redraw(); }, 200);
     });
 
-    window.Finote = window.Finote || {};
-    window.Finote.charts = { colors, bar, doughnut, line, redraw };
+    sync();
+    document.addEventListener('page:renewed', (e) => { sync(); if (e.detail.theme) redraw(); });
+    window.Finote.charts = { redraw };
 })();

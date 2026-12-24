@@ -809,7 +809,9 @@ function mcp_entries_by_ref(int $uid, array $txIds, array $trIds): array
 function mcp_write(int $uid, callable $write, bool $removes = false)
 {
     try {
-        return db_transaction(static fn () => within_balances($uid, $write, $removes));
+        $done = db_transaction(static fn () => within_balances($uid, $write, $removes));
+        mark_changed($uid);   // the pages that are open show it by themselves (app/forms.php)
+        return $done;
     } catch (EntryRefused $e) {
         throw new McpInputError('Nothing was saved. ' . $e->getMessage()
             . ' Tell the user this and ask what is missing. Do not make up an income to get past it.');

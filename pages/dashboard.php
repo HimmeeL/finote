@@ -55,6 +55,13 @@ $topAccounts = array_reverse(array_slice($topAccounts, 0, 3));
 $front = end($topAccounts) ?: null;   // the card on top of the others also shows its last 30 days
 $frontDays = $front && $front['id'] ? spark_line(account_days($uid, (int) $front['id'], (float) $front['balance'], 30)) : '';
 
+// The extra line in the tooltip of each month's net worth
+$worthNotes = [];
+foreach ($worth as $i => $p) {
+    $step = $i ? $p['net'] - $worth[$i - 1]['net'] : 0;
+    $worthNotes[] = $i ? t($step >= 0 ? '{amount} more than a month earlier' : '{amount} less than a month earlier', ['amount' => money_short(abs($step))]) : '';
+}
+
 // The balance rolls on from what it was when this page last showed it (app.js).
 $rollFrom = (float) ($_SESSION['shown_balance'][$uid] ?? 0);
 $_SESSION['shown_balance'] = [$uid => round($nw['money'])];
@@ -163,7 +170,9 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
         </div>
         <div class="card__body">
             <?php if (count($worth) > 1): ?>
-                <div class="chart-box"><canvas id="chart-worth" role="img" aria-label="<?= te('Net worth by month') ?>"></canvas></div>
+                <div class="chart-box"><?= chart_html('chart-worth', t('Net worth by month'), ['type' => 'line', 'fit' => true, 'labels' => array_column($worth, 'label'),
+                    'titles' => array_map(fmt_date(...), array_column($worth, 'date')), 'notes' => $worthNotes,
+                    'datasets' => [['label' => t('Net worth'), 'data' => array_map(round(...), array_column($worth, 'net')), 'color' => 'balance', 'fill' => true]]]) ?></div>
                 <table class="sr-only"><tbody><?php foreach ($worth as $p): ?><tr><th scope="row"><?= e(fmt_date($p['date'])) ?></th><td><?= e(money($p['net'])) ?></td></tr><?php endforeach; ?></tbody></table>
             <?php else: ?>
                 <?= empty_state('chart-line', t('Your line starts this month'), t('Every month adds a point: what you have, minus what you owe.')) ?>
@@ -183,7 +192,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
             <?= split_bar(array_map(fn($p) => [$p['color'], $p['total']], array_values($places))) ?>
             <?php foreach ($places as $p):
                 $share = $whole > 0 ? $p['total'] / $whole * 100 : 0; ?>
-                <a class="row dash-places__row" href="<?= url('pages/accounts.php') ?>">
+                <a class="row dash-places__row" data-key="<?= e($p['label']) ?>" href="<?= url('pages/accounts.php') ?>">
                     <?= icon_tile($p['icon'], $p['color'], 'sm') ?>
                     <div class="grow row-between wrap" style="row-gap:0">
                         <span class="truncate"><strong><?= e($p['label']) ?></strong><?php if ($share > 0): ?> <span class="text-xs text-3"><?= $share < 1 ? '&lt;1%' : e(pct($share)) ?></span><?php endif; ?></span>
@@ -274,7 +283,9 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
             </div>
             <span class="legend"><span><i class="key key--income"></i><?= te('Income') ?></span><span><i class="key key--expense"></i><?= te('Spending') ?></span></span>
         </div>
-        <div class="card__body"><div class="chart-box"><canvas id="chart-flow" aria-label="<?= te('Income and spending for the last six months') ?>" role="img"></canvas></div></div>
+        <div class="card__body"><div class="chart-box"><?= chart_html('chart-flow', t('Income and spending for the last six months'), ['type' => 'bar', 'labels' => array_column($series, 'label'), 'datasets' => [
+            ['label' => t('Income'), 'data' => array_column($series, 'income'), 'color' => 'income'],
+            ['label' => t('Spending'), 'data' => array_column($series, 'expense'), 'color' => 'expense']]]) ?></div></div>
     </div>
     <div class="card dash-budgets">
         <div class="card__head">
@@ -291,7 +302,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                 </div>
                 <?php usort($budgets, fn($a, $b) => $b['pct'] <=> $a['pct']);
                 foreach (array_slice($budgets, 0, 4) as $b): ?>
-                    <a class="row row-link" href="<?= url('pages/budgets.php') ?>">
+                    <a class="row row-link" data-key="b<?= (int) $b['id'] ?>" href="<?= url('pages/budgets.php') ?>">
                         <?= icon_tile($b['icon'], $b['color'], 'sm') ?>
                         <div class="grow stack-sm" style="gap:.25rem">
                             <div class="row-between text-sm"><strong class="truncate"><?= e(dn($b['name'])) ?></strong><span class="text-xs fw-700 <?= $b['state'] === 'over' ? 'text-expense' : ($b['state'] === 'warning' ? 'text-warning' : 'text-3') ?>"><?= e(pct($b['pct'])) ?></span></div>
@@ -410,16 +421,4 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
     </div>
 </div>
 
-<?php
-$worthNotes = [];
-foreach ($worth as $i => $p) {
-    $step = $i ? $p['net'] - $worth[$i - 1]['net'] : 0;
-    $worthNotes[] = $i ? t($step >= 0 ? '{amount} more than a month earlier' : '{amount} less than a month earlier', ['amount' => money_short(abs($step))]) : '';
-}
-page_end(['charts' => true, 'inline' => '
-Finote.charts.line("chart-worth", { fit: true, labels: ' . js_json(array_column($worth, 'label')) . ',
-    titles: ' . js_json(array_map(fmt_date(...), array_column($worth, 'date'))) . ', notes: ' . js_json($worthNotes) . ',
-    datasets: [{ label: ' . js_json(t('Net worth')) . ', data: ' . js_json(array_map(round(...), array_column($worth, 'net'))) . ', color: "balance", fill: true }] });
-Finote.charts.bar("chart-flow", { labels: ' . js_json(array_column($series, 'label')) . ', datasets: [
-    { label: ' . js_json(t('Income')) . ', data: ' . js_json(array_column($series, 'income')) . ', color: "income" },
-    { label: ' . js_json(t('Spending')) . ', data: ' . js_json(array_column($series, 'expense')) . ', color: "expense" } ] });']);
+<?php page_end(['charts' => true]);

@@ -124,7 +124,7 @@ page_start(t('Accounts'), 'accounts', [
         </div>
         <div class="hero-split">
             <?php foreach ($byType as $t): ?>
-                <div><span><?= icon($t['icon']) ?> <?= e($t['label']) ?></span><strong class="num"><?= e(money_short($t['total'])) ?></strong></div>
+                <div data-key="<?= e($t['label']) ?>"><span><?= icon($t['icon']) ?> <?= e($t['label']) ?></span><strong class="num"><?= e(money_short($t['total'])) ?></strong></div>
             <?php endforeach; ?>
         </div>
     </div>
@@ -145,7 +145,7 @@ page_start(t('Accounts'), 'accounts', [
         $share = $total > 0 ? max(0, $a['balance_rp'] ?? 0) / $total * 100 : 0;
         $fill = ['id' => $a['id'], 'name' => dn($a['name']), 'type' => $a['type'], 'currency' => $cur, 'color' => palette_key($a['color']), 'note' => $a['note'] ?? '',
                  'initial_balance' => abs($a['opening']), 'initial_negative' => $a['opening'] < 0 ? '1' : '']; ?>
-        <article class="card acc-card acc-card--link c-<?= e(palette_key($a['color'])) ?>">
+        <article class="card acc-card acc-card--link c-<?= e(palette_key($a['color'])) ?>" data-key="a<?= (int) $a['id'] ?>">
             <div class="row">
                 <?= icon_tile($a['type_icon'], $a['color'], 'lg') ?>
                 <div class="grow">
@@ -210,7 +210,7 @@ page_start(t('Accounts'), 'accounts', [
     <div class="card">
         <div class="list">
             <?php foreach ($archived as $a): ?>
-                <div class="list-row">
+                <div class="list-row" data-key="a<?= (int) $a['id'] ?>">
                     <?= icon_tile($a['type_icon'], $a['color']) ?>
                     <div class="list-row__main">
                         <a class="list-row__title" style="color:var(--text)" href="<?= url('pages/account-detail.php', ['id' => $a['id']]) ?>"><?= e(dn($a['name'])) ?></a>

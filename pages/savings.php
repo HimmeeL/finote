@@ -168,7 +168,7 @@ page_start(t('Savings goals'), 'savings', [
                         <thead><tr><th class="hide-sm"><?= te('Date') ?></th><th><?= te('Type') ?></th><th class="hide-sm"><?= te('Account') ?></th><th class="hide-sm"><?= te('Note') ?></th><th class="num"><?= te('Amount') ?></th><th></th></tr></thead>
                         <tbody>
                         <?php foreach ($entries as $en): ?>
-                            <tr>
+                            <tr data-key="e<?= (int) $en['id'] ?>">
                                 <td class="text-2 hide-sm"><?= e(fmt_date($en['date'])) ?></td>
                                 <td><?= $en['type'] === 'deposit' ? badge(t('Deposit'), 'income', 'arrow-down-left') : badge(t('Withdraw'), 'expense', 'arrow-up-right') ?><div class="text-xs text-3 show-sm"><?= e(fmt_date($en['date'])) ?></div></td>
                                 <td class="hide-sm"><?= e($en['account_name'] !== null ? dn($en['account_name']) : t('Outside Finote')) ?></td>
@@ -209,7 +209,7 @@ page_start(t('Savings goals'), 'savings', [
     <?php foreach ($shown as $g):
         $fill = ['id' => $g['id'], 'name' => $g['name'], 'target_amount' => $g['target'] ?? '', 'target_date' => $g['target_date'] ?? '',
                  'kept_in' => $g['kept_in'] ?? '', 'icon' => $g['icon'], 'color' => palette_key($g['color']), 'note' => $g['note'] ?? '']; ?>
-        <article class="card acc-card acc-card--link c-<?= e(palette_key($g['color'])) ?>">
+        <article class="card acc-card acc-card--link c-<?= e(palette_key($g['color'])) ?>" data-key="g<?= (int) $g['id'] ?>">
             <div class="row">
                 <?php if ($g['pct'] !== null): ?>
                     <div class="ring ring--sm" style="--p:<?= number_format($g['pct'], 1, '.', '') ?>"><div><strong><?= (int) round($g['pct']) ?>%</strong></div></div>

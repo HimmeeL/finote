@@ -123,7 +123,7 @@ page_start($d['person_name'], 'debts', [
                 <tbody>
                 <?php foreach ($entries as $en):
                     $label = ['principal' => $isDebt ? 'Borrowed' : 'Lent', 'addition' => $isDebt ? 'Borrowed more' : 'Lent more', 'payment' => $isDebt ? 'Repaid' : 'Received'][$en['kind']]; ?>
-                    <tr>
+                    <tr data-key="e<?= (int) $en['id'] ?>">
                         <td class="text-2 hide-sm"><?= e(fmt_date($en['date'])) ?></td>
                         <td><?= badge(t($label), $en['kind'] === 'payment' ? 'income' : 'warning') ?><div class="text-xs text-3 show-sm"><?= e(fmt_date($en['date'])) ?></div></td>
                         <td class="hide-sm"><?= e($en['account_name'] !== null ? dn($en['account_name']) : '-') ?></td>

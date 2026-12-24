@@ -149,7 +149,7 @@ function save_once(callable $fn)
                     throw already_there($e) ? new FormSavedBefore() : $e;
                 }
                 if (random_int(1, 100) === 1) {   // tidy up: no browser asks for these any more
-                    q("DELETE FROM form_keys WHERE user_id = ? AND form_key <> 'notes' AND created_at < ?",
+                    q("DELETE FROM form_keys WHERE user_id = ? AND form_key NOT IN ('notes', 'changed') AND created_at < ?",
                         [uid(), date('Y-m-d H:i:s', time() - REMEMBER_DAYS * 86400)]);
                 }
             }
@@ -207,4 +207,67 @@ function note_key(): string
         $_SESSION['note_key'] = [$uid => $key];
     }
     return $_SESSION['note_key'][$uid];
+}
+
+// ---------------------------------------------------------------------------
+// Changes that show up by themselves on every open page (assets/js/live.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * Something of this account was saved, changed or deleted, by a form or by an AI app: its pages that are open on
+ * another device or in another tab see it within seconds (changes.php). One row per account, form_key 'changed',
+ * holds a random mark that is another one after every change. Saving never depends on it.
+ */
+function mark_changed(int $uid): void
+{
+    $mark = bin2hex(random_bytes(16));
+    try {
+        $st = auto_q('form_keys', "UPDATE form_keys SET detail = ?, created_at = ? WHERE user_id = ? AND form_key = 'changed'", [$mark, now_dt(), $uid]);
+        if ($st->rowCount() === 0) {
+            q(sql_insert_ignore("INSERT INTO form_keys (user_id, form_key, detail, created_at) VALUES (?, 'changed', ?, ?)"), [$uid, $mark, now_dt()]);
+        }
+    } catch (PDOException $e) {
+        error_log('Finote forms: ' . $e->getMessage());
+    }
+}
+
+/** The end of every form of the app's pages (redirect()). When it was refused, nothing has changed. */
+function form_saved(): void
+{
+    $uid = (int) ($_SESSION['user_id'] ?? 0);   // (nobody any more after "Delete my account")
+    if ($uid && empty($GLOBALS['__finote_form_errors']) && str_contains((string) ($_SERVER['SCRIPT_NAME'] ?? ''), '/pages/')) {
+        mark_changed($uid);
+    }
+}
+
+function changed_mark(int $uid): string
+{
+    return (string) auto_q('form_keys', "SELECT detail FROM form_keys WHERE user_id = ? AND form_key = 'changed'", [$uid])->fetchColumn();
+}
+
+/**
+ * What a page has seen: its account, the mark and the day ("today" and "yesterday" are other days tomorrow).
+ * require_login() asks for it before the page reads its figures: what is saved in between then counts as new.
+ * '' when there is no mark: such a page doesn't ask.
+ */
+function seen_now(int $uid): string
+{
+    try {
+        $mark = changed_mark($uid);
+        if ($mark === '') {
+            mark_changed($uid);
+            $mark = changed_mark($uid);
+        }
+    } catch (PDOException $e) {
+        error_log('Finote forms: ' . $e->getMessage());
+        return '';
+    }
+    return $mark === '' ? '' : $uid . '-' . $mark . '-' . today();
+}
+
+/** Is a page that has seen this still up to date? Without the right mark the answer is always no, whoever asks. */
+function still_seen(string $seen): bool
+{
+    return (bool) preg_match('/^(\d{1,9})-([0-9a-f]{32})-(\d{4}-\d\d-\d\d)$/D', $seen, $m)
+        && $m[3] === today() && hash_equals(changed_mark((int) $m[1]), $m[2]);
 }

@@ -63,10 +63,11 @@ function html_head(string $title, array $opts = []): void
     <meta name="theme-color" content="<?= $theme === 'dark' ? '#0D1411' : '#DCEBE3' ?>">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="base-url" content="<?= e(base_url()) ?>">
-    <?php if (!empty($opts['app'])): /* the last three are for assets/js/forms.js, see app/forms.php */ ?>
+    <?php if (!empty($opts['app'])): /* the last four are for assets/js/forms.js and live.js, see app/forms.php */ ?>
     <meta name="currencies" content="<?= attr_json(array_map(fn ($c) => [$c['min'], $c['max'], $c['input']], CURRENCIES)) ?>">
     <meta name="who" content="<?= who() ?>">
     <meta name="note-key" content="<?= e(note_key()) ?>">
+    <meta name="seen" content="<?= e($GLOBALS['__finote_seen'] ?? '') ?>">
     <?php if (!empty($_SESSION['remember'])): ?><meta name="remembered" content="1"><?php endif; ?>
     <?php endif; ?>
     <title><?= e($title) ?> · Finote</title>
@@ -193,6 +194,7 @@ function page_end(array $opts = []): void
     <?php render_shared_overlays(); ?>
     <?php if (!empty($opts['charts'])): ?><script src="<?= CDN_CHARTS ?>" integrity="<?= CDN_CHARTS_SRI ?>" crossorigin="anonymous"></script><?php endif; ?>
 <script src="<?= asset('js/app.js') ?>"></script>
+<script src="<?= asset('js/live.js') ?>"></script>
 <script src="<?= asset('js/forms.js') ?>"></script>
 <?php if (!empty($opts['charts'])): ?><script src="<?= asset('js/charts.js') ?>"></script><?php endif; ?>
 <?php foreach ($opts['scripts'] ?? [] as $js): ?>
@@ -342,7 +344,8 @@ function render_shared_overlays(): void
 {
     ?>
 <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
-<script nonce="<?= csp_nonce() ?>">window.FINOTE_FLASH = <?= js_json(take_flashes()) ?>;</script>
+<script type="application/json" id="finote-flash" nonce="<?= csp_nonce() ?>"><?= js_json(take_flashes()) ?></script><?php /* (the nonce is for the rules app.js adds) */ ?>
+
 <?php if (lang() !== 'en'): ?><script type="application/json" id="finote-i18n"><?= js_json(js_strings()) ?></script><?php endif; ?>
 <div class="modal" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
     <div class="modal__dialog modal__dialog--sm">

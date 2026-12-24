@@ -90,7 +90,7 @@ page_start(t('Debts & receivables'), 'debts', [
     <?php foreach ($list as $d):
         $days = $d['days_to_due'];
         $due = $d['status'] === 'active' && $days !== null; ?>
-        <article class="card acc-card acc-card--link c-<?= $d['overdue'] ? 'rose' : ($tab === 'debt' ? 'pink' : 'green') ?><?= $d['status'] === 'cancelled' ? ' is-archived' : '' ?>">
+        <article class="card acc-card acc-card--link c-<?= $d['overdue'] ? 'rose' : ($tab === 'debt' ? 'pink' : 'green') ?><?= $d['status'] === 'cancelled' ? ' is-archived' : '' ?>" data-key="d<?= (int) $d['id'] ?>">
             <div class="row">
                 <div class="ring ring--sm" style="--p:<?= number_format($d['pct_paid'], 1, '.', '') ?>" aria-hidden="true"><strong><?= e(initials($d['person_name'])) ?></strong></div>
                 <div class="grow">

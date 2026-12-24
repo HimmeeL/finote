@@ -33,6 +33,10 @@
 (function () {
     'use strict';
 
+    // The app's page as the server sent it, before any script changes something: live.js compares a newer one with it.
+    const every = (root) => { const w = document.createTreeWalker(root), out = [root]; while (w.nextNode()) out.push(w.currentNode); return out; };
+    const sent = document.body.matches('.app-body') ? { body: document.body.cloneNode(true), nodes: every(document.body) } : null;
+
     const $ = (sel, root = document) => root.querySelector(sel);
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
     const csrf = () => $('meta[name="csrf-token"]')?.content || '';
@@ -497,22 +501,8 @@
         if (form) delete form.dataset.held;
     }, true);
 
-    // Back in the app after a while: wake the server straight away. After half an hour also show
-    // today's numbers instead of the old ones, unless something is being typed or a dialog is open.
-    let typed = false;
-    let leftAt = 0;
-    document.addEventListener('input', () => { typed = true; }, true);
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) { leftAt = Date.now(); return; }
-        if (!quiet()) return;
-        const old = Date.now() - leftAt > 30 * 60000;
-        wake().then((ok) => {
-            if (!ok || !old || document.hidden || !(TOUCH || asApp()) || !document.body.matches('.app-body')) return;
-            if (typed || document.body.classList.contains('modal-open') || sidebar?.classList.contains('is-open')) return;
-            loadingLine(true);
-            location.reload();
-        });
-    });
+    // Back in the app after a while: wake the server straight away (then live.js shows what is new).
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && quiet()) wake(); });
 
     // ---- Dropdowns -----------------------------------------------------------
     function closeDropdowns(except) {
@@ -657,6 +647,7 @@
         check();   // before the page is first drawn
         new ResizeObserver(queue).observe(page);
         window.addEventListener('resize', queue);
+        document.addEventListener('page:renewed', queue);
     })();
 
     // ---- Page scrollbar (computers) -------------------------------------------
@@ -828,6 +819,7 @@
         if (form) syncTxForm(form);
     }, true);
     $$('[data-tx-form]').forEach(syncTxForm);
+    document.addEventListener('page:renewed', () => $$('[data-tx-form]').forEach(syncTxForm));   // (accounts and categories may be others now)
     document.addEventListener('click', (e) => {
         const chip = e.target.closest('[data-quick-amount]');
         if (!chip) return;
@@ -946,6 +938,7 @@
     });
     showTabs();
     document.fonts?.ready.then(showTabs);   // the names get their real width with the font
+    document.addEventListener('page:renewed', (e) => { if (e.detail.changed.some((el) => el.closest('.tabs'))) showTabs(); });
 
     // ---- Print buttons (no inline onclick: the CSP blocks inline handlers) --------
     // On paper always the light look: dark boxes cost ink, and the light text on them can't be read. The charts change
@@ -1071,26 +1064,32 @@
 
     // ---- The Dashboard's balance rolls on from what it was when it was last shown (data-roll) --------
     const CALM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const roll = $('[data-roll]');
-    if (roll && !CALM && !roll.textContent.includes('-')) {
+    let still = () => {};   // it is there at once (before live.js changes the page)
+    function rollOn() {
+        const roll = $('[data-roll]');
+        if (!roll || CALM || roll.textContent.includes('-')) return;
         const from = Number(roll.dataset.roll), to = parseRp(roll.textContent), kept = [...roll.childNodes];
-        if (from >= 0 && from !== to) {
-            const face = document.createElement('span'), read = document.createElement('span');
-            face.setAttribute('aria-hidden', 'true');
-            face.append(...kept.map((n) => n.cloneNode(true)));
-            read.className = 'sr-only';   // a screen reader only ever meets the real amount
-            read.textContent = roll.textContent;
-            roll.replaceChildren(face, read);
-            let start = 0;
-            const step = (now) => {
-                start = start || now;
-                const x = Math.min(1, (now - start) / 900);
-                face.lastChild.textContent = NBSP + nf.format(Math.round(from + (to - from) * (1 - (1 - x) ** 4)));
-                if (x < 1) requestAnimationFrame(step); else roll.replaceChildren(...kept);
-            };
-            requestAnimationFrame(step);
-        }
+        if (!(from >= 0) || from === to) return;
+        const face = document.createElement('span'), read = document.createElement('span');
+        face.setAttribute('aria-hidden', 'true');
+        face.append(...kept.map((n) => n.cloneNode(true)));
+        read.className = 'sr-only';   // a screen reader only ever meets the real amount
+        read.textContent = roll.textContent;
+        roll.replaceChildren(face, read);
+        let start = 0;
+        let over = false;
+        still = () => { if (!over) roll.replaceChildren(...kept); over = true; };
+        const step = (now) => {
+            if (over) return;
+            start = start || now;
+            const x = Math.min(1, (now - start) / 900);
+            face.lastChild.textContent = NBSP + nf.format(Math.round(from + (to - from) * (1 - (1 - x) ** 4)));
+            if (x < 1) requestAnimationFrame(step); else still();
+        };
+        requestAnimationFrame(step);
     }
+    rollOn();
+    document.addEventListener('page:renewed', rollOn);
 
     // ---- What moves by itself --------------------------------------------------------------------------
     // Lights run along the money streams, a glow wanders over the green cards, the small cards of the front page float.
@@ -1159,20 +1158,42 @@
             settle();
         });
         const sight = new IntersectionObserver((seen) => { seen.forEach((s) => { all.get(s.target).seen = s.isIntersecting; }); settle(); });
-        // (after what comes in when a page opens: that is still moving, and more urgent)
-        setTimeout(() => Object.entries(MOVES).forEach(([what, make]) => $$(what).forEach(async (el) => {
+        const met = new WeakSet();
+        const begin = (changed) => Object.entries(MOVES).forEach(([what, make]) => $$(what).forEach(async (el) => {
+            const m = all.get(el);
+            if (m && m.list.length && el.matches('.flow') && changed.some((c) => el.contains(c))) {
+                // other streams now: the lights go, and come back in their new lanes once the drawing stands still
+                m.list.forEach((a) => a.cancel());
+                m.list = [];
+                $$('.lights', el).forEach((l) => l.remove());
+                setTimeout(() => { m.list.forEach((a) => a.cancel()); m.list = make(el); settle(); }, 600);
+            }
+            if (met.has(el)) return;
+            met.add(el);
             await Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished));
             all.set(el, { make, list: [], seen: false });
             size.observe(el);
             sight.observe(el);
-        })), 1500);
+        }));
+        // (after what comes in when a page opens: that is still moving, and more urgent)
+        setTimeout(begin, 1500, []);
+        document.addEventListener('page:renewed', (e) => {
+            all.forEach(({ list }, el) => {
+                if (el.isConnected) return;
+                list.forEach((a) => a.cancel());
+                size.unobserve(el);
+                sight.unobserve(el);
+                all.delete(el);
+            });
+            begin(e.detail.changed);
+        });
         ['modal:open', 'modal:close'].forEach((e) => document.addEventListener(e, settle, true));
     }
 
     // ---- A light follows the mouse over the green cards --------------------------------------------------
     // (one ready-made picture that is only moved, so it costs next to nothing)
     if (!CALM && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-        $$('.card-hero').forEach((card) => {
+        const lights = () => $$('.card-hero').filter((card) => !$('.hero-light', card)).forEach((card) => {
             const light = document.createElement('i');
             light.className = 'hero-light';
             light.setAttribute('aria-hidden', 'true');
@@ -1182,12 +1203,15 @@
                 light.style.transform = 'translate(' + Math.round(e.clientX - at.left) + 'px,' + Math.round(e.clientY - at.top) + 'px)';
             }, { passive: true });
         });
+        lights();
+        document.addEventListener('page:renewed', lights);
     }
 
     // ---- Finote as an app ------------------------------------------------------------------
     // (manifest.webmanifest; Settings -> App has the button and the steps.)
     let installer = null;   // the browser's own "Install?" question, kept for our button
     const showInstall = () => $$('[data-install]').forEach((b) => { b.hidden = !installer; });
+    document.addEventListener('page:renewed', showInstall);
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; showInstall(); });
     window.addEventListener('appinstalled', () => {
         installer = null;
@@ -1243,8 +1267,10 @@
     }
 
     // ---- Flash messages from PHP ---------------------------------------------
-    (window.FINOTE_FLASH || []).forEach((f) => toast(f.type, f.message));
+    const flashes = (page) => { try { return JSON.parse($('#finote-flash', page).textContent) || []; } catch (e) { return []; } };
+    flashes(document).forEach((f) => toast(f.type, f.message));
 
     window.Finote = { toast, rp, rpShort, money, figure, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$,
-        openFromAddress, busy, confirmFirst, wake, quiet, asApp, loadingLine, heard: (yes) => { heard = yes ? Date.now() : 0; }, forgetAhead: () => forgetAhead() };
+        openFromAddress, busy, confirmFirst, wake, quiet, asApp, loadingLine, heard: (yes) => { heard = yes ? Date.now() : 0; }, forgetAhead: () => forgetAhead(),
+        keep, CALM, sent, every, flashes, still: () => still(), own: { on: 0, n: 0 } };   // (own: forms on their way, and how many went)
 })();

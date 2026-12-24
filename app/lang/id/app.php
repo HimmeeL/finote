@@ -63,6 +63,8 @@ return [
     'You are offline, so nothing was changed.' => 'Kamu sedang offline, jadi tidak ada yang berubah.',
     'Finote does not answer. Try again in a moment.' => 'Finote tidak menjawab. Coba lagi sebentar lagi.',
     'Still waiting for Finote. Leave this page open.' => 'Masih menunggu Finote. Biarkan halaman ini terbuka.',
+    // The page changes in place (assets/js/live.js)
+    'Updated with what was just saved somewhere else.' => 'Diperbarui: ada yang baru disimpan di tempat lain.',
     // What is typed but not saved yet (assets/js/forms.js, app/forms.php)
     'No connection. What you typed is safe on this device and is saved by itself once you are connected again.' => 'Tidak ada koneksi. Yang kamu ketik aman di perangkat ini dan tersimpan sendiri begitu kamu tersambung lagi.',
     'Finote does not answer yet. What you typed is safe on this device and is saved by itself as soon as it does.' => 'Finote belum menjawab. Yang kamu ketik aman di perangkat ini dan tersimpan sendiri begitu Finote menjawab.',

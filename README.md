@@ -324,7 +324,8 @@ assets/css/theme.css      gradients, glass, pill controls, scrollbars, dark mode
 assets/css/landing.css    landing page
 assets/js/app.js          modals, money inputs, quick-add form, confirmations, toasts
 assets/js/forms.js        sends the forms; keeps what is typed until it is saved (server side: app/forms.php)
-assets/js/charts.js       Chart.js defaults shared by every chart
+assets/js/live.js         the page changes in place after a change, here or elsewhere (server side: changes.php)
+assets/js/charts.js       draws the charts from their data-chart, and moves them on to new figures
 manifest*.webmanifest     Finote as an app on a phone (English, Indonesian); pictures in assets/images/app/
 sw.js                     the app's waiting and "no connection" screens, where an entry can be written down too
 config/config.php         settings (from environment variables or config/local.php)

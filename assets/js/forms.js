@@ -2,7 +2,8 @@
    Nothing that is typed gets lost: the page's half (the server's half is app/forms.php).
 
    Save      The form is sent from here, so the page stays as it is until the server says what
-             happened. A mistake is shown in the form, with everything still in it. Signed out, no
+             happened. Saved: the dialog closes and the page changes in place (live.js), without loading
+             again. A mistake is shown in the form, with everything still in it. Signed out, no
              signal, server asleep, starting or broken, or no answer at all: the entry waits on this
              device and is sent again by itself until the server has it. Its key (_once) makes sure
              that it is never saved twice.
@@ -435,7 +436,10 @@
         const stop = new AbortController();
         const halted = new Promise((done) => { stop.signal.addEventListener('abort', () => done({ stopped: true })); });
         calls.set(n.id, stop);
+        F.own.on += 1;
         const a = await Promise.race([halted, (async () => (F.quiet() && !await wake() ? { silent: true } : post(n, stop.signal)))()]);
+        F.own.on -= 1;
+        F.own.n += 1;
         if (calls.get(n.id) === stop) calls.delete(n.id);
         return a;
     }
@@ -514,7 +518,7 @@
             if (/^(clear_data|delete_account)$/.test(new URLSearchParams(body).get('action'))) (await entries()).forEach((x) => drop(x.id));
             if (s.left) { delivered(a.say); return; }
             if (live.get(form) === s) live.delete(form);
-            leave(a.go, a.say);   // the button stays busy until the next page is there
+            finish(s, a);
             return;
         }
         if (!s.left) {
@@ -545,6 +549,28 @@
             : silence('You are offline. Nothing was sent; what you typed is still here.', 'No answer from Finote, so it may not be saved yet. What you typed is still here.');
         if (s.left || (only && !s.modal)) toast('error', text); else tell(form, 'error', text);
         if (only && !s.modal) form.reset();   // light/dark: back to what is true
+    }
+
+    /** Saved: the dialog closes and this page shows it, or it goes on on another page. */
+    function finish({ form, modal, button }, { go, say }) {
+        const u = new URL(go, location.href);
+        if (!F.renew || u.pathname !== location.pathname || u.hash) { leave(go, say); return; }   // the button stays busy until the next page is there
+        const dialog = modal || button?.closest('.modal');   // (a button in a dialog can belong to a form that stands elsewhere)
+        const free = () => {
+            form.inert = false;
+            if (button) busy(button, false);
+        };
+        if (dialog) { free(); closeModal(dialog); }
+        say.forEach((m) => toast(m.type, m.message));
+        hold(typedOnPage());
+        const there = F.renew(u.href, false, say);
+        if (dialog) return;
+        Promise.race([there, new Promise((done) => { setTimeout(done, 8000); })]).then(() => {   // a form on the page itself waits for the new figures
+            free();
+            form.reset();   // what was typed is what is saved now, and no password stays behind
+            $$('input, select, textarea', form).forEach((f) => { if (f.type !== 'hidden') f.dispatchEvent(new Event('input', { bubbles: true })); });
+            if (form.matches('[data-note]') && form.isConnected) begin(form);
+        });
     }
 
     /** The dialog closes although nothing was heard yet; the entry goes on in the list. */
@@ -578,16 +604,13 @@
             location.reload();
         }, 0);
     }
-    /** Something from the list was saved: show the new figures, unless somebody is in the middle of something here. */
+    /** Something from the list was saved: the page shows it. */
     function delivered(say) {
         told();
-        const at = document.activeElement;
-        const busyHere = document.body.classList.contains('modal-open') || $('#sidebar')?.classList.contains('is-open')
-            || at?.matches('input, textarea, select') || typedOnPage();
-        if (!busyHere) { leave(location.href, say); return; }
-        F.forgetAhead();
         say.forEach((m) => toast(m.type, m.message));
         draw();
+        F.forgetAhead();
+        F.renew?.('', false, say);
     }
 
     // The list, one after the other and in one tab at a time, until the server has them all.
@@ -707,7 +730,11 @@
 
     // ---- This page opens ------------------------------------------------------------------
     F.save = save;
-    $$('form[data-note]').forEach((form) => begin(form));
+    F.leave = leave;
+    F.typedOnPage = typedOnPage;
+    const standing = () => $$('form[data-note]').forEach((form) => { const s = live.get(form); if (!s?.typed && !s?.sending && !form.inert) begin(form); });
+    standing();
+    document.addEventListener('page:renewed', () => { standing(); book().catch(() => {}); });
     window.addEventListener('online', () => { wait = 0; if (document.hidden) later(4000); else pump(); });   // the page in view first
     window.addEventListener('offline', draw);
     window.addEventListener('storage', (e) => { if (e.key?.startsWith(itemOf(''))) draw(); });

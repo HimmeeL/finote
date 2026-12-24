@@ -248,7 +248,7 @@ page_start(t('Transactions'), 'transactions', [
                     $dayNet += (float) ($r['rp'] ?? $r['delta']);   // rupiah, whatever the account's currency
                 }
             } ?>
-            <div class="list-group" data-date="<?= e(fmt_weekday_date($date)) ?>">
+            <div class="list-group" data-key="<?= e($date) ?>" data-date="<?= e(fmt_weekday_date($date)) ?>">
                 <div class="list-group__head">
                     <span><?= e(fmt_day($date)) ?><?= $date > $today ? ' · ' . te('scheduled') : '' ?></span>
                     <span><?= $dayNet != 0 ? amount_html($dayNet, 'auto') : '' ?></span>

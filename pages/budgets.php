@@ -115,7 +115,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
 <div class="cards-box"><div class="cards">
     <?php foreach ($budgets as $b):
         $state = $b['state']; ?>
-        <article class="card card__body stack budget-card c-<?= e(palette_key($b['color'])) ?>">
+        <article class="card card__body stack budget-card c-<?= e(palette_key($b['color'])) ?>" data-key="b<?= (int) $b['id'] ?>">
             <div class="row">
                 <?= icon_tile($b['icon'], $b['color'], 'md') ?>
                 <div class="grow">
@@ -156,7 +156,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
         <div class="card__body">
             <div class="grid grid-auto" style="gap:.625rem">
                 <?php foreach (array_slice($suggest, 0, 6) as $c): ?>
-                    <div class="row card card__body suggest">
+                    <div class="row card card__body suggest" data-key="c<?= (int) $c['id'] ?>">
                         <?= icon_tile($c['icon'], $c['color'], 'sm') ?>
                         <div class="grow"><strong class="two-lines"><?= e(dn($c['name'])) ?></strong><span class="text-xs text-3"><?= te('avg {amount}/month', ['amount' => money($avg[(int) $c['id']])]) ?></span></div>
                         <button type="button" class="btn btn-soft btn-sm" data-open="budget-modal" data-title="<?= te('New budget') ?>" data-fill='<?= attr_json(['category_id' => $c['id'], 'amount' => $avg[(int) $c['id']]]) ?>'><?= icon('plus') ?> <?= te('Use') ?></button>

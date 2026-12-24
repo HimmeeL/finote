@@ -62,6 +62,19 @@
     .sidebar { margin: .875rem 0 .875rem .875rem; height: calc(100vh - 1.75rem); top: .875rem; border-radius: 1.875rem; border: 1px solid rgba(255, 255, 255, .95); background: rgba(255, 255, 255, .66); box-shadow: 0 1.875rem 3.75rem -2.75rem rgba(15, 70, 48, .5); }
     .topbar__title h1 { font-size: 2rem; letter-spacing: var(--tight); }
 }
+/* The page changes in place (assets/js/live.js): what is new shines for a moment; bars and rings go on to their new size instead of starting again. */
+@keyframes fresh { from, 25% { background-color: var(--fresh); } }
+:root { --fresh: rgba(132, 184, 20, .24); }
+[data-theme="dark"] { --fresh: rgba(132, 184, 20, .2); }
+.is-fresh { animation: fresh 2.6s ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+    .progress__bar, .month-line__track .month-line__gone { transition: width .7s var(--ease); }
+    .ring { transition: --p .8s var(--ease); }
+    .spark b, .blocks b { transition: height .6s var(--ease); }
+    .split i { transition: flex-grow .7s var(--ease); }
+    .gauge__arc { transition: stroke-dasharray .8s var(--ease); }
+}
+
 /* The menu folded to its icons. The logo, the icons and the picture below stand on one line, 2.375rem from the edge,
    and keep their places: only the words go, and the right edge comes closer (app.js, "Folding the menu"). */
 .sidebar .brand { min-width: 0; padding-left: .375rem; }

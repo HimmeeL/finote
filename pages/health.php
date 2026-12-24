@@ -95,6 +95,7 @@ page_start(t('Money health'), 'health', ['subtitle' => t('A quick check-up of yo
         Finote.figure(document.querySelector('[data-sim-total]'), Finote.rp(total));
     }
     document.querySelector('[data-sim]').addEventListener('input', () => setTimeout(run, 0));
+    document.addEventListener('page:renewed', run);
     run();
 })();
 JS]); ?>

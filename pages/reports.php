@@ -43,13 +43,12 @@ $top = rows("SELECT 'tx' AS src, t.id AS ref_id, t.amount, t.date, COALESCE(NULL
 
 $short = max(3, min(8, count($expCats) - 4));   // as many as stand beside the categories without leaving a hole under them
 
-$chartJs = '';
 $months = $view === 'year' ? [] : monthly_series($uid, 6, $year, $month);   // the small bars in the tiles
 if ($view === 'year') {
     $series = monthly_series($uid, 12, $year, 12);
-    $chartJs = 'Finote.charts.bar("chart-main", { labels: ' . js_json(array_map(fn($s) => month_name($s['month'], true), $series))
-        . ', datasets: [{ label: ' . js_json(t('Income')) . ', data: ' . js_json(array_column($series, 'income')) . ', color: "income" },'
-        . '{ label: ' . js_json(t('Spending')) . ', data: ' . js_json(array_column($series, 'expense')) . ', color: "expense" }] });';
+    $chart = ['type' => 'bar', 'labels' => array_map(fn($s) => month_name($s['month'], true), $series), 'datasets' => [
+        ['label' => t('Income'), 'data' => array_column($series, 'income'), 'color' => 'income'],
+        ['label' => t('Spending'), 'data' => array_column($series, 'expense'), 'color' => 'expense']]];
 } else {
     // Cumulative spending this month vs last month, day by day
     $cur = daily_expense($uid, $from, $to);
@@ -71,14 +70,10 @@ if ($view === 'year') {
         $sb += $d <= $pn ? ($old[$pk] ?? 0) : 0;
         $b[] = $d <= $pn ? $sb : null;
     }
-    $chartJs = 'Finote.charts.line("chart-main", { labels: ' . js_json($labels) . ', datasets: ['
-        . '{ label: ' . js_json(month_name($month)) . ', data: ' . js_json($a) . ', color: "expense", fill: true },'
-        . '{ label: ' . js_json($prevLabel) . ', data: ' . js_json($b) . ', color: ' . js_json(palette_hex('slate')) . ', dashed: true }] });';
+    $chart = ['type' => 'line', 'labels' => $labels, 'datasets' => [
+        ['label' => month_name($month), 'data' => $a, 'color' => 'expense', 'fill' => true],
+        ['label' => $prevLabel, 'data' => $b, 'color' => palette_hex('slate'), 'dashed' => true]]];
     $hm = month_heatmap($uid, $year, $month);
-}
-if ($expCats) {
-    $chartJs .= 'Finote.charts.doughnut("chart-cats", ' . js_json(array_map(fn($c) => dn($c['name']), $expCats)) . ', ' . js_json(array_column($expCats, 'total'))
-        . ', ' . js_json(array_map(fn($c) => palette_hex($c['color']), $expCats)) . ');';
 }
 
 $change = fn(float $now, float $before) => $before > 0 ? ($now - $before) / $before * 100 : null;
@@ -146,7 +141,7 @@ page_start(t('Reports'), 'reports', [
             </span>
         </div>
         <div class="card__body"><?php if ($nothing): ?><?= empty_state($view === 'year' ? 'chart-bar' : 'chart-line', t($view === 'year' ? 'Nothing recorded in {period}' : 'No spending in {period}', ['period' => $periodLabel])) ?>
-        <?php else: ?><div class="chart-box"><canvas id="chart-main" role="img" aria-label="<?= te('Chart') ?>"></canvas></div><?php endif; ?></div>
+        <?php else: ?><div class="chart-box"><?= chart_html('chart-main', t('Chart'), $chart) ?></div><?php endif; ?></div>
     </div>
     <?php if ($view === 'month'): ?>
         <div class="card">
@@ -167,7 +162,7 @@ page_start(t('Reports'), 'reports', [
             <div class="card__body stack">
                 <?php if (!$incCats): ?><?= empty_state('coin', t('No income recorded')) ?><?php endif; ?>
                 <?php foreach ($incCats as $c): ?>
-                    <div class="stack-sm c-<?= e(palette_key($c['color'])) ?>">
+                    <div class="stack-sm c-<?= e(palette_key($c['color'])) ?>" data-key="c<?= (int) $c['category_id'] ?>">
                         <div class="row-between text-sm"><span class="row-sm"><span class="dot"></span><?= e(dn($c['name'])) ?></span><span class="fw-700"><?= e(money_short($c['total'])) ?></span></div>
                         <?= progress_bar($c['share'], 'color') ?>
                     </div>
@@ -194,7 +189,7 @@ page_start(t('Reports'), 'reports', [
                         <thead><tr><th><?= te('Category') ?></th><th class="num"><?= te('Amount') ?></th><th class="num hide-sm"><?= te('Share') ?></th><th class="num"><?= te('vs {period}', ['period' => $prevLabel]) ?></th></tr></thead>
                         <tbody>
                         <?php foreach ($expCats as $c): ?>
-                            <tr>
+                            <tr data-key="c<?= (int) $c['category_id'] ?>">
                                 <td><div class="row"><?= icon_tile($c['icon'], $c['color'], 'sm') ?><div><strong><?= e(dn($c['name'])) ?></strong><div class="text-xs text-3"><?= e(tn((int) $c['cnt'], '{n} transaction', '{n} transactions')) ?></div></div></div></td>
                                 <td class="num fw-700"><?= e(money($c['total'])) ?></td>
                                 <td class="num hide-sm" style="min-width:7.5rem"><div class="c-<?= e(palette_key($c['color'])) ?>"><?= progress_bar($c['share'], 'color') ?></div><span class="text-xs text-3"><?= e(pct($c['share'], 1)) ?></span></td>
@@ -212,7 +207,8 @@ page_start(t('Reports'), 'reports', [
         <?php if ($expCats): ?>
             <div class="card">
                 <div class="card__head"><h2 class="card__title"><?= icon('chart-pie') ?> <?= te('Share') ?></h2></div>
-                <div class="card__body"><div class="donut-wrap chart-box--sm"><canvas id="chart-cats" role="img" aria-label="<?= te('Spending share by category') ?>"></canvas>
+                <div class="card__body"><div class="donut-wrap chart-box--sm"><?= chart_html('chart-cats', t('Spending share by category'), ['type' => 'doughnut', 'labels' => array_map(fn($c) => dn($c['name']), $expCats),
+                    'data' => array_column($expCats, 'total'), 'colors' => array_map(fn($c) => palette_hex($c['color']), $expCats)]) ?>
                     <div class="donut-center"><div><strong><?= count($expCats) ?></strong><small><?= te(count($expCats) === 1 ? 'category' : 'categories') ?></small></div></div></div></div>
             </div>
         <?php endif; ?>
@@ -233,4 +229,4 @@ page_start(t('Reports'), 'reports', [
         </div>
     </div>
 </div>
-<?php page_end(['charts' => true, 'inline' => $chartJs]); ?>
+<?php page_end(['charts' => true]); ?>

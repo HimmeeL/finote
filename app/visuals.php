@@ -87,6 +87,15 @@ function auth_streams(): string
     return "<div class=\"auth__streams\" aria-hidden=\"true\"><svg viewBox=\"0 0 1440 900\" preserveAspectRatio=\"none\"><defs>$defs</defs>$paths</svg></div>";
 }
 
+/**
+ * A chart (Chart.js). Its figures stand in data-chart; assets/js/charts.js draws them, and lets the chart move on
+ * when others come (live.js). $chart: 'type' => line | bar | doughnut and what that type takes there.
+ */
+function chart_html(string $id, string $label, array $chart): string
+{
+    return '<canvas id="' . e($id) . '" role="img" aria-label="' . e($label) . '" data-chart="' . attr_json($chart) . '"></canvas>';
+}
+
 /** Half-circle gauge for a 0-100 score. */
 function gauge_html(int $score): string
 {

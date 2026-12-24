@@ -52,7 +52,8 @@ page_start(dn($acc['name']), 'accounts', [
 
 <div class="card">
     <div class="card__head"><h2 class="card__title"><?= icon('chart-line') ?> <?= te('Balance, last 90 days') ?></h2></div>
-    <div class="card__body"><div class="chart-box chart-box--sm"><canvas id="chart-balance" role="img" aria-label="<?= te('Balance over the last 90 days') ?>"></canvas></div></div>
+    <div class="card__body"><div class="chart-box chart-box--sm"><?= chart_html('chart-balance', t('Balance over the last 90 days'), ['type' => 'line', 'cur' => $cur, 'labels' => array_column($points, 'label'),
+        'datasets' => [['label' => t('Balance'), 'data' => array_column($points, 'value'), 'color' => 'balance', 'fill' => true]]]) ?></div></div>
 </div>
 
 <div class="card">
@@ -66,7 +67,7 @@ page_start(dn($acc['name']), 'accounts', [
                     <thead><tr><th class="hide-sm"><?= te('Date') ?></th><th><?= te('Description') ?></th><th class="hide-sm"><?= te('Type') ?></th><th class="num"><?= te('Amount') ?></th><th class="num"><?= te('Balance') ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($activity as $r): ?>
-                        <tr<?= $r['scheduled'] ? ' class="is-scheduled"' : '' ?>>
+                        <tr data-key="<?= e($r['kind']) . (int) $r['ref_id'] ?>"<?= $r['scheduled'] ? ' class="is-scheduled"' : '' ?>>
                             <td class="text-2 hide-sm" style="white-space:nowrap"><?= e(fmt_date($r['date'])) ?></td>
                             <td class="has-link"><a class="fw-700" href="<?= e(entry_url($r)) ?>"><?= e(dn($r['title'])) ?></a><div class="text-xs text-3 show-sm"><?= e(fmt_date($r['date'])) ?></div><?= $r['category'] ? '<div class="text-xs text-3">' . e(dn($r['category'])) . '</div>' : '' ?></td>
                             <td class="hide-sm"><?= $r['scheduled'] ? badge(t('Scheduled'), 'neutral', 'clock') : badge($r['kind_label'], $r['delta'] >= 0 ? 'income' : 'expense') ?></td>
@@ -80,4 +81,4 @@ page_start(dn($acc['name']), 'accounts', [
         <?php endif; ?>
     </div>
 </div>
-<?php page_end(['charts' => true, 'inline' => 'Finote.charts.line("chart-balance", { labels: ' . js_json(array_column($points, 'label')) . ', datasets: [{ label: ' . js_json(t('Balance')) . ', data: ' . js_json(array_column($points, 'value')) . ', color: "balance", fill: true }], cur: ' . js_json($cur) . ' });']); ?>
+<?php page_end(['charts' => true]); ?>

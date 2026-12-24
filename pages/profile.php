@@ -287,7 +287,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 <div class="card__body--flush">
                     <div class="list">
                         <?php foreach ($cats as $c): if ($c['type'] !== $type) continue; ?>
-                            <div class="list-row">
+                            <div class="list-row" data-key="c<?= (int) $c['id'] ?>">
                                 <?= icon_tile($c['icon'], $c['color']) ?>
                                 <div class="list-row__main">
                                     <span class="list-row__title"><?= e(dn($c['name'])) ?></span>
@@ -448,7 +448,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
             <?php else: ?>
             <div class="list">
                 <?php foreach ($aiApps as $app): $to = ai_redirect_label((string) $app['redirect_uri']); ?>
-                <div class="list-row ai-app">
+                <div class="list-row ai-app" data-key="ai<?= (int) $app['id'] ?>">
                     <?= icon_tile($to['local'] ? 'terminal-2' : 'sparkles', $to['local'] ? 'slate' : 'teal') ?>
                     <div class="list-row__main">
                         <span class="list-row__title"><?= e($app['client_name']) ?></span>
