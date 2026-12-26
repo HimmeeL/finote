@@ -17,6 +17,9 @@
  *   with the password once and Google is then connected. Finote doesn't check emails at sign-up, so
  *   someone could have made an account with another person's address earlier; this way that
  *   account can't catch the real owner (who would otherwise type their money data into it).
+ * - Connecting one in Settings: the Google account with the same email right away, one with another email
+ *   only with the password. From then on it signs in here, and a check with it counts like the password
+ *   (is_you()), so nobody may add theirs on a laptop that was left open.
  *
  * Settings: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (README: Sign in with Google). Without them
  * no Google button is shown.
@@ -26,7 +29,7 @@ require_once __DIR__ . '/http.php';
 
 const GOOGLE_FLOW_TTL = 600;    // seconds to finish on Google's page
 const GOOGLE_LINK_TTL = 1800;   // seconds to sign in with the password after Google found an existing account
-const GOOGLE_FRESH    = 600;    // a Google check counts as recent for 10 minutes (Settings, accounts without a password)
+const GOOGLE_FRESH    = 600;    // a Google check counts as recent for 10 minutes (Settings: instead of the password)
 
 /** The four-colour Google "G", unchanged (Google's branding guidelines). */
 const GOOGLE_G_SVG = '<svg viewBox="0 0 48 48" width="18" height="18" focusable="false" aria-hidden="true">'
@@ -64,20 +67,21 @@ function google_redirect_uri(): ?string
 
 /**
  * Off to Google's sign-in page. $mode: 'login' (Sign in page), 'signup' (Create account page) or
- * 'settings' (signed in: connect Google, or confirm it's you with the connected Google account).
+ * 'settings' (signed in: connect Google, or confirm it's you with the connected Google account);
+ * $tab and $card say where in Settings to come back to.
  */
-function google_start(string $mode, bool $remember = false, string $tab = 'security'): never
+function google_start(string $mode, bool $remember = false, string $tab = 'security', string $card = ''): never
 {
     $redirectUri = google_redirect_uri();
     if (!google_ready() || $redirectUri === null) {
-        google_back(['mode' => $mode, 'tab' => $tab], 'error', t('Sign in with Google isn\'t available right now.'));
+        google_back(['mode' => $mode, 'tab' => $tab, 'card' => $card], 'error', t('Sign in with Google isn\'t available right now.'));
     }
     $state = bin2hex(random_bytes(16));
     $verifier = b64url(random_bytes(48));
     // A few at once, so two tabs (or a double click) still work; each one can be finished once.
     $flows = array_slice((array) ($_SESSION['google_flows'] ?? []), -2, null, true);
     $flows[$state] = ['nonce' => bin2hex(random_bytes(16)), 'verifier' => $verifier, 'mode' => $mode,
-        'remember' => $remember, 'uid' => uid(), 'tab' => $tab, 'redirect' => $redirectUri, 'at' => time()];
+        'remember' => $remember, 'uid' => uid(), 'tab' => $tab, 'card' => $card, 'redirect' => $redirectUri, 'at' => time()];
     $_SESSION['google_flows'] = $flows;
     $query = [
         'client_id'             => config('google')['client_id'],
@@ -228,15 +232,33 @@ function google_finish_settings(array $flow, array $id): never
     if (auto_q('google_accounts', 'SELECT COUNT(*) FROM google_accounts WHERE google_sub = ?', [$id['sub']])->fetchColumn()) {
         google_back($flow, 'error', t('That Google account is already connected to another Finote account.'));
     }
-    try {
-        q('INSERT INTO google_accounts (user_id, google_sub, email, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)',
-            [$uid, $id['sub'], $id['email'], now_dt(), now_dt()]);
-    } catch (PDOException $e) {
-        error_log('Finote Google: not connected: ' . $e->getMessage());
+    $me = row('SELECT email, password FROM users WHERE id = ?', [$uid]);
+    if (has_password((string) $me['password']) && !hash_equals(mb_strtolower((string) $me['email']), $id['email'])) {
+        // Another email than this account's: it waits for the password (see the top of this file).
+        $_SESSION['google_link'] = ['sub' => $id['sub'], 'email' => $id['email'], 'at' => time(), 'uid' => $uid];
+        google_back(['card' => ''] + $flow, 'info', t('Type your Finote password once to connect {email}.', ['email' => $id['email']]));
+    }
+    if (!google_connect($uid, $id)) {
         google_back($flow, 'error', t('Google couldn\'t be connected. Please try again.'));
     }
     $_SESSION['google_ok'] = ['uid' => $uid, 'at' => time()];
     google_back($flow, 'success', t('Google is connected. Next time you can sign in with Google.'));
+}
+
+/** Connects a Google account ([sub, email], checked by google_identity()). False: one of the two already has a connection, or it didn't work. */
+function google_connect(int $userId, array $id): bool
+{
+    try {
+        if (auto_q('google_accounts', 'SELECT COUNT(*) FROM google_accounts WHERE google_sub = ? OR user_id = ?', [$id['sub'], $userId])->fetchColumn()) {
+            return false;
+        }
+        q('INSERT INTO google_accounts (user_id, google_sub, email, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)',
+            [$userId, $id['sub'], $id['email'], now_dt(), now_dt()]);
+        return true;
+    } catch (PDOException $e) {
+        error_log('Finote Google: not connected: ' . $e->getMessage());
+        return false;
+    }
 }
 
 function google_sign_in(int $userId, bool $remember): void
@@ -252,7 +274,9 @@ function google_back(array $flow, string $type, string $message): never
     flash($type, $message);
     $mode = (string) ($flow['mode'] ?? 'login');
     if ($mode === 'settings') {
-        redirect('pages/profile.php', ['tab' => in_array($flow['tab'] ?? '', ['profile', 'security'], true) ? $flow['tab'] : 'security']);
+        $tab = in_array($flow['tab'] ?? '', ['profile', 'security', 'hyperliquid'], true) ? $flow['tab'] : 'security';
+        $card = in_array($flow['card'] ?? '', ['set-password', 'clear-data', 'delete-account'], true) ? '#' . $flow['card'] : '';
+        redirect('pages/profile.php?tab=' . $tab . $card);
     }
     redirect($mode === 'signup' ? 'auth/signup.php' : 'auth/login.php');
 }
@@ -273,18 +297,31 @@ function google_link_of(int $userId): ?array
     }
 }
 
-/** True when this session checked with Google in the last 10 minutes (Settings, no password). */
+/** True when this session checked with the connected Google account in the last 10 minutes. */
 function google_recent(): bool
 {
     $ok = $_SESSION['google_ok'] ?? null;
     return is_array($ok) && (int) ($ok['uid'] ?? 0) === uid() && uid() > 0 && time() - (int) ($ok['at'] ?? 0) <= GOOGLE_FRESH;
 }
 
-/** Google found a Finote account with its email and waits for that account's password: [sub, email, at], or null. */
-function google_pending(): ?array
+/**
+ * Is it really you? Asked before something that can't be undone or that changes how you sign in. Two answers count:
+ * the password typed into the form, or a Google check a moment ago. So whoever always signs in with Google, and
+ * forgot the password or never had one, can still clear the data, delete the account or choose a new password.
+ */
+function is_you(int $uid, mixed $typed): bool
+{
+    return google_recent() || (is_string($typed) && password_verify($typed, (string) scalar('SELECT password FROM users WHERE id = ?', [$uid])));
+}
+
+/**
+ * A Google account that waits for a password: [sub, email, at], or null. Without $uid the one from the sign-in page
+ * (its email already has a Finote account), with $uid the one this signed-in person wants to connect in Settings.
+ */
+function google_pending(int $uid = 0): ?array
 {
     $p = $_SESSION['google_link'] ?? null;
-    if (is_array($p) && time() - (int) ($p['at'] ?? 0) <= GOOGLE_LINK_TTL) {
+    if (is_array($p) && (int) ($p['uid'] ?? 0) === $uid && time() - (int) ($p['at'] ?? 0) <= GOOGLE_LINK_TTL) {
         return $p;
     }
     unset($_SESSION['google_link']);
@@ -296,29 +333,19 @@ function google_link_pending(int $userId, string $email): void
 {
     $p = google_pending();
     unset($_SESSION['google_link']);
-    if ($p === null || !hash_equals((string) $p['email'], $email)) {
-        return;
-    }
-    try {
-        if (auto_q('google_accounts', 'SELECT COUNT(*) FROM google_accounts WHERE google_sub = ? OR user_id = ?', [$p['sub'], $userId])->fetchColumn()) {
-            return;
-        }
-        q('INSERT INTO google_accounts (user_id, google_sub, email, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)',
-            [$userId, $p['sub'], $p['email'], now_dt(), now_dt()]);
+    if ($p !== null && hash_equals((string) $p['email'], $email) && google_connect($userId, $p)) {
         flash('success', t('Google is connected. Next time you can sign in with Google.'));
-    } catch (PDOException $e) {
-        error_log('Finote Google: not connected after sign-in: ' . $e->getMessage());
     }
 }
 
 /**
  * The Google button. It submits the form it sits in (Sign in, Create account), or with $form the
- * form with that id (Settings). $block: as wide as the form.
+ * form with that id (Settings). $block: as wide as the form. $card: the card in Settings to come back to.
  */
-function google_button(?string $label = null, string $form = '', bool $block = true): string
+function google_button(?string $label = null, string $form = '', bool $block = true, string $card = '1'): string
 {
     $label ??= t('Continue with Google');
-    return '<button type="submit" class="btn-google' . ($block ? '' : ' btn-google--inline') . '" name="google" value="1" formnovalidate'
+    return '<button type="submit" class="btn-google' . ($block ? '' : ' btn-google--inline') . '" name="google" value="' . e($card) . '" formnovalidate'
         . ($form !== '' ? ' form="' . e($form) . '"' : '') . '>'
         . '<span class="btn-google__g">' . GOOGLE_G_SVG . '</span><span>' . e($label) . '</span></button>';
 }

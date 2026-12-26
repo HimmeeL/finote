@@ -97,6 +97,13 @@ return [
     'Strong' => 'Kuat',
     'Previous month' => 'Bulan sebelumnya',
     'Next month' => 'Bulan berikutnya',
+    // Lists and the calendar (assets/js/pick.js)
+    'Search' => 'Cari',
+    'Nothing found.' => 'Tidak ditemukan.',
+    'Previous year' => 'Tahun sebelumnya',
+    'Next year' => 'Tahun berikutnya',
+    'In a week' => 'Seminggu lagi',
+    'In a month' => 'Sebulan lagi',
     'This month' => 'Bulan ini',
     'Pages' => 'Halaman',
     'Previous' => 'Sebelumnya',
@@ -193,6 +200,7 @@ return [
     'That Google account is already connected to another Finote account.' => 'Akun Google itu sudah terhubung ke akun Finote lain.',
     "Google couldn't be connected. Please try again." => 'Google gagal dihubungkan. Coba lagi.',
     'Google is connected. Next time you can sign in with Google.' => 'Google sudah terhubung. Lain kali kamu bisa masuk dengan Google.',
+    'Type your Finote password once to connect {email}.' => 'Ketik kata sandi Finote-mu sekali untuk menghubungkan {email}.',
     'Continue with Google' => 'Lanjutkan dengan Google',
 
     // The landing page's laptop example (assets/js/landing.js)

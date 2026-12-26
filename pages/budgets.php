@@ -60,17 +60,12 @@ $daysLeft = budget_days_left($year, $month);
 $isCurrent = ym($year, $month) === date('Y-m');
 $monthTotals = period_totals($uid, $from, $to);
 
-// Average spending of the 3 months before this one, per category (for suggestions)
-[$sy, $sm] = shift_month($year, $month, -3);
-[$aFrom] = month_bounds($sy, $sm);
-[, $aTo] = month_bounds(...shift_month($year, $month, -1));
-$avg = [];
-foreach (category_breakdown($uid, 'expense', $aFrom, $aTo) as $c) {
-    if ($c['category_id']) {
-        $avg[(int) $c['category_id']] = ceil($c['total'] / 3 / 10000) * 10000;
-    }
-}
+// Six months of spending per category; the three before this one say what is usual, and rounded up they are a suggestion
+$spending = category_months($uid, 6, $year, $month);
+$usual = array_filter(array_map(fn(array $m) => array_sum(array_slice($m, 2, 3)) / 3, $spending));
+$avg = array_map(fn(float $v) => ceil($v / 10000) * 10000, $usual);
 $budgeted = array_map('intval', array_column($budgets, 'category_id'));
+$entries = category_entries($uid, $budgeted, $year, $month);
 $expenseCats = categories_for($uid, 'expense');
 $suggest = array_values(array_filter($expenseCats, fn($c) => !in_array((int) $c['id'], $budgeted, true) && ($avg[(int) $c['id']] ?? 0) > 0));
 $unbudgetedSpend = $monthTotals['expense'] - $bt['spent'];
@@ -78,6 +73,12 @@ $unbudgetedSpend = $monthTotals['expense'] - $bt['spent'];
 $mark = $isCurrent && $budgets ? date('j') / date('t') * 100 : null;   // how much of the month is over
 
 $here = e(url('pages/budgets.php', ['month' => ym($year, $month)]));   // the month goes along with every form
+/** The buttons of a budget, on its card and in its details: change it, remove it. */
+$editButton = fn(array $b, string $class) => '<button type="button" class="btn ' . $class . '" data-open="budget-modal" data-title="' . te('Edit budget') . '" data-fill=\''
+    . attr_json(['id' => $b['id'], 'category_id' => $b['category_id'], 'amount' => $b['amount']]) . '\'>' . icon('pencil') . ' ' . te('Edit') . '</button>';
+$removeButton = fn(array $b, string $class, string $text = '') => '<button type="submit" class="btn btn-danger-ghost' . $class . '" form="budget-delete" name="id" value="' . (int) $b['id'] . '" data-confirm="'
+    . te('Remove the {name} budget? Your transactions stay.', ['name' => dn($b['name'])]) . '"' . ($text ? '' : ' aria-label="' . te('Remove') . '"') . '>' . icon('trash') . ($text ? ' ' . $text : '') . '</button>';
+$stateBadge = fn(array $b) => $b['state'] === 'over' ? badge(t('Over'), 'expense', 'alert-circle') : ($b['state'] === 'warning' ? badge(t('Careful'), 'warning', 'alert-triangle') : badge(t('On track'), 'income', 'check'));
 $actions = '<form method="post" action="' . $here . '" class="inline-form">' . csrf_field() . '<input type="hidden" name="action" value="copy">'
     . '<button class="btn btn-secondary" type="submit">' . icon('copy') . ' ' . te('Copy last month') . '</button></form>'
     . '<button type="button" class="btn btn-primary" data-open="budget-modal" data-title="' . te('New budget') . '">' . icon('plus') . ' ' . te('New budget') . '</button>';
@@ -115,14 +116,14 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
 <div class="cards-box"><div class="cards">
     <?php foreach ($budgets as $b):
         $state = $b['state']; ?>
-        <article class="card card__body stack budget-card c-<?= e(palette_key($b['color'])) ?>" data-key="b<?= (int) $b['id'] ?>">
+        <article class="card card__body stack budget-card acc-card--link c-<?= e(palette_key($b['color'])) ?>" data-key="b<?= (int) $b['id'] ?>">
             <div class="row">
                 <?= icon_tile($b['icon'], $b['color'], 'md') ?>
                 <div class="grow">
-                    <strong class="two-lines"><?= e(dn($b['name'])) ?></strong>
+                    <button type="button" class="acc-card__open fw-800" data-open="budget-<?= (int) $b['id'] ?>"><span class="two-lines"><?= e(dn($b['name'])) ?></span></button>
                     <span class="text-xs text-3"><?= e(tn((int) $b['tx_count'], '{n} transaction', '{n} transactions')) ?></span>
                 </div>
-                <?= $state === 'over' ? badge(t('Over'), 'expense', 'alert-circle') : ($state === 'warning' ? badge(t('Careful'), 'warning', 'alert-triangle') : badge(t('On track'), 'income', 'check')) ?>
+                <?= $stateBadge($b) ?>
             </div>
             <div>
                 <div class="row-between"><span class="fw-800 num"><?= e(money($b['spent'])) ?></span><span class="text-sm text-3"><?= te('of {amount}', ['amount' => money($b['amount'])]) ?></span></div>
@@ -133,12 +134,9 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
                 <span class="text-3"><?= $b['per_day'] > 0 && $isCurrent ? '≈ ' . te('{amount}/day', ['amount' => money_short($b['per_day'])]) : e(pct($b['pct'])) ?></span>
             </div>
             <div class="row" style="justify-content:flex-end;gap:.25rem">
-                <a class="btn btn-ghost btn-sm" href="<?= url('pages/transactions.php', ['month' => ym($year, $month), 'category' => $b['category_id']]) ?>"><?= icon('list') ?> <?= te('Details') ?></a>
-                <button type="button" class="btn btn-ghost btn-sm" data-open="budget-modal" data-title="<?= te('Edit budget') ?>" data-fill='<?= attr_json(['id' => $b['id'], 'category_id' => $b['category_id'], 'amount' => $b['amount']]) ?>'><?= icon('pencil') ?> <?= te('Edit') ?></button>
-                <form method="post" action="<?= $here ?>" class="inline-form" data-confirm="<?= te('Remove the {name} budget? Your transactions stay.', ['name' => dn($b['name'])]) ?>">
-                    <?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                    <button type="submit" class="btn btn-danger-ghost btn-icon btn-sm" aria-label="<?= te('Remove') ?>"><?= icon('trash') ?></button>
-                </form>
+                <button type="button" class="btn btn-ghost btn-sm" data-open="budget-<?= (int) $b['id'] ?>"><?= icon('list') ?> <?= te('Details') ?></button>
+                <?= $editButton($b, 'btn-ghost btn-sm') ?>
+                <?= $removeButton($b, ' btn-icon btn-sm') ?>
             </div>
         </article>
     <?php endforeach; ?>
@@ -167,9 +165,71 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
     </div>
 <?php endif; ?>
 
+<form method="post" id="budget-delete" action="<?= $here ?>"><?= csrf_field() ?><input type="hidden" name="action" value="delete"></form>
+<?php /* One budget in full: a click on its card, or on its line on the Dashboard (#budget-12, app.js). */
+foreach ($budgets as $b):
+    $id = (int) $b['id'];
+    $cat = (int) $b['category_id'];
+    $over = $b['remaining'] < 0;
+    $sums = $spending[$cat] ?? [];
+    $top = max($b['amount'], ...array_values($sums) ?: [0]);   // what the highest bar stands for
+    $facts = [
+        t('Monthly limit') => money($b['amount']),
+        t('Spent') => money($b['spent']),
+        t('Per day left') => $isCurrent && $b['per_day'] > 0 ? money($b['per_day']) . ' · ' . tn($daysLeft, '{n} day left', '{n} days left') : '',
+        t('Usually, per month') => isset($usual[$cat]) ? money(round($usual[$cat])) : '',
+    ]; ?>
+<div class="modal" id="budget-<?= $id ?>" role="dialog" aria-modal="true" aria-labelledby="budget-<?= $id ?>-title" hidden>
+    <div class="modal__dialog modal__dialog--sm detail detail--budget<?= $sums ? ' detail--two' : '' ?> c-<?= e(palette_key($b['color'])) ?>">
+        <button type="button" class="btn btn-ghost btn-icon btn-sm detail__close" data-close aria-label="<?= te('Close') ?>"><?= icon('x') ?></button>
+        <div class="modal__body">
+            <div>
+                <?= icon_tile($b['icon'], $b['color']) ?>
+                <h2 class="detail__title" id="budget-<?= $id ?>-title"><?= e(dn($b['name'])) ?></h2>
+                <?= figure(e(money(abs($b['remaining']))), 'detail__amount' . ($over ? ' amount--expense' : '')) ?>
+                <span class="amount-note"><?= te($over ? 'over budget' : 'left to spend') ?> · <?= e(month_name($month) . ' ' . $year) ?></span>
+                <div class="detail__badges"><?= $stateBadge($b) ?></div>
+            </div>
+            <div class="detail__bar">
+                <?= progress_bar($b['pct'], $b['state'], dn($b['name']), $mark) ?>
+                <p><?= te('{pct} used', ['pct' => pct($b['pct'])]) ?><?= $mark === null ? '' : ' · ' . te('{pct} of the month is over', ['pct' => pct($mark)]) ?></p>
+            </div>
+            <dl class="figures">
+                <?php foreach (array_filter($facts) as $label => $value): ?><div><dt><?= e($label) ?></dt><dd class="num"><?= e($value) ?></dd></div><?php endforeach; ?>
+            </dl>
+            <div class="detail__more">
+                <?php if ($sums): ?>
+                <h3 class="detail__sub"><?= te('Spending per month') ?><small><?= te('Limit') ?></small></h3>
+                <div class="month-bars">
+                    <div class="month-bars__plot" style="--limit:<?= number_format($b['amount'] / $top * 100, 2, '.', '') ?>%" aria-hidden="true"><?php foreach ($sums as $ym => $sum): ?><i<?= $ym === ym($year, $month) ? ' class="is-now' . ($over ? ' is-over' : '') . '"' : '' ?> style="height:<?= number_format($sum / $top * 100, 2, '.', '') ?>%"></i><?php endforeach; ?></div>
+                    <div class="month-bars__text"><?php foreach ($sums as $ym => $sum): ?><span><small><?= e(month_name((int) substr($ym, 5), true)) ?></small> <strong class="num"><?= e(str_replace('Rp' . NBSP, '', money_short($sum < 1e6 ? round($sum, -3) : $sum))) ?></strong></span><?php endforeach; ?></div>
+                </div>
+                <?php endif; ?>
+                <h3 class="detail__sub"><?= te($entries[$cat] ? 'What it went to' : 'Nothing spent here this month') ?></h3>
+                <?php if ($entries[$cat]): ?>
+                <div class="detail__list">
+                    <?php foreach (array_slice($entries[$cat], 0, 5) as $r): ?>
+                    <a href="<?= e(entry_url($r)) ?>">
+                        <span><strong><?= e(dn($r['title'])) ?></strong><small><?= e(fmt_day_month($r['date'])) ?> · <?= e(dn($r['account_name'])) ?><?= $r['date'] > today() ? ' · ' . te('scheduled') : '' ?></small></span>
+                        <span><?= amount_html((float) $r['delta'], 'expense', true, account_currency($uid, (int) $r['account_id'])) ?><?= amount_note_html($uid, $r) ?></span>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="modal__foot">
+            <?php if ($entries[$cat]): ?><a class="btn btn-secondary" href="<?= url('pages/transactions.php', ['month' => ym($year, $month), 'category' => $cat]) ?>"><?= icon('list') ?> <?= count($entries[$cat]) > 5 ? te('See all {n} transactions', ['n' => count($entries[$cat])]) : te('Open in Transactions') ?></a><?php endif; ?>
+            <?= $editButton($b, 'btn-primary') ?>
+            <?= $removeButton($b, '', te('Remove')) ?>
+        </div>
+    </div>
+</div>
+<?php endforeach; ?>
+
 <div class="modal" id="budget-modal" role="dialog" aria-modal="true" aria-labelledby="budget-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
-        <form method="post" action="<?= $here ?>" class="form">
+        <form method="post" action="<?= $here ?>" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="id" value="" data-clear>
@@ -186,7 +246,7 @@ page_start(t('Budgets'), 'budgets', ['subtitle' => t('Spending limits per catego
                     <select class="select" id="b-cat" name="category_id" required>
                         <option value=""><?= te('Choose a category') ?></option>
                         <?php foreach ($expenseCats as $c): ?>
-                            <option value="<?= (int) $c['id'] ?>"><?= e(dn($c['name'])) ?><?= isset($avg[(int) $c['id']]) ? ' · ' . te('avg {amount}', ['amount' => money_short($avg[(int) $c['id']])]) : '' ?></option>
+                            <option value="<?= (int) $c['id'] ?>"<?= option_look($c['icon'], $c['color']) ?>><?= e(dn($c['name'])) ?><?= isset($avg[(int) $c['id']]) ? ' · ' . te('avg {amount}', ['amount' => money_short($avg[(int) $c['id']])]) : '' ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>

@@ -116,7 +116,7 @@ page_start(t('Debts & receivables'), 'debts', [
 
 <div class="modal" id="debt-modal" role="dialog" aria-modal="true" aria-labelledby="debt-title" hidden>
     <div class="modal__dialog">
-        <form method="post" class="form">
+        <form method="post" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <div class="modal__head">
                 <h2 class="modal__title" id="debt-title"><?= te('New debt or receivable') ?></h2>

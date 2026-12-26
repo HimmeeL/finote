@@ -33,6 +33,8 @@ return [
     "AI apps connected to your Finote don't get this balance." => 'Aplikasi AI yang terhubung ke Finote-mu tidak menerima saldo ini.',
     'Not counted: money on HyperEVM or in another wallet.' => 'Tidak dihitung: uang di HyperEVM atau di wallet lain.',
 
+    // Settings -> Security -> Delete account (the owner only)
+    "To start over, clear your data instead: Hyperliquid belongs to this account, a new one won't have it." => 'Kalau mau mulai dari awal, hapus datanya saja: Hyperliquid terikat ke akun ini, akun baru tidak punya tab itu.',
     // Messages
     "That looks like a private key or seed phrase. Finote never needs it, and nothing was saved. Don't paste it anywhere: whoever has it can take your money." => 'Itu terlihat seperti private key atau seed phrase. Finote tidak pernah membutuhkannya, dan tidak ada yang disimpan. Jangan tempel di mana pun: siapa pun yang memegangnya bisa mengambil uangmu.',
     "That isn't a wallet address. It starts with 0x, followed by 40 characters (0-9 and a-f)." => 'Itu bukan alamat wallet. Alamat diawali 0x, lalu 40 karakter (0-9 dan a-f).',

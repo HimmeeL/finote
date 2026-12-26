@@ -250,7 +250,7 @@
         F.forgetAhead();   // pages that were asked for before this
         return new Promise((done) => { waiting.push(done); go(); });
     }
-    const inUse = () => document.body.classList.contains('modal-open') || F.typedOnPage()
+    const inUse = () => document.body.classList.contains('modal-open') || F.picking?.() || F.typedOnPage()
         || !!document.activeElement?.matches('textarea, select, input:not([type="radio"], [type="checkbox"])');
     const tab = () => $$('.tab.is-active').map((a) => a.getAttribute('href')).join();
     async function go() {

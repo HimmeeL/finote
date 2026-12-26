@@ -146,7 +146,7 @@ page_start($d['person_name'], 'debts', [
 
 <div class="modal" id="entry-modal" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
-        <form method="post" class="form">
+        <form method="post" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="entry">
             <div class="modal__head">
@@ -177,7 +177,7 @@ page_start($d['person_name'], 'debts', [
 
 <div class="modal" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
-        <form method="post" class="form">
+        <form method="post" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="edit">
             <div class="modal__head">

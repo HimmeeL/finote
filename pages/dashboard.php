@@ -302,7 +302,7 @@ page_start(t('Dashboard'), 'dashboard', ['subtitle' => t('{greeting}, {name}. He
                 </div>
                 <?php usort($budgets, fn($a, $b) => $b['pct'] <=> $a['pct']);
                 foreach (array_slice($budgets, 0, 4) as $b): ?>
-                    <a class="row row-link" data-key="b<?= (int) $b['id'] ?>" href="<?= url('pages/budgets.php') ?>">
+                    <a class="row row-link" data-key="b<?= (int) $b['id'] ?>" href="<?= url('pages/budgets.php') ?>#budget-<?= (int) $b['id'] ?>">
                         <?= icon_tile($b['icon'], $b['color'], 'sm') ?>
                         <div class="grow stack-sm" style="gap:.25rem">
                             <div class="row-between text-sm"><strong class="truncate"><?= e(dn($b['name'])) ?></strong><span class="text-xs fw-700 <?= $b['state'] === 'over' ? 'text-expense' : ($b['state'] === 'warning' ? 'text-warning' : 'text-3') ?>"><?= e(pct($b['pct'])) ?></span></div>

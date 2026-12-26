@@ -253,7 +253,8 @@ function js_strings(): array
               'Something went wrong on the server, so this could not be saved.',
               'Finote does not answer. Nothing was sent; what you typed is still here. Try again in a moment.',
               'Finote is installed. Open it from its own icon.', 'That entry is not in this list.',
-              'Go on in your browser. Finote comes back here by itself.', 'Updated with what was just saved somewhere else.'] as $k) {
+              'Go on in your browser. Finote comes back here by itself.', 'Updated with what was just saved somewhere else.',
+              'Close', 'Search', 'Nothing found.', 'Previous month', 'Next month', 'Previous year', 'Next year', 'Today', 'Yesterday', 'In a week', 'In a month', 'No date'] as $k) {
         $out[$k] = t($k);
     }
     return $out;

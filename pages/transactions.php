@@ -210,7 +210,7 @@ page_start(t('Transactions'), 'transactions', [
 
 <?php $chosen = count(array_filter([$type, $accountF, $categoryF])); ?>
 <div class="card tx-filter">
-    <form class="card__body toolbar" method="get">
+    <form class="card__body toolbar" method="get" autocomplete="off">
         <input type="hidden" name="month" value="<?= e(ym($year, $month)) ?>">
         <div class="input-icon">
             <i class="ti ti-search"></i>
@@ -218,15 +218,22 @@ page_start(t('Transactions'), 'transactions', [
         </div>
         <button type="button" class="btn btn-secondary toolbar__more<?= $chosen ? ' is-on' : '' ?>" data-toggle-filters aria-expanded="false"><?= icon('adjustments-horizontal') ?> <?= te('Filter') ?><?php if ($chosen): ?> <span class="count"><?= $chosen ?></span><?php endif; ?></button>
         <select class="select" name="type" data-autosubmit aria-label="<?= te('Type') ?>">
-            <?= options(['' => t('All types'), 'expense' => t('Expenses'), 'income' => t('Income'), 'transfer' => t('Transfers'), 'other' => t('Savings, debts, adjustments')], $type) ?>
+            <?= options(['' => t('All types'), 'expense' => t('Expenses'), 'income' => t('Income'), 'transfer' => t('Transfers'), 'other' => t('Savings, debts, adjustments')], $type, null,
+                ['expense' => ['icon' => 'arrow-up-right', 'color' => 'pink'], 'income' => ['icon' => 'arrow-down-left', 'color' => 'green'], 'transfer' => ['icon' => 'arrows-exchange', 'color' => 'blue'],
+                 'other' => ['icon' => 'pig-money', 'color' => 'teal']]) ?>
         </select>
         <select class="select" name="account" data-autosubmit aria-label="<?= te('Account') ?>">
-            <?= options(array_map(fn($n) => dn((string) $n), $accountNames), $accountF ?: '', t('All accounts')) ?>
+            <?= options(array_map(fn($n) => dn((string) $n), $accountNames), $accountF ?: '', t('All accounts'),
+                array_map(fn($a) => ['icon' => $a['type_icon'], 'color' => $a['color']], array_column($accounts, null, 'id'))) ?>
         </select>
         <select class="select" name="category" data-autosubmit aria-label="<?= te('Category') ?>">
             <option value=""><?= te('All categories') ?></option>
-            <?php foreach ($cats as $c): ?>
-                <option value="<?= (int) $c['id'] ?>"<?= (int) $c['id'] === $categoryF ? ' selected' : '' ?>><?= e(dn($c['name'])) ?> (<?= te($c['type'] === 'income' ? 'income' : 'expense') ?>)</option>
+            <?php foreach (['expense' => t('Expenses'), 'income' => t('Income')] as $kind => $group): ?>
+                <optgroup label="<?= e($group) ?>">
+                    <?php foreach (array_filter($cats, fn($c) => $c['type'] === $kind) as $c): ?>
+                        <option value="<?= (int) $c['id'] ?>"<?= option_look($c['icon'], $c['color']) ?><?= (int) $c['id'] === $categoryF ? ' selected' : '' ?>><?= e(dn($c['name'])) ?></option>
+                    <?php endforeach; ?>
+                </optgroup>
             <?php endforeach; ?>
         </select>
         <button class="btn btn-secondary" type="submit"><?= icon('filter') ?> <?= te('Apply') ?></button>

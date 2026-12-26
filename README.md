@@ -41,12 +41,13 @@ Features:
   switch on the landing and sign-in pages. The choice is kept in a cookie for a year. Every sign-in opens the Dashboard.
 - **Reports**: monthly/yearly view, spending-pace chart vs last month, spending calendar heatmap with
   no-spend days, category comparison, biggest expenses, print button (on paper always the light look).
-- **Budgets**: copy last month, suggested budgets from your 3-month average.
+- **Budgets**: press a budget and its details open (what is left, six months against the limit, what the money went
+  to), with *Edit* and *Remove* below; copy last month; suggested budgets from your 3-month average.
 - **Accounts**: 90-day balance chart and running-balance history per account.
 - **Clear all data** (*Settings -> Security*): start over like a new account. Everything the user
   recorded goes (accounts, transactions, transfers, budgets, goals, debts, own categories); the
   starting categories and an empty Cash account come back. The sign-in, profile, Google link, AI apps
-  and settings stay. Needs the password (or a fresh Google confirmation) and one more confirm;
+  and settings stay. Needs the password, or a check with the connected Google account, and one more confirm;
   `clear_user_data()` in `app/finance.php` deletes only that user's rows, in one transaction.
 
 ## Keeping it light
@@ -78,6 +79,18 @@ or whatever size the browser is set to); above that everything grows together: 1
 Breakpoints are in `em`, charts and diagrams read the same root size (`unit()` in `charts.js`), and
 from 1680 px (`@media (min-width: 105em)`) the pages place more side by side instead of leaving a gap.
 New CSS: use `rem`; `px` only for hairline borders and pill corners (`999px`).
+
+## Lists and dates
+
+A `<select>` and an `<input type="date">` stay ordinary fields: they hold the value and are checked, kept and sent like
+every other one. Only what opens from them is Finote's instead of the browser's (`assets/js/pick.js`): a card beside the
+field, on a phone a sheet from the bottom edge, with the mouse, a finger or the keyboard. A list shows icons and groups,
+and from ten entries on it can be searched; a date can be typed as well as chosen.
+
+A new list needs nothing but `class="select"`. `option_look()` gives an option an icon in its colour, what follows the
+last ` · ` of its text stands on the right, and `data-pick="code"` is for short codes and what they mean. Where the script
+doesn't run, the browser's own list opens. The form of the "no connection" screen has small ones of its own (`sw.js`),
+as nothing can be loaded there.
 
 Large amounts stay inside their card on every screen: print a card's main figure with `figure()`
 (`app/layout.php`; in JavaScript `Finote.figure()`). It notes about how wide the text is (`--ems`), and
@@ -216,10 +229,13 @@ How it is kept safe:
   A password can be added later in *Settings → Security*.
 - **An email that already has a Finote account is never opened by Google alone.** Sign in asks for
   that account's password once and then connects Google, so nobody can prepare an account in
-  someone else's name and wait. Password accounts can also connect Google in *Settings → Security*.
-- An account without a password confirms with Google again (within 10 minutes) before setting a
-  password, changing its email or being deleted. Google can be disconnected only once the account
-  has a password.
+  someone else's name and wait. Password accounts can also connect Google in *Settings → Security*:
+  the Google account with the same email at once, one with another email only after the password, so
+  nobody can add theirs on a laptop that was left open.
+- **A check with the connected Google account counts like the password** (`is_you()`, for 10 minutes): to
+  choose a new password, change the email, clear all data, delete the account or connect Hyperliquid. So
+  whoever always comes in with Google and forgot the password, or never had one, isn't stuck. Google can
+  be disconnected only once the account has a password.
 - Google sign-ups count toward the same sign-up limit per network (50 per hour). *Keep me signed
   in* works the same way (until Sign out).
 - Automated tests point Finote at a fake Google with `GOOGLE_TEST_SERVER` (only accepted as
@@ -324,6 +340,7 @@ assets/css/theme.css      gradients, glass, pill controls, scrollbars, dark mode
 assets/css/landing.css    landing page
 assets/js/app.js          modals, money inputs, quick-add form, confirmations, toasts
 assets/js/forms.js        sends the forms; keeps what is typed until it is saved (server side: app/forms.php)
+assets/js/pick.js         the lists and the calendar that open from a field
 assets/js/live.js         the page changes in place after a change, here or elsewhere (server side: changes.php)
 assets/js/charts.js       draws the charts from their data-chart, and moves them on to new figures
 manifest*.webmanifest     Finote as an app on a phone (English, Indonesian); pictures in assets/images/app/
@@ -371,8 +388,8 @@ Hardening added after the December 2026 security review:
   it gets a new one). The table creates itself on first use, with Row Level Security on Supabase.
   The form key (CSRF) of such a device is an HMAC of its token, so a form that was open while the
   free server restarted can still be sent; it can't be guessed from anything Finote stores.
-- Changing the sign-in **email needs the current password** (or, for an account that only uses
-  Google, a fresh Google check). Every sign-up attempt counts toward the per-network limit (50 per
+- Changing the sign-in **email needs the current password** (or a fresh check with the connected
+  Google account). Every sign-up attempt counts toward the per-network limit (50 per
   hour).
 - **Forms can only be sent to Finote itself** and to `accounts.google.com` (CSP `form-action`); the
   "Allow access" page of an AI app also to that app's return address.
@@ -521,6 +538,7 @@ in `app/bootstrap.php`.
 
 | Version | Released    | What changed |
 |---------|-------------|--------------|
+| 1.11.0  | 26 Dec 2026 | Whoever signs in with Google no longer needs the Finote password to clear the data, delete the account or choose a new password: a check with Google is enough. Finote's own lists and calendar instead of the browser's, with icons, groups and a search; on a phone they come up from the bottom edge. Press a budget and its details open: what is left, six months against the limit and what the money went to, with *Edit* and *Remove* below. The command for Claude Code has its own *Copy* button |
 | 1.10.1  | 25 Dec 2026 | The sign-in and sign-up pages say what people agree to; signing in fits the shortest phones without scrolling, and signing up scrolls less; English says good evening; the Windows app can also be packaged for the Microsoft Store (see *Microsoft Store*) |
 | 1.10.0  | 24 Dec 2026 | Nothing is loaded again after saving, changing or deleting: figures, lists and charts change in place, and the page stays where it was. What is saved on another device, in another tab or by an AI app appears by itself within a few seconds. The side menu folds to its icons and opens again, and stays the way it was left. Another month and the report table fit the smallest phones |
 | 1.9.1   | 24 Dec 2026 | Press an entry in *Transactions* and its details open, with *Edit* and *Delete* below (deposits, withdrawals, loans and payments can be edited now as well); what the Dashboard and Reports show leads to that entry or goal; no account can end up below zero, neither on the pages nor through an AI app, and the message offers to put the balance right; a first step for somebody who has just signed up; the drawings keep moving by themselves |

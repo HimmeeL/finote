@@ -19,7 +19,7 @@
    - [data-when-edit]                   shown only while the form changes something that exists
    - <button data-toggle-filters>       phones: opens and closes the menus in its .toolbar
    - <select data-autosubmit>           submits its form on change
-   - <button data-copy="field-id">      copies that input's text (toast "Copied.")
+   - <button data-copy="id">            copies what is in that field, or that element's text (toast "Copied.")
    - <button data-install>              installs Finote as an app; hidden while the browser doesn't offer that
    - <div class="dropdown"><button data-dropdown>..</button><div class="dropdown__menu">..</div></div>
    - [data-tx-form]                     expense / income / transfer form (fields toggle by kind)
@@ -325,7 +325,10 @@
         if (opener) {
             e.preventDefault();
             closeDropdowns();
-            openModal(document.getElementById(opener.dataset.open), opener);
+            const from = opener.closest('.modal'), to = document.getElementById(opener.dataset.open);
+            if (from) closeModal(from);   // the form takes the place of the details it was opened from
+            openModal(to, opener);
+            if (from) cameFrom.set(to, cameFrom.get(from));
             return;
         }
         const closer = e.target.closest('[data-close]');
@@ -363,7 +366,7 @@
         if (showing) return;
         showing = true;
         setTimeout(() => { showing = false; }, 0);
-        el.focus({ preventScroll: true });
+        if (!TOUCH || !el.matches('select, input[type="date"]')) el.focus({ preventScroll: true });   // (with it an iPhone opens its own list)
         el.scrollIntoView({ block: 'center' });
     }, true);
     function noError(el) {
@@ -913,15 +916,21 @@
         if (label) label.textContent = v ? t(['Weak', 'Weak', 'Fair', 'Good', 'Strong'][s]) : '';
     });
 
-    // ---- Copy buttons: <button data-copy="field-id"> copies that field's text -------
+    // ---- Copy buttons: <button data-copy="id"> copies a field, or the text of an element -------
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-copy]');
-        const field = btn && document.getElementById(btn.dataset.copy);
-        if (!field) return;
-        const copied = () => toast('success', t('Copied.'));
-        const byHand = () => { field.focus(); field.select(); };   // still selected for Ctrl+C
+        const from = btn && document.getElementById(btn.dataset.copy);
+        if (!from) return;
+        const copied = () => {
+            toast('success', t('Copied.'));
+            const sign = $('.ti-copy', btn);   // a tick for a moment, where one is looking
+            if (!sign) return;
+            sign.classList.replace('ti-copy', 'ti-check');
+            setTimeout(() => sign.classList.replace('ti-check', 'ti-copy'), 2000);
+        };
+        const byHand = () => { if (from.select) { from.focus(); from.select(); } else getSelection().selectAllChildren(from); };   // still selected for Ctrl+C
         if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(field.value).then(copied, byHand);
+            navigator.clipboard.writeText((from.value ?? from.textContent).trim()).then(copied, byHand);
         } else {
             byHand();
             try { if (document.execCommand('copy')) copied(); } catch (_) { /* selected: copy by hand */ }
@@ -1244,12 +1253,18 @@
     }
 
     // What an address opens: #add the form for a new transaction ("Add a transaction", held on the app's icon),
-    // #entry-tx-12 the details of that entry (a click on it on the Dashboard), #adjust-3 "Adjust balance" of that account.
+    // #entry-tx-12 the details of that entry (a click on it on the Dashboard), #budget-3 of that budget, #adjust-3 "Adjust balance" of that account.
     function openFromAddress() {
         const form = document.getElementById('tx-modal'), entry = /^#(entry-[a-z]+-\d+)$/.exec(location.hash)?.[1];
         const adjust = /^#adjust-\d+$/.test(location.hash) && $(location.hash);
-        if (!(location.hash === '#add' && form) && !(entry && detail) && !adjust) return;
+        const budget = /^#budget-\d+$/.test(location.hash) && $('[data-open="' + location.hash.slice(1) + '"]');
+        if (!(location.hash === '#add' && form) && !(entry && detail) && !adjust && !budget) return;
         history.replaceState(null, '', location.pathname + location.search);   // or it would open again after saving
+        if (budget) {
+            budget.closest('.card').scrollIntoView({ block: 'center', behavior: 'instant' });
+            openModal(document.getElementById(budget.dataset.open), budget);
+            return;
+        }
         if (!entry) { openModal(adjust ? document.getElementById(adjust.dataset.open) : form, adjust || $('.fab')); return; }
         const row = document.getElementById(entry);
         if (!row) { toast('warning', t('That entry is not in this list.')); return; }
@@ -1272,5 +1287,5 @@
 
     window.Finote = { toast, rp, rpShort, money, figure, parseRp, openModal, closeModal, fillForm, csrf, base, t, $, $$,
         openFromAddress, busy, confirmFirst, wake, quiet, asApp, loadingLine, heard: (yes) => { heard = yes ? Date.now() : 0; }, forgetAhead: () => forgetAhead(),
-        keep, CALM, sent, every, flashes, still: () => still(), own: { on: 0, n: 0 } };   // (own: forms on their way, and how many went)
+        onBack, offBack, keep, CALM, sent, every, flashes, still: () => still(), own: { on: 0, n: 0 } };   // (own: forms on their way, and how many went)
 })();

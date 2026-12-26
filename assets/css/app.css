@@ -260,6 +260,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card__head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1.125rem 1.25rem 0; flex-wrap: wrap; }
 .card__title { font-size: .9375rem; font-weight: 800; letter-spacing: -0.01em; display: flex; align-items: center; gap: .5rem; }
 .card__title .ti { color: var(--primary); font-size: 1.125rem; }
+.card__title .text-expense .ti { color: inherit; }
 .card__sub { font-size: .78125rem; color: var(--text-3); margin-top: .125rem; }
 .card__body { padding: 1.125rem 1.25rem 1.25rem; }
 .card__body--flush { padding: .5rem 0; }
@@ -692,6 +693,7 @@ body.modal-open { overflow: hidden; }
 .auth__switch { color: var(--text-2); text-align: center; }
 .auth__row { display: flex; align-items: center; justify-content: space-between; gap: .5rem .75rem; flex-wrap: wrap; margin-top: .125rem; }
 .auth__note { color: var(--text-3); font-size: .78125rem; text-align: center; margin-top: -.375rem; }
+.auth__note--after { margin-top: 0; text-wrap: balance; }
 /* A button that looks like a link (forms that only post an action) */
 .link-btn { appearance: none; background: none; border: 0; padding: .125rem 0; margin: 0; font: inherit; font-size: .8125rem; font-weight: 600; color: var(--primary); cursor: pointer; border-radius: .375rem; }
 .link-btn:hover { color: var(--primary-ink, var(--primary)); text-decoration: underline; text-underline-offset: .1875rem; }
@@ -712,6 +714,7 @@ body.modal-open { overflow: hidden; }
 .consent__actions .btn-lg { margin-top: 0; }
 /* Settings -> AI */
 .copy-field { display: flex; gap: .5rem; flex-wrap: wrap; }
+.copy-field > .code-line { flex: 1 1 15rem; }
 .copy-field .input { flex: 1 1 15rem; min-width: 0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .8125rem; }
 .input--mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .plain-x, .toast { font-feature-settings: "calt" 0; }   /* the font turns the x of "0x…" into a times sign */
@@ -784,6 +787,9 @@ body.modal-open { overflow: hidden; }
 .btn-google:active { background: #EDEFEF; }
 .btn-google:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 999px; }
 .btn-google--inline { width: auto; height: 2.75rem; }
+/* "is it you?" in Settings: the line and the Google button side by side, below each other on a phone */
+.or-google { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem .875rem; }
+.card[id] { scroll-margin-top: 6rem; }   /* back from Google at this card, not under the bar at the top */
 .btn-google__g { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; flex: none; border-radius: 50%; background: #FFFFFF; }
 .btn-google__g svg, .google-g svg { display: block; width: 1.125rem; height: 1.125rem; }
 .google-g { display: inline-grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 1px var(--border); vertical-align: middle; }

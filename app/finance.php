@@ -600,6 +600,46 @@ function budget_status(int $uid, int $year, int $month): array
     return sort_by_shown_name($list);
 }
 
+/** Spending per category in the $months months up to this one: [category id => ['2026-07' => total, ...]], each with every month. */
+function category_months(int $uid, int $months, int $year, int $month): array
+{
+    [$y, $m] = shift_month($year, $month, 1 - $months);
+    $every = [];
+    for ($i = 0; $i < $months; $i++) {
+        $every[ym(...shift_month($y, $m, $i))] = 0.0;
+    }
+    $found = [];
+    foreach (rows('SELECT category_id, ' . sql_ym('date') . " AS ym, SUM(amount) AS total
+                     FROM transactions
+                    WHERE user_id = ? AND type = 'expense' AND category_id IS NOT NULL AND date BETWEEN ? AND ?
+                    GROUP BY category_id, " . sql_ym('date'), [$uid, month_bounds($y, $m)[0], month_bounds($year, $month)[1]]) as $r) {
+        $id = (int) $r['category_id'];
+        $found[$id] ??= $every;
+        $found[$id][$r['ym']] = (float) $r['total'];
+    }
+    return $found;
+}
+
+/** What was spent in these categories in a month, newest first: [category id => entries, as from ledger_sql()]. */
+function category_entries(int $uid, array $categoryIds, int $year, int $month): array
+{
+    $found = array_fill_keys($categoryIds, []);
+    if (!$found) {
+        return [];
+    }
+    [$ledger, $params] = ledger_sql($uid);
+    $list = rows("SELECT l.*, a.name AS account_name
+                    FROM ($ledger) l
+                    JOIN accounts a ON a.id = l.account_id
+                   WHERE l.src = 'tx' AND l.kind = 'expense' AND l.date BETWEEN ? AND ?
+                     AND l.category_id IN (" . implode(', ', array_fill(0, count($found), '?')) . ")
+                   ORDER BY l.date DESC, l.created_at DESC, l.ref_id DESC", [...$params, ...month_bounds($year, $month), ...array_keys($found)]);
+    foreach ($list as $r) {
+        $found[(int) $r['category_id']][] = $r;
+    }
+    return $found;
+}
+
 /** Days left in the month including today (0 for past months, full length for future months). */
 function budget_days_left(int $year, int $month): int
 {

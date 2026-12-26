@@ -10,6 +10,7 @@
  * that link on screen, only for a private single-user demo.
  */
 require __DIR__ . '/../app/bootstrap.php';
+require __DIR__ . '/../app/google.php';
 require __DIR__ . '/../app/mail.php';
 require __DIR__ . '/../app/reset_codes.php';
 guest_only();
@@ -180,6 +181,7 @@ auth_start(t('Forgot password'));
             </div>
             <button type="submit" class="btn btn-primary btn-lg btn-block"><?= te($canMail ? 'Send code' : 'Create reset link') ?></button>
         </form>
+        <?php if (google_ready()): ?><p class="auth__note auth__note--after"><?= te('Is your account connected to Google? Sign in with Google, then choose a new password in Settings, Security.') ?></p><?php endif; ?>
 <?php endif; ?>
         <p class="auth__switch"><a class="fw-700" href="<?= url('auth/login.php') ?>"><i class="ti ti-arrow-left"></i> <?= te('Back to sign in') ?></a></p>
 <?php auth_end(); ?>

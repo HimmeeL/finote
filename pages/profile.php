@@ -4,10 +4,12 @@ require __DIR__ . '/../app/google.php';
 require __DIR__ . '/../app/ai.php';
 $user = require_login();
 $uid = (int) $user['id'];
-// An account made with "Sign in with Google" has no password until one is set. Where a password
-// is asked for (new email, set a password, delete the account), it confirms with Google instead:
-// a Google sign-in in this session in the last 10 minutes (google_recent()).
+// Where a password is asked for (new email, new password, clear the data, delete the account), a check with
+// the connected Google account counts as well: is_you() in app/google.php. An account made with "Sign in
+// with Google" has no password until one is set, and whoever always comes in with Google may have forgotten it.
 $hasPw = has_password((string) scalar('SELECT password FROM users WHERE id = ?', [$uid]));
+/** Which of the two a form asked for, for the message when it wasn't right: the password, or only the check with Google. */
+$byPassword = fn(string $field): bool => isset($_POST[$field]) || ($hasPw && !google_link_of($uid));
 
 if (is_post()) {
     verify_csrf();
@@ -25,9 +27,9 @@ if (is_post()) {
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
             flash('error', t('That email address doesn\'t look right.'));
         } elseif ($email !== mb_strtolower((string) $user['email'])
-            && !($hasPw ? password_verify((string) ($_POST['current_password'] ?? ''), (string) scalar('SELECT password FROM users WHERE id = ?', [$uid])) : google_recent())) {
+            && !is_you($uid, $_POST['current_password'] ?? null)) {
             // Your email is how you sign in, so changing it needs your password (like a password change).
-            flash('error', t($hasPw ? 'Enter your current password to change your email.' : 'Confirm with Google first, then change your email.'));
+            flash('error', t($byPassword('current_password') ? 'Enter your current password to change your email.' : 'Confirm with Google first, then change your email.'));
         } elseif (scalar('SELECT COUNT(*) FROM users WHERE email = ? AND id <> ?', [$email, $uid])) {
             flash('error', t('Another account already uses that email.'));
         } else {
@@ -51,10 +53,9 @@ if (is_post()) {
         q('UPDATE users SET theme = ? WHERE id = ?', [$theme, $uid]);
         flash('success', t($theme === 'dark' ? 'Dark mode is on.' : 'Light mode is on.'));
     } elseif ($action === 'password') {
-        $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
         $new = (string) ($_POST['new_password'] ?? '');
-        if ($hasPw ? !password_verify((string) ($_POST['current_password'] ?? ''), $hash) : !google_recent()) {
-            flash('error', t($hasPw ? 'Your current password is not correct.' : 'Confirm with Google first, then set your password.'));
+        if (!is_you($uid, $_POST['current_password'] ?? null)) {
+            flash('error', t($byPassword('current_password') ? 'Your current password is not correct.' : 'Confirm with Google first, then set your password.'));
         } elseif (mb_strlen($new) < 8 || strlen($new) > 72) {
             flash('error', t('The new password needs 8 to 72 characters.'));
         } elseif ($new !== ($_POST['confirm_password'] ?? '')) {
@@ -95,9 +96,8 @@ if (is_post()) {
             flash('success', $n ? tn($n, 'Category deleted. {n} transaction is now uncategorized.', 'Category deleted. {n} transactions are now uncategorized.') : t('Category deleted.'));
         }
     } elseif ($action === 'delete_account') {
-        $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
-        if ($hasPw ? !password_verify((string) ($_POST['password'] ?? ''), $hash) : !google_recent()) {
-            flash('error', t($hasPw ? 'Password is not correct. Your account was not deleted.' : 'Confirm with Google first. Your account was not deleted.'));
+        if (!is_you($uid, $_POST['password'] ?? null)) {
+            flash('error', t($byPassword('password') ? 'Password is not correct. Your account was not deleted.' : 'Confirm with Google first. Your account was not deleted.'));
         } else {
             q('DELETE FROM users WHERE id = ?', [$uid]);
             logout_user();
@@ -107,16 +107,28 @@ if (is_post()) {
             redirect('index.php');
         }
     } elseif ($action === 'clear_data') {   // start over like a new account; the sign-in stays
-        $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
-        if ($hasPw ? !password_verify((string) ($_POST['password'] ?? ''), $hash) : !google_recent()) {
-            flash('error', t($hasPw ? 'Password is not correct. Nothing was deleted.' : 'Confirm with Google first. Nothing was deleted.'));
+        if (!is_you($uid, $_POST['password'] ?? null)) {
+            flash('error', t($byPassword('password') ? 'Password is not correct. Nothing was deleted.' : 'Confirm with Google first. Nothing was deleted.'));
         } else {
             clear_user_data($uid);
             flash('success', t('All your data is cleared. You start again with the starting categories and an empty Cash account.'));
             redirect('pages/dashboard.php');
         }
     } elseif ($action === 'google') {   // connect Google, or confirm with it
-        google_start('settings', false, input('tab') === 'profile' ? 'profile' : 'security');
+        google_start('settings', false, (string) input('tab'), (string) input('google'));
+    } elseif ($action === 'google_connect') {   // the Google account has another email than this one: the password first
+        $waits = google_pending($uid);
+        if (!$waits) {
+            flash('error', t('That Google sign-in expired. Please try again.'));
+        } elseif (!is_you($uid, $_POST['password'] ?? null)) {
+            flash('error', t('Password is not correct. Google was not connected.'));
+        } elseif (!google_connect($uid, $waits)) {
+            flash('error', t('Google couldn\'t be connected. Please try again.'));
+        } else {
+            unset($_SESSION['google_link']);
+            $_SESSION['google_ok'] = ['uid' => $uid, 'at' => time()];
+            flash('success', t('Google is connected. Next time you can sign in with Google.'));
+        }
     } elseif ($action === 'google_disconnect') {
         if (!$hasPw) {
             flash('error', t('Set a password first: Google is how you sign in now.'));
@@ -132,9 +144,8 @@ if (is_post()) {
             flash('success', t('Google is disconnected. Sign in with your email and password.'));
         }
     } elseif ($action === 'hyperliquid_connect' && hyperliquid_allowed($uid)) {   // the owner's own wallet address, to read its balance
-        $hash = (string) scalar('SELECT password FROM users WHERE id = ?', [$uid]);
-        if ($hasPw ? !password_verify((string) ($_POST['password'] ?? ''), $hash) : !google_recent()) {
-            flash('error', t($hasPw ? 'Password is not correct. Nothing was connected.' : 'Confirm with Google first. Nothing was connected.'));
+        if (!is_you($uid, $_POST['password'] ?? null)) {
+            flash('error', t($byPassword('password') ? 'Password is not correct. Nothing was connected.' : 'Confirm with Google first. Nothing was connected.'));
         } elseif ($problem = hyperliquid_connect($uid, (string) ($_POST['address'] ?? ''))) {
             flash('error', $problem);
         } else {
@@ -167,6 +178,30 @@ $username = username_of($uid);
 $gReady = google_ready();
 $gLink = google_link_of($uid);
 $gFresh = google_recent();
+$gWaits = $gLink ? null : google_pending($uid);
+
+/**
+ * The part of a form that asks "is it you?": the password, or the connected Google account instead. After a Google
+ * check neither is asked. $card: the card it is in, where the way back from Google ends. $texts: the password's
+ * 'label', a 'hint' under it, and what to say after the check ('ok').
+ */
+$askWho = static function (string $id, string $card, string $name = 'password', array $texts = []) use ($hasPw, $gFresh, $gLink, $gReady): void {
+    $texts += ['label' => t('Your Finote password'), 'hint' => '', 'ok' => t('Confirmed with Google.')];
+    if ($gFresh) {
+        echo '<p class="hint text-income">' . icon('circle-check') . ' ' . e($texts['ok']) . '</p>';
+        return;
+    }
+    if ($hasPw) {
+        echo '<div class="field"><label class="label" for="' . $id . '">' . e($texts['label']) . '</label>'
+            . '<input class="input" type="password" id="' . $id . '" name="' . $name . '" placeholder="' . te('The one you sign in with') . '" autocomplete="current-password" required>'
+            . ($texts['hint'] !== '' ? '<span class="hint">' . e($texts['hint']) . '</span>' : '') . '</div>';
+        if (!$gLink || !$gReady) {
+            return;
+        }
+    }
+    echo '<div class="or-google"><p class="hint">' . te($hasPw ? 'Forgot your password? Confirm with Google instead.' : 'First, confirm it\'s you with Google.') . '</p>'
+        . ($gReady ? google_button(null, 'google-form', false, $card) : '') . '</div>';
+};
 
 $aiApps = $tab === 'ai' ? ai_connections($uid) : [];
 $mcpUrl = ai_connect_url();
@@ -204,10 +239,11 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 </div>
                 <div class="field"><label class="label" for="p-email"><?= te('Email') ?></label><input class="input" type="email" id="p-email" name="email" value="<?= e($user['email']) ?>" required></div>
                 <div class="field" data-reveal-for="p-email" hidden>
-                    <?php if ($hasPw): ?>
+                    <?php if ($hasPw && !$gFresh): ?>
                         <label class="label" for="p-cur"><?= te('Current password') ?></label>
                         <input class="input" type="password" id="p-cur" name="current_password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password">
                         <span class="hint"><?= te('Needed because your email is how you sign in.') ?></span>
+                        <?php if ($gLink && $gReady): ?><div class="or-google"><p class="hint"><?= te('Forgot your password? Confirm with Google instead.') ?></p><?= google_button(null, 'google-form', false) ?></div><?php endif; ?>
                     <?php elseif ($gFresh): ?>
                         <span class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google. You can change your email now.') ?></span>
                     <?php else: ?>
@@ -312,7 +348,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
 
     <div class="modal" id="cat-modal" role="dialog" aria-modal="true" aria-labelledby="cat-title" hidden>
         <div class="modal__dialog">
-            <form method="post" class="form">
+            <form method="post" class="form" autocomplete="off">
                 <?= csrf_field() ?><input type="hidden" name="action" value="category"><input type="hidden" name="tab" value="categories">
                 <input type="hidden" name="id" value="" data-clear>
                 <div class="modal__head">
@@ -428,7 +464,10 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                 </div>
                 <div class="stack-sm">
                     <h3 class="ai-steps__title"><?= te('Claude Code') ?></h3>
-                    <pre class="code-line"><code>claude mcp add --transport http finote <?= e($mcpUrl) ?></code></pre>
+                    <div class="copy-field">
+                        <code class="code-line" id="mcp-command">claude mcp add --transport http finote <?= e($mcpUrl) ?></code>
+                        <button type="button" class="btn btn-secondary" data-copy="mcp-command" aria-label="<?= te('Copy the command') ?>"><?= icon('copy') ?> <?= te('Copy') ?></button>
+                    </div>
                     <span class="hint"><?= te('Then type /mcp in Claude Code and choose Authenticate.') ?></span>
                 </div>
                 <?php if (str_ends_with((string) parse_url($mcpUrl, PHP_URL_HOST), '.onrender.com')): /* Render's free plan */ ?>
@@ -510,18 +549,7 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
                     <input class="input input--mono" id="hl-address" name="address" placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" required>
                     <span class="hint"><?= te('The address of your main account: 0x and 40 characters. Sub-accounts are added by themselves.') ?></span>
                 </div>
-                <?php if ($hasPw): ?>
-                <div class="field">
-                    <label class="label" for="hl-pw"><?= te('Your Finote password') ?></label>
-                    <input class="input" type="password" id="hl-pw" name="password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required>
-                    <span class="hint"><?= te('Only to make sure it\'s you. It is not a Hyperliquid password, and never a private key.') ?></span>
-                </div>
-                <?php elseif ($gFresh): ?>
-                <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
-                <?php else: ?>
-                <p class="text-2 text-sm"><?= te('First, confirm it\'s you with Google.') ?></p>
-                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div><?php endif; ?>
-                <?php endif; ?>
+                <?php $askWho('hl-pw', '', 'password', ['hint' => t('Only to make sure it\'s you. It is not a Hyperliquid password, and never a private key.')]); ?>
                 <div><button class="btn btn-primary" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('plug-connected') ?> <?= te('Connect') ?></button></div>
             </form>
         </div>
@@ -549,7 +577,16 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
             </div>
         </div>
         <div class="card__body">
-            <?php if (!$gLink): ?>
+            <?php if ($gWaits): /* another email than this account's: the password first */ ?>
+                <form method="post" class="form">
+                    <?= csrf_field() ?><input type="hidden" name="action" value="google_connect"><input type="hidden" name="tab" value="security">
+                    <p><?= t('To connect {email}, type your Finote password once.', ['email' => '<strong>' . e($gWaits['email']) . '</strong>']) ?></p>
+                    <div class="field"><label class="label" for="g-pw"><?= te('Your Finote password') ?></label><input class="input" type="password" id="g-pw" name="password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required>
+                        <span class="hint"><?= te('It is another address than your Finote email, so this makes sure nobody else connects their Google account.') ?></span></div>
+                    <div class="or-google"><button class="btn btn-primary" type="submit"><?= icon('plug-connected') ?> <?= te('Connect Google') ?></button>
+                        <button class="btn btn-ghost" type="submit" form="google-form" name="google" value="1" formnovalidate><?= te('Use another Google account') ?></button></div>
+                </form>
+            <?php elseif (!$gLink): ?>
                 <?= google_button(null, 'google-form', false) ?>
             <?php elseif ($hasPw): ?>
                 <form method="post" data-confirm="<?= te('Disconnect Google? You will then sign in with your email and password.') ?>">
@@ -563,22 +600,19 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
     </div>
     <?php endif; ?>
     <div class="grid grid-2">
-        <div class="card">
+        <div class="card" id="set-password">
             <div class="card__head"><h2 class="card__title"><?= icon('key') ?> <?= te($hasPw ? 'Change password' : 'Set a password') ?></h2></div>
             <?php if (!$hasPw && !$gFresh): ?>
             <div class="card__body stack">
                 <p class="text-2"><?= te('Your account signs in with Google. Add a password to also sign in with your email. First, confirm it\'s you with Google.') ?></p>
-                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div>
+                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false, 'set-password') ?></div>
                 <?php else: ?><p class="hint"><?= te('Or sign out and use "Forgot password?" on the sign-in page.') ?></p><?php endif; ?>
             </div>
             <?php else: ?>
             <form method="post" class="card__body form">
                 <?= csrf_field() ?><input type="hidden" name="action" value="password"><input type="hidden" name="tab" value="security">
-                <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="pw-cur"><?= te('Current password') ?></label><input class="input" type="password" id="pw-cur" name="current_password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required></div>
-                <?php else: ?>
-                <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google. Choose your password.') ?></p>
-                <?php endif; ?>
+                <?php $askWho('pw-cur', 'set-password', 'current_password', ['label' => t('Current password'), 'ok' => t('Confirmed with Google. Choose your password.'),
+                    'hint' => !$gLink && $gReady ? t('Forgot your password? First connect the Google account for {email} above.', ['email' => $user['email']]) : '']); ?>
                 <div class="field"><label class="label" for="pw-new"><?= te('New password') ?></label>
                     <div class="password-field"><input class="input" type="password" id="pw-new" name="new_password" placeholder="<?= te('8+ characters') ?>" minlength="8" autocomplete="new-password" data-strength="pw-meter" required>
                     <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toggle-password aria-label="<?= te('Show password') ?>"><?= icon('eye') ?></button></div>
@@ -589,36 +623,23 @@ page_start(t('Settings'), 'profile', ['subtitle' => t('Your profile, categories,
             <?php endif; ?>
         </div>
         <div class="stack">
-        <div class="card card--danger">
+        <div class="card card--danger" id="clear-data">
             <div class="card__head"><h2 class="card__title"><span class="text-expense"><?= icon('eraser') ?></span> <?= te('Clear all data') ?></h2></div>
             <form method="post" class="card__body form" data-confirm="<?= te('This permanently deletes all your accounts, transactions, transfers, budgets, savings goals, debts and the categories you added. This cannot be undone.') ?>" data-confirm-label="<?= te('Clear all data') ?>">
                 <?= csrf_field() ?><input type="hidden" name="action" value="clear_data"><input type="hidden" name="tab" value="security">
                 <p class="text-2"><?= te('Start fresh, like a new account: everything you recorded is removed, and you get the starting categories and an empty Cash account again.') ?></p>
                 <p class="hint"><?= te('Your sign-in, profile, Google link, AI apps and settings stay.') ?></p>
-                <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="clear-pw"><?= te('Your Finote password') ?></label><input class="input" type="password" id="clear-pw" name="password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required></div>
-                <?php elseif ($gFresh): ?>
-                <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
-                <?php else: ?>
-                <p class="text-2 text-sm"><?= te('First, confirm it\'s you with Google.') ?></p>
-                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div><?php endif; ?>
-                <?php endif; ?>
+                <?php $askWho('clear-pw', 'clear-data'); ?>
                 <div><button class="btn btn-danger" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('eraser') ?> <?= te('Clear all my data') ?></button></div>
             </form>
         </div>
-        <div class="card card--danger">
+        <div class="card card--danger" id="delete-account">
             <div class="card__head"><h2 class="card__title"><span class="text-expense"><?= icon('alert-triangle') ?></span> <?= te('Delete account') ?></h2></div>
             <form method="post" class="card__body form" data-confirm="<?= te('This permanently deletes your account, accounts, transactions, budgets, goals and debts. This cannot be undone.') ?>">
                 <?= csrf_field() ?><input type="hidden" name="action" value="delete_account"><input type="hidden" name="tab" value="security">
                 <p class="text-2"><?= te('Everything you recorded in Finote will be removed.') ?></p>
-                <?php if ($hasPw): ?>
-                <div class="field"><label class="label" for="del-pw"><?= te('Your Finote password') ?></label><input class="input" type="password" id="del-pw" name="password" placeholder="<?= te('The one you sign in with') ?>" autocomplete="current-password" required></div>
-                <?php elseif ($gFresh): ?>
-                <p class="hint text-income"><?= icon('circle-check') ?> <?= te('Confirmed with Google.') ?></p>
-                <?php else: ?>
-                <p class="text-2 text-sm"><?= te('First, confirm it\'s you with Google.') ?></p>
-                <?php if ($gReady): ?><div><?= google_button(null, 'google-form', false) ?></div><?php endif; ?>
-                <?php endif; ?>
+                <?php if ($hlMine): ?><p class="text-2"><?= te('To start over, clear your data instead: Hyperliquid belongs to this account, a new one won\'t have it.') ?></p><?php endif; ?>
+                <?php $askWho('del-pw', 'delete-account'); ?>
                 <div><button class="btn btn-danger" type="submit"<?= !$hasPw && !$gFresh ? ' disabled' : '' ?>><?= icon('trash') ?> <?= te('Delete my account') ?></button></div>
             </form>
         </div>

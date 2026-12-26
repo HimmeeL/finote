@@ -77,6 +77,7 @@ return [
     "Finote can't send email yet. Ask the person who runs this Finote to make a reset link for you ({command})." => 'Finote belum bisa mengirim email. Minta pengelola Finote ini membuatkan tautan reset untukmu ({command}).',
     'Send code' => 'Kirim kode',
     'Create reset link' => 'Buat tautan reset',
+    'Is your account connected to Google? Sign in with Google, then choose a new password in Settings, Security.' => 'Akunmu terhubung ke Google? Masuk dengan Google, lalu buat kata sandi baru di Pengaturan, bagian Keamanan.',
     'Back to sign in' => 'Kembali ke halaman masuk',
 
     // Reset password (the link)

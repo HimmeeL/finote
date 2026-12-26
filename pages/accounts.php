@@ -229,7 +229,7 @@ page_start(t('Accounts'), 'accounts', [
 
 <div class="modal" id="account-modal" role="dialog" aria-modal="true" aria-labelledby="account-title" hidden>
     <div class="modal__dialog">
-        <form method="post" class="form">
+        <form method="post" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="id" value="" data-clear>
@@ -245,12 +245,12 @@ page_start(t('Accounts'), 'accounts', [
                     </div>
                     <div class="field">
                         <label class="label" for="acc-type"><?= te('Type') ?></label>
-                        <select class="select" id="acc-type" name="type"><?= options(array_map(fn($type) => t($type['label']), ACCOUNT_TYPES), 'bank') ?></select>
+                        <select class="select" id="acc-type" name="type"><?= options(array_map(fn($type) => t($type['label']), ACCOUNT_TYPES), 'bank', null, ACCOUNT_TYPES) ?></select>
                     </div>
                 </div>
                 <div class="field">
                     <label class="label" for="acc-currency"><?= te('Currency') ?></label>
-                    <select class="select" id="acc-currency" name="currency" data-currency-for="initial_balance" data-new-only><?= currency_options() ?></select>
+                    <select class="select" id="acc-currency" name="currency" data-currency-for="initial_balance" data-pick="code" data-new-only><?= currency_options() ?></select>
                     <span class="hint" data-when-new><?= te('Kept in this currency and also counted in rupiah at today\'s rate. It can\'t be changed later.') ?></span>
                 </div>
                 <div class="field">
@@ -275,7 +275,7 @@ page_start(t('Accounts'), 'accounts', [
 
 <div class="modal" id="adjust-modal" role="dialog" aria-modal="true" aria-labelledby="adjust-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
-        <form method="post" class="form">
+        <form method="post" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="adjust">
             <input type="hidden" name="id" value="" data-clear>

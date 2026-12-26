@@ -7,6 +7,7 @@ return [
     'Ask Claude to record your income and expenses, or to answer questions about your money. It works only after you allow it, and only on your Finote.' => 'Minta Claude mencatat pemasukan dan pengeluaranmu, atau menjawab pertanyaan soal uangmu. Ini hanya berjalan setelah kamu izinkan, dan hanya pada Finote-mu.',
     'Connector address' => 'Alamat konektor',
     'Copy' => 'Salin',
+    'Copy the command' => 'Salin perintahnya',
     'Copied.' => 'Tersalin.',
     'This Finote runs on your computer, so only apps on this computer, such as Claude Code, can reach it.' => 'Finote ini berjalan di komputermu, jadi hanya aplikasi di komputer ini, seperti Claude Code, yang bisa menjangkaunya.',
     'Claude on the web, desktop or phone' => 'Claude di web, desktop, atau HP',

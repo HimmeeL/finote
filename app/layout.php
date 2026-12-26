@@ -194,6 +194,7 @@ function page_end(array $opts = []): void
     <?php render_shared_overlays(); ?>
     <?php if (!empty($opts['charts'])): ?><script src="<?= CDN_CHARTS ?>" integrity="<?= CDN_CHARTS_SRI ?>" crossorigin="anonymous"></script><?php endif; ?>
 <script src="<?= asset('js/app.js') ?>"></script>
+<script src="<?= asset('js/pick.js') ?>"></script>
 <script src="<?= asset('js/live.js') ?>"></script>
 <script src="<?= asset('js/forms.js') ?>"></script>
 <?php if (!empty($opts['charts'])): ?><script src="<?= asset('js/charts.js') ?>"></script><?php endif; ?>
@@ -271,7 +272,7 @@ function render_tx_modal(int $uid): void
                         <select class="select" id="tx-category" name="category_id">
                             <option value=""><?= te('Uncategorized') ?></option>
                             <?php foreach ($cats as $c): ?>
-                                <option value="<?= (int) $c['id'] ?>" data-type="<?= e($c['type']) ?>"><?= e(dn($c['name'])) ?></option>
+                                <option value="<?= (int) $c['id'] ?>" data-type="<?= e($c['type']) ?>"<?= option_look($c['icon'], $c['color']) ?>><?= e(dn($c['name'])) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -284,7 +285,7 @@ function render_tx_modal(int $uid): void
     ?>
 <div class="modal" id="tx-modal" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title" hidden>
     <div class="modal__dialog">
-        <form method="post" action="<?= url('pages/transactions.php') ?>" class="form" data-tx-form>
+        <form method="post" action="<?= url('pages/transactions.php') ?>" class="form" autocomplete="off" data-tx-form>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="id" value="" data-clear>
@@ -614,14 +615,21 @@ function month_switcher(int $year, int $month, string $param = 'month'): string
         . '</div>';
 }
 
-/** <option> list. $selected compared as string. */
-function options(array $items, $selected = null, ?string $placeholder = null): string
+/** <option> list. $selected compared as string. $looks: value => ['icon' => , 'color' => ], for those that have one. */
+function options(array $items, $selected = null, ?string $placeholder = null, array $looks = []): string
 {
     $h = $placeholder !== null ? '<option value="">' . e($placeholder) . '</option>' : '';
     foreach ($items as $value => $label) {
-        $h .= '<option value="' . e($value) . '"' . ((string) $value === (string) $selected ? ' selected' : '') . '>' . e($label) . '</option>';
+        $h .= '<option value="' . e($value) . '"' . (isset($looks[$value]) ? option_look($looks[$value]['icon'], $looks[$value]['color']) : '')
+            . ((string) $value === (string) $selected ? ' selected' : '') . '>' . e($label) . '</option>';
     }
     return $h;
+}
+
+/** What stands before an option when its list is open: an icon in its colour (assets/js/pick.js). */
+function option_look(?string $icon, ?string $color): string
+{
+    return ' data-icon="' . e($icon ?: 'dots') . '" data-tone="' . e(palette_key($color)) . '"';
 }
 
 /** Account <select> options with live balance in the label. $placeholder: English, shown translated (null: none). */
@@ -633,7 +641,7 @@ function render_plan_modal(int $uid): void
 { ?>
 <div class="modal" id="plan-modal" role="dialog" aria-modal="true" aria-labelledby="plan-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
-        <form method="post" action="<?= url('pages/transactions.php') ?>" class="form">
+        <form method="post" action="<?= url('pages/transactions.php') ?>" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="change">
             <input type="hidden" name="saving_id" value="" data-clear>
@@ -676,7 +684,7 @@ function account_options(array $accounts, $selected = null, ?string $placeholder
     foreach ($accounts as $a) {
         $cur = $a['currency'] ?? 'IDR';   // for other currencies app.js also needs the rate
         $h .= '<option value="' . (int) $a['id'] . '"' . ($cur === 'IDR' ? '' : ' data-cur="' . e($cur) . '" data-rate="' . e((string) fx_rate($cur)) . '"')
-            . ((string) $a['id'] === (string) $selected ? ' selected' : '') . (empty($a['is_archived']) ? '' : ' hidden') . '>'
+            . option_look($a['type_icon'], $a['color']) . ((string) $a['id'] === (string) $selected ? ' selected' : '') . (empty($a['is_archived']) ? '' : ' hidden') . '>'
             . e(dn($a['name']) . ' · ' . cur_money($a['balance'], $cur)) . '</option>';
     }
     return $h;

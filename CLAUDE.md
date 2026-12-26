@@ -36,7 +36,9 @@ PostgreSQL di Supabase, online di Render. Susunan foldernya ada di `README.md`, 
 - Terang, dengan hijau sebagai warna utama. Tidak ada oranye. Mode gelap hanya kalau dipilih.
 - Warna punya arti tetap: hijau pemasukan, merah muda pengeluaran, biru saldo dan perkiraannya, kuning anggaran dan
   peringatan.
-- Tidak ada tampilan bawaan browser: scrollbar, kotak centang, dan pesan bantuan memakai gaya Finote.
+- Tidak ada tampilan bawaan browser: scrollbar, kotak centang, pesan bantuan, daftar pilihan, dan kalender memakai gaya
+  Finote. Daftar baru cukup diberi `class="select"`, ikon pilihannya lewat `option_look()` (`assets/js/pick.js`).
+  Formulir di layar "tidak ada koneksi" punya versi kecilnya sendiri di `sw.js`.
 - Halaman yang sudah muat tidak boleh punya scrollbar, dan tidak boleh bisa digeser ke samping.
 - Ukuran memakai `rem`, dari HP kecil sampai monitor 4K.
 - Animasi boleh berjalan terus kalau ringan: hanya digeser atau dipudarkan, 30 kali per detik dengan irama yang

@@ -98,8 +98,8 @@ const PAGE = `<!doctype html>
 <meta name="robots" content="noindex">
 <title>Finote</title>
 <style nonce="{nonce}">
-:root { --bg: #FBFDFB; --text: #17211C; --text-2: #546159; --card: rgba(255, 255, 255, .92); --out: #B92B31; --in: #1E7D41; --field: #fff; --pick: #fff; --line: #D5DFD8; --track: rgba(30, 127, 92, .16); --glow: rgba(150, 224, 188, .75), rgba(246, 203, 224, .8), rgba(214, 238, 160, .7); color-scheme: light; }
-:root[data-theme="dark"] { --bg: #0D1411; --text: #E6EFE9; --text-2: #A8B8AE; --card: #16201B; --out: #FF9EA2; --in: #7FDDA6; --field: #1C2822; --pick: #2E4138; --line: #2E3D35; --track: rgba(61, 190, 139, .2); color-scheme: dark; }
+:root { --bg: #FBFDFB; --text: #17211C; --text-2: #546159; --card: rgba(255, 255, 255, .92); --out: #B92B31; --in: #1E7D41; --field: #fff; --pick: #fff; --sheet: #fff; --soft: #E2F1EA; --ink: #145A41; --over: #EEF2EE; --veil: rgba(20, 32, 26, .4); --line: #D5DFD8; --track: rgba(30, 127, 92, .16); --glow: rgba(150, 224, 188, .75), rgba(246, 203, 224, .8), rgba(214, 238, 160, .7); color-scheme: light; }
+:root[data-theme="dark"] { --bg: #0D1411; --text: #E6EFE9; --text-2: #A8B8AE; --card: #16201B; --out: #FF9EA2; --in: #7FDDA6; --field: #1C2822; --pick: #2E4138; --sheet: #1B2721; --soft: rgba(61, 190, 139, .16); --ink: #84E2B9; --over: rgba(255, 255, 255, .07); --veil: rgba(0, 0, 0, .6); --line: #2E3D35; --track: rgba(61, 190, 139, .2); color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overscroll-behavior: none; }
 body { display: grid; place-items: center; min-height: 100%; height: auto; padding: 1.5rem; background: var(--bg); color: var(--text); font: 500 1rem/1.55 "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; -webkit-tap-highlight-color: transparent; }
@@ -115,7 +115,12 @@ form label { display: block; margin-top: .875rem; font-size: .8125rem; font-weig
 form small { color: var(--text-2); font-size: inherit; font-weight: 500; }
 form :is(input:not([type="radio"]), select) { display: block; width: 100%; height: 3rem; margin-top: .375rem; padding: 0 .875rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--field); color: inherit; font: inherit; font-size: 1rem; font-weight: 500; appearance: none; }
 form select[name] { padding-right: 2.25rem; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23708078' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right .75rem center / 1.125rem; }
-form :is(input, select):focus { outline: none; border-color: #1E7F5C; box-shadow: 0 0 0 .1875rem rgba(30, 127, 92, .2); }
+form input[type="date"] { padding-right: 2.25rem; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23708078' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM16 3v4M8 3v4M4 11h16'/%3E%3C/svg%3E") no-repeat right .75rem center / 1.125rem; }
+form input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+form input[type="date"]:focus::-webkit-datetime-edit-fields-wrapper { filter: hue-rotate(-52deg) saturate(.8); }   /* the browser marks the part that is typed in blue */
+form input:placeholder-shown { text-overflow: ellipsis; }
+form :is(select, input[type="date"]) { cursor: pointer; }
+form :is(input, select):is(:focus, .is-open) { outline: none; border-color: #1E7F5C; box-shadow: 0 0 0 .1875rem rgba(30, 127, 92, .2); }
 .money { position: relative; display: block; }
 .money b { position: absolute; left: .875rem; top: 50%; transform: translateY(-50%); color: var(--text-2); }
 form .money input[name] { height: 3.5rem; padding-left: 2.625rem; font-size: 1.375rem; font-weight: 700; }
@@ -150,16 +155,59 @@ button:active { transform: scale(.98); }
 @media (pointer: fine) {   /* a computer, and even lower: a bar in Finote's colours, on the page's own background */
     html { overflow: hidden; }
     body { height: 100%; overflow: auto; }
-    body::-webkit-scrollbar { width: .75rem; }
-    body::-webkit-scrollbar-track { background: transparent; }
-    body::-webkit-scrollbar-button { display: none; }
-    body::-webkit-scrollbar-thumb { border: .1875rem solid transparent; border-radius: 99px; background: linear-gradient(180deg, rgba(30, 154, 107, .55), rgba(143, 191, 47, .5)) padding-box; }
-    @supports not selector(::-webkit-scrollbar) { body { scrollbar-width: thin; scrollbar-color: rgba(30, 127, 92, .45) transparent; } }
+    :is(body, .rows)::-webkit-scrollbar { width: .75rem; }
+    :is(body, .rows)::-webkit-scrollbar-track { background: transparent; }
+    :is(body, .rows)::-webkit-scrollbar-button { display: none; }
+    :is(body, .rows)::-webkit-scrollbar-thumb { border: .1875rem solid transparent; border-radius: 99px; background: linear-gradient(180deg, rgba(30, 154, 107, .55), rgba(143, 191, 47, .5)) padding-box; }
+    @supports not selector(::-webkit-scrollbar) { body, .rows { scrollbar-width: thin; scrollbar-color: rgba(30, 127, 92, .45) transparent; } }
 }
-[hidden] { display: none; }
+/* What opens from a list or the date (see the script): a sheet from the bottom edge, in a wide window a card beside the field. */
+#veil { position: fixed; inset: 0; z-index: 2; background: var(--veil); touch-action: none; animation: show .15s; }
+#pick { position: fixed; z-index: 3; inset: auto 0 0; display: flex; flex-direction: column; max-height: min(36rem, 100vh - 1.5rem); padding: 0 .75rem calc(.875rem + env(safe-area-inset-bottom, 0px)); border-radius: 1.75rem 1.75rem 0 0; background: var(--sheet); box-shadow: 0 1.5rem 3.5rem -1rem rgba(15, 60, 42, .45); text-align: left; outline: none; animation: rise .26s cubic-bezier(.2, .8, .2, 1); }
+#pick > div { display: flex; flex-direction: column; min-height: 0; }
+#pick header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: .75rem .125rem .375rem .5rem; font-size: 1.0625rem; font-weight: 800; }
+#pick button { min-height: 0; margin: 0; padding: 0; background: none; color: inherit; }
+#pick button:focus-visible { outline: .125rem solid #3DBE8B; outline-offset: -.125rem; }
+#pick button:active { transform: none; }
+#pick .sign { flex: none; width: 2.5rem; height: 2.5rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23708078' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") no-repeat center / 1.25rem; }
+#pick .sign.is-back, #pick .sign.is-next { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23708078' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E"); }
+#pick .sign.is-back { transform: scaleX(-1); }
+.rows { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+@media (pointer: coarse) { .rows { scrollbar-width: none; } .rows::-webkit-scrollbar { display: none; } }
+#pick .row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; min-height: 3rem; margin-top: .125rem; padding: .375rem .75rem; border-radius: .875rem; font-size: .9375rem; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+#pick .row:is(:hover, :focus) { background: var(--over); }
+#pick .row[aria-selected="true"] { background: var(--soft); color: var(--ink); font-weight: 700; }
+#pick .row[aria-selected="true"]::after { content: ""; flex: none; width: .4375rem; height: .8125rem; margin: 0 .375rem .1875rem 0; border: solid; border-width: 0 .1406rem .1406rem 0; transform: rotate(45deg); }
+.month { flex: none; display: flex; align-items: center; justify-content: space-between; font-weight: 800; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .125rem; text-align: center; }
+.days span { padding: .25rem 0; color: var(--text-2); font-size: .75rem; font-weight: 700; }
+#pick .day { height: clamp(1.625rem, calc((100vh - 18rem) / 6), 2.75rem); border-radius: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pick .day.is-other { color: var(--text-2); font-weight: 500; opacity: .75; }
+#pick .day:hover { background: var(--soft); color: var(--ink); }
+#pick .day.is-today { box-shadow: inset 0 0 0 .09375rem #2B9470; font-weight: 800; }
+#pick .day[aria-pressed="true"] { background: linear-gradient(115deg, #0F5C43, #178560 55%, #76AB2C 134%); color: #fff; font-weight: 800; opacity: 1; box-shadow: none; }
+.near { display: flex; gap: .5rem; margin-top: .5rem; padding-top: .625rem; border-top: 1px solid var(--line); }
+#pick .near button { height: 2.375rem; padding: 0 1rem; background: var(--track); font-size: .875rem; }
+@media (max-height: 26rem) {
+    #pick header { padding-top: .375rem; padding-bottom: 0; }
+    #pick .day { height: 1.5rem; }
+    #pick .near { margin-top: .25rem; padding-top: .375rem; }
+    #pick .near button, #pick .sign { height: 2rem; }
+    .days span { padding: 0; }
+}
+@media (min-width: 45.01rem) {
+    #veil { background: none; animation: none; }
+    #pick { inset: 0 auto auto 0; width: 19rem; max-height: min(23rem, 100vh - 1.5rem); padding: .4375rem; border: 1px solid var(--line); border-radius: 1.25rem; animation: show .15s; }
+    #pick header { display: none; }
+    #pick .row { min-height: 2.625rem; font-size: .875rem; }
+    #pick .day { height: min(2.25rem, calc((100vh - 11.5rem) / 6)); font-size: .875rem; }
+}
+[hidden] { display: none !important; }
+@keyframes show { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(100%); } }
 @keyframes breathe { 50% { transform: scale(1.05); } }
 @keyframes fill { from { transform: scaleX(.02); } to { transform: scaleX(.94); } }
-@media (prefers-reduced-motion: reduce) { svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { svg, #veil, #pick { animation: none; } }
 </style>
 </head>
 <body>
@@ -181,6 +229,8 @@ button:active { transform: scale(.98); }
 <p class="why" role="alert" hidden></p>
 <div class="two"><button type="button" class="soft"></button><button type="submit"></button></div>
 </form>
+<div id="veil" hidden></div>
+<div id="pick" role="dialog" aria-modal="true" tabindex="-1" hidden><header><strong></strong><button type="button" class="sign"></button></header><div></div></div>
 <script nonce="{nonce}">
 (function () {
     'use strict';
@@ -199,6 +249,7 @@ button:active { transform: scale(.98); }
             labels: ['Amount', 'Account', 'Category', 'Date', 'Note'],
             optional: '(optional)', example: 'e.g. Lunch with friends', none: 'Uncategorized', account: 'Choose account',
             buttons: ['Cancel', 'Save'], amountFirst: 'Enter an amount.', accountFirst: 'Choose an account.', full: 'This device has no room for it.',
+            near: ['Today', 'Yesterday'], months: ['Previous month', 'Next month'], close: 'Close',
             kept: 'Kept on this device, saved by itself later:'
         },
         id: {
@@ -212,6 +263,7 @@ button:active { transform: scale(.98); }
             labels: ['Jumlah', 'Akun', 'Kategori', 'Tanggal', 'Catatan'],
             optional: '(opsional)', example: 'mis. Makan siang bareng teman', none: 'Tanpa kategori', account: 'Pilih akun',
             buttons: ['Batal', 'Simpan'], amountFirst: 'Isi jumlahnya.', accountFirst: 'Pilih akunnya.', full: 'Penyimpanan perangkat ini penuh.',
+            near: ['Hari ini', 'Kemarin'], months: ['Bulan sebelumnya', 'Bulan berikutnya'], close: 'Tutup',
             kept: 'Aman di perangkat ini, masuk ke Finote sendiri nanti:'
         }
     }[lang === 'id' ? 'id' : 'en'];
@@ -413,8 +465,7 @@ button:active { transform: scale(.98); }
         form.reset();
         why('');
         id = n ? n.id : Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-        var d = new Date();
-        f.date.value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        f.date.value = today();
         fill(f.account_id, TEXT.account, book.accounts, book.accounts.length === 1 ? book.accounts[0][0] : '');
         sync();
         if (n) {
@@ -429,6 +480,7 @@ button:active { transform: scale(.98); }
         f.amount.focus();
     }
     function done() {
+        shut(false);
         form.hidden = true;
         document.querySelector('main').hidden = false;
         if (location.hash === '#add') history.replaceState(null, '', location.pathname + location.search);
@@ -436,6 +488,7 @@ button:active { transform: scale(.98); }
         if (ready) open(ready);
     }
     form.addEventListener('input', function (e) {
+        if (e.target === open1) month(day(open1.value) || at);   // the date is typed while the calendar stands beside it
         if (e.target === f.amount) tidy(e);
         if (e.target === f.account_id || e.target.name === 'kind') sync();
         why('');
@@ -449,6 +502,157 @@ button:active { transform: scale(.98); }
     });
     form.querySelector('.two .soft').addEventListener('click', function () { turn += 1; put(item(id), null, true); done(); });
     el('write').addEventListener('click', function () { write(); });
+
+    // ---- What opens from its lists and its date ------------------------------------------------
+    // In small what assets/js/pick.js does on Finote's pages: the fields stay ordinary ones, only the browser's
+    // own list and calendar stay closed.
+    var pick = el('pick'), inside = pick.lastElementChild, open1 = null, tap = null, finger = false, at = '';
+    var ours = function (x) { return x && x.matches && x.matches('select, [type="date"]') ? x : null; };
+    var day = function (s) { return /^\\d{4}-\\d\\d-\\d\\d$/.test(s) ? s : ''; };
+    var text = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
+    function today() { var d = new Date(); return text(d - d.getTimezoneOffset() * 60000); }
+    function box(into, name) { var b = document.createElement('div'); b.className = name; into.append(b); return b; }
+    function add(into, name, say, press, label) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = name;
+        b.textContent = say;
+        if (label) b.setAttribute('aria-label', label);
+        b.addEventListener('click', press);
+        into.append(b);
+        return b;
+    }
+    function shut(back) {
+        if (!open1) return;
+        var was = open1;
+        open1 = null;
+        pick.hidden = el('veil').hidden = true;
+        was.classList.remove('is-open');
+        if (back !== false && !finger) was.focus({ preventScroll: true });   // (with a finger an iPhone would open its own list then)
+    }
+    function take(value) {
+        var into = open1;
+        shut();
+        if (into.value === value) return;
+        into.value = value;
+        into.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function unfold(which) {
+        shut(false);
+        open1 = which;
+        which.classList.add('is-open');
+        var name = which.closest('label').firstElementChild.textContent;
+        pick.setAttribute('aria-label', name);
+        pick.querySelector('strong').textContent = name;
+        inside.replaceChildren();
+        if (which.matches('select')) rows(); else month(day(which.value) || today());
+        pick.hidden = el('veil').hidden = false;
+        place();
+        var on = inside.querySelector('[aria-selected="true"], [data-day="' + at + '"]') || inside.querySelector('button');
+        if (on.matches('.row')) on.parentElement.scrollTop = on.offsetTop - (on.parentElement.clientHeight - on.offsetHeight) / 2;
+        (finger ? pick : on).focus({ preventScroll: true });
+    }
+    function place() {   // in a wide window: under the field, or above it, or wherever there is room
+        var s = pick.style, r = open1.getBoundingClientRect(), high;
+        s.left = s.top = s.width = '';
+        if (!matchMedia('(min-width: 45.01rem)').matches) return;
+        if (open1.matches('select')) s.width = r.width + 'px';
+        high = pick.offsetHeight;
+        s.left = Math.max(12, Math.min(r.left, innerWidth - pick.offsetWidth - 12)) + 'px';
+        s.top = (r.bottom + high + 18 <= innerHeight ? r.bottom + 6 : r.top - high - 18 >= 0 ? r.top - high - 6 : Math.max(12, innerHeight - high - 12)) + 'px';
+    }
+    function rows() {
+        var list = box(inside, 'rows');
+        list.setAttribute('role', 'listbox');
+        at = '';
+        Array.from(open1.options).forEach(function (o) {
+            if (!o.value && open1 === f.account_id) return;   // "Choose account" is no account
+            var b = add(list, 'row', o.text, function () { take(o.value); });
+            b.setAttribute('role', 'option');
+            b.setAttribute('aria-selected', o.selected);
+        });
+    }
+    /** The month this day is in. Days are texts as in the field, counted in UTC. */
+    function month(d) {
+        var first = Date.parse(d.slice(0, 8) + '01'), now = today(), here = new Date(first).getUTCMonth(), nav, days, near, i;
+        var say = function (ms, how) { how.timeZone = 'UTC'; return new Date(ms).toLocaleDateString(document.documentElement.lang === 'id' ? 'id-ID' : 'en-GB', how); };
+        var go = function (n) { return function () { var to = new Date(first); to.setUTCMonth(here + n); month(text(to)); inside.querySelectorAll('.sign')[n > 0 ? 1 : 0].focus(); }; };
+        at = d;
+        inside.replaceChildren();
+        nav = box(inside, 'month');
+        add(nav, 'sign is-back', '', go(-1), TEXT.months[0]);
+        nav.append(say(first, { month: 'long', year: 'numeric' }));
+        add(nav, 'sign is-next', '', go(1), TEXT.months[1]);
+        days = box(inside, 'days');
+        for (i = 0; i < 7; i += 1) days.append(Object.assign(document.createElement('span'), { textContent: say(Date.UTC(2024, 0, 1 + i), { weekday: 'short' }) }));   // Monday first
+        for (i = 0; i < 42; i += 1) {
+            var ms = first + (i - (new Date(first).getUTCDay() + 6) % 7) * 86400000, its = text(ms);
+            var b = add(days, 'day' + (new Date(ms).getUTCMonth() === here ? '' : ' is-other') + (its === now ? ' is-today' : ''), new Date(ms).getUTCDate(), take.bind(null, its), say(ms, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+            b.dataset.day = its;
+            b.tabIndex = its === at ? 0 : -1;
+            b.setAttribute('aria-pressed', its === f.date.value);
+        }
+        near = box(inside, 'near');
+        add(near, '', TEXT.near[0], take.bind(null, now));
+        add(near, '', TEXT.near[1], take.bind(null, text(Date.parse(now) - 86400000)));
+    }
+    document.addEventListener('pointerdown', function (e) { finger = e.pointerType === 'touch'; }, true);
+    form.addEventListener('mousedown', function (e) {
+        var which = e.button === 0 && ours(e.target);
+        if (!which) return;
+        if (which.matches('select')) e.preventDefault();   // (in a date the part that was pressed can be typed)
+        unfold(which);
+    });
+    // A finger: before the browser makes a click out of it, because its own list would come with that.
+    form.addEventListener('touchstart', function (e) {
+        var which = e.touches.length === 1 && ours(e.target);
+        tap = which ? { field: which, x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    }, { passive: true });
+    form.addEventListener('touchend', function (e) {
+        var p = e.changedTouches[0], was = tap;
+        tap = null;
+        if (!was || !e.cancelable || Math.hypot(p.clientX - was.x, p.clientY - was.y) > 10) return;
+        e.preventDefault();
+        finger = true;
+        unfold(was.field);
+    }, { passive: false });
+    form.addEventListener('click', function (e) {
+        var label = e.target.closest('label'), named = finger && !ours(e.target) && label && ours(label.control);
+        if (named || e.target.matches('[type="date"]')) e.preventDefault();   // (Safari and Firefox open their calendar with the click)
+        if (named) unfold(named);
+    });
+    form.addEventListener('keydown', function (e) {
+        var which = ours(e.target);
+        if (!which || e.ctrlKey || e.metaKey || !(e.key === 'F4' || e.key === ' ' || (/^Arrow(Up|Down)$/.test(e.key) && (e.altKey || which.matches('select'))))) return;
+        e.preventDefault();
+        finger = false;
+        unfold(which);
+    });
+    document.addEventListener('keydown', function (e) { if (open1 && e.key === 'Escape') { e.preventDefault(); shut(); } });
+    pick.addEventListener('keydown', function (e) {
+        var on = document.activeElement, all = Array.from(inside.querySelectorAll('.row')), i = all.indexOf(on), n;
+        if (all.length) {
+            if (e.key === 'Tab') { finger = false; shut(); return; }   // and on to the next field
+            n = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key];
+            if (n === undefined && e.key.length === 1 && e.key !== ' ') {   // the next one that begins with this letter
+                n = all.concat(all).findIndex(function (b, k) { return k > i && b.textContent.toLowerCase().indexOf(e.key.toLowerCase()) === 0; }) % all.length;
+                if (n < 0) return;
+            }
+            if (n === undefined) return;
+            all[Math.max(0, Math.min(all.length - 1, n))].focus();
+        } else {
+            n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+            if (!n || !(on === pick || on.dataset.day)) return;
+            month(text(Date.parse(at) + n * 86400000));
+            inside.querySelector('[data-day="' + at + '"]').focus();
+        }
+        e.preventDefault();
+    });
+    el('veil').addEventListener('click', function () { shut(); });
+    addEventListener('resize', function () { if (open1) place(); });
+    var x = pick.querySelector('header button');
+    x.setAttribute('aria-label', TEXT.close);
+    x.addEventListener('click', function () { shut(); });
 
     form.querySelector('h1').textContent = TEXT.form[0];
     form.querySelector('p').textContent = TEXT.form[1];

@@ -257,7 +257,7 @@ page_start(t('Savings goals'), 'savings', [
 
 <div class="modal" id="goal-modal" role="dialog" aria-modal="true" aria-labelledby="goal-title" hidden>
     <div class="modal__dialog">
-        <form method="post" class="form">
+        <form method="post" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="id" value="" data-clear>
@@ -301,7 +301,7 @@ page_start(t('Savings goals'), 'savings', [
 
 <div class="modal" id="entry-modal" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden>
     <div class="modal__dialog modal__dialog--sm">
-        <form method="post" class="form">
+        <form method="post" class="form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="entry">
             <input type="hidden" name="id" value="" data-clear>
